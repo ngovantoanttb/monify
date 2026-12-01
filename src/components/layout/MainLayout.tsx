@@ -245,87 +245,90 @@ export function MainLayout() {
       {/* Mobile Bottom Sheet Drawer for "Khác" (More options) */}
       {isMoreOpen && (
         <div
-          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm lg:hidden flex flex-col justify-end p-3 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))]"
+          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm lg:hidden flex items-center justify-center p-3 pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] overflow-hidden overscroll-contain"
           onClick={() => setIsMoreOpen(false)}
         >
           <div
-            className="bg-card w-full rounded-2xl p-5 space-y-4 max-h-[75dvh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom duration-200"
+            className="bg-card w-full max-w-lg rounded-2xl border border-border/60 shadow-2xl flex flex-col max-h-[calc(100dvh-7.5rem)] overflow-hidden animate-in fade-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-1.5 bg-muted rounded-full mx-auto" />
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-semibold text-foreground">Menu mở rộng</h3>
+            <div className="shrink-0 px-5 pt-3.5 pb-3 border-b">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold text-foreground">Menu mở rộng</h3>
+                <button
+                  type="button"
+                  onClick={() => setIsMoreOpen(false)}
+                  className="p-1 rounded-lg text-muted-foreground hover:text-foreground touch-target"
+                  aria-label="Đóng menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-5 space-y-4">
+              {user && (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden border border-border">
+                    {user.photoURL ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.displayName || 'Avatar'}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          ;(e.target as HTMLElement).style.display = 'none'
+                        }}
+                      />
+                    ) : (
+                      user.displayName?.[0]?.toUpperCase() || 'U'
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate text-foreground">
+                      {user.displayName || 'Người dùng'}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                {(isAdmin ? adminNav : secondaryNav).map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => setIsMoreOpen(false)}
+                      className="flex items-center gap-3 p-3 rounded-xl border bg-background hover:bg-accent text-sm font-medium touch-target transition-colors"
+                    >
+                      <Icon className="w-5 h-5 text-primary shrink-0" />
+                      <span>{item.name}</span>
+                    </NavLink>
+                  )
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreOpen(false)
+                    setIsLogoutConfirmOpen(true)
+                  }}
+                  className="flex items-center gap-3 p-3 rounded-xl border border-destructive/20 bg-background hover:bg-destructive/10 text-sm font-medium touch-target col-span-2 text-destructive transition-colors text-left"
+                >
+                  <LogOut className="w-5 h-5 shrink-0" />
+                  <span>Đăng xuất</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setIsMoreOpen(false)}
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground touch-target"
-                aria-label="Đóng menu"
+                className="w-full mt-2 py-3 rounded-xl bg-secondary text-secondary-foreground font-medium text-sm touch-target active:scale-[0.98] transition-transform"
               >
-                <X className="w-5 h-5" />
+                Đóng
               </button>
             </div>
-
-            {user && (
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border">
-                <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden border border-border">
-                  {user.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt={user.displayName || 'Avatar'}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        ;(e.target as HTMLElement).style.display = 'none'
-                      }}
-                    />
-                  ) : (
-                    user.displayName?.[0]?.toUpperCase() || 'U'
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate text-foreground">
-                    {user.displayName || 'Người dùng'}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              {(isAdmin ? adminNav : secondaryNav).map((item) => {
-                const Icon = item.icon
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setIsMoreOpen(false)}
-                    className="flex items-center gap-3 p-3 rounded-xl border bg-background hover:bg-accent text-sm font-medium touch-target transition-colors"
-                  >
-                    <Icon className="w-5 h-5 text-primary shrink-0" />
-                    <span>{item.name}</span>
-                  </NavLink>
-                )
-              })}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreOpen(false)
-                  setIsLogoutConfirmOpen(true)
-                }}
-                className="flex items-center gap-3 p-3 rounded-xl border border-destructive/20 bg-background hover:bg-destructive/10 text-sm font-medium touch-target col-span-2 text-destructive transition-colors text-left"
-              >
-                <LogOut className="w-5 h-5 shrink-0" />
-                <span>Đăng xuất</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsMoreOpen(false)}
-              className="w-full mt-4 py-3 rounded-xl bg-secondary text-secondary-foreground font-medium text-sm touch-target active:scale-[0.98] transition-transform"
-            >
-              Đóng
-            </button>
           </div>
         </div>
       )}

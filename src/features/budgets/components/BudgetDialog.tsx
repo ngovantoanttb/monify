@@ -139,7 +139,7 @@ export function BudgetDialog({
             <select
               id="categoryId"
               {...register('categoryId')}
-              className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              className="block h-11 w-full min-w-0 max-w-full box-border rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               <option value="">-- Chọn danh mục --</option>
               {expenseCategories.map((c) => (

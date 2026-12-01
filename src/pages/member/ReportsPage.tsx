@@ -3,7 +3,11 @@ import { useAuthStore } from '@/stores/auth'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { categoriesService } from '@/features/categories/services/categories'
 import { accountsService } from '@/features/accounts/services/accounts'
+import { budgetsService } from '@/features/budgets/services/budgets'
+import { goalsService } from '@/features/goals/services/goals'
+import { debtsService } from '@/features/debts/services/debts'
 import { exportTransactionsToCsv, downloadCsv } from '@/lib/finance/exportCsv'
+import { exportFinancialReportToXlsx, downloadXlsx } from '@/lib/finance/exportExcel'
 import { formatCurrency, calculateSavingsRate } from '@/lib/finance'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -21,7 +25,7 @@ import {
   Tag,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Transaction, Category, Account } from '@shared/types'
+import type { Transaction, Category, Account, Budget, Goal, Debt } from '@shared/types'
 
 type PeriodPreset = 'this-month' | 'last-month' | 'this-quarter' | 'this-year' | 'custom'
 
@@ -38,9 +42,12 @@ export function ReportsPage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
 
-  const [transactions, setTransactions] = React.useState<Transaction[]>([])
+  const [allTransactions, setAllTransactions] = React.useState<Transaction[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [accounts, setAccounts] = React.useState<Account[]>([])
+  const [budgets, setBudgets] = React.useState<Budget[]>([])
+  const [goals, setGoals] = React.useState<Goal[]>([])
+  const [debts, setDebts] = React.useState<Debt[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
 
   // Tính toán khoảng thời gian (startDate, endDate) theo period
@@ -86,24 +93,34 @@ export function ReportsPage() {
     if (!user) return
     setIsLoading(true)
     try {
-      const [txs, cats, accs] = await Promise.all([
-        transactionsService.getAllTransactions(user.uid, dateRange.start, dateRange.end),
+      const [allTxs, cats, accs, userBudgets, userGoals, userDebts] = await Promise.all([
+        transactionsService.getAllTransactions(user.uid),
         categoriesService.getCategories(user.uid),
         accountsService.getAccounts(user.uid),
+        budgetsService.getBudgets(user.uid).catch(() => []),
+        goalsService.getGoals(user.uid).catch(() => []),
+        debtsService.getDebts(user.uid).catch(() => []),
       ])
-      setTransactions(txs)
+      setAllTransactions(allTxs)
       setCategories(cats)
       setAccounts(accs)
+      setBudgets(userBudgets)
+      setGoals(userGoals)
+      setDebts(userDebts)
     } catch {
       toast.error('Không thể tải dữ liệu báo cáo')
     } finally {
       setIsLoading(false)
     }
-  }, [user, dateRange])
+  }, [user])
 
   React.useEffect(() => {
     loadData()
   }, [loadData])
+
+  const transactions = React.useMemo(() => {
+    return allTransactions.filter((tx) => tx.date >= dateRange.start && tx.date <= dateRange.end)
+  }, [allTransactions, dateRange.start, dateRange.end])
 
   // Tổng hợp số liệu
   const summary = React.useMemo(() => {
@@ -156,17 +173,47 @@ export function ReportsPage() {
       .sort((a, b) => b.amount - a.amount)
   }, [summary.expenseByCategory, summary.totalExpense, categoryMap])
 
-  // Xử lý xuất CSV
-  const handleExportCsv = () => {
-    if (transactions.length === 0) {
-      toast.error('Không có giao dịch nào trong kỳ này để xuất')
+  const hasAnyExportData =
+    transactions.length > 0 ||
+    accounts.length > 0 ||
+    budgets.length > 0 ||
+    goals.length > 0 ||
+    debts.length > 0
+
+  const exportOptions = {
+    periodLabel: dateRange.label,
+    userName: user?.displayName || undefined,
+    userEmail: user?.email || undefined,
+    allTransactions,
+    budgets,
+    goals,
+    debts,
+  }
+
+  // Xử lý xuất Excel (.xlsx) có định dạng UI đẹp & phân cách số tiền
+  const handleExportExcel = () => {
+    if (!hasAnyExportData) {
+      toast.error('Không có dữ liệu nào trong kỳ này để xuất')
       return
     }
 
-    const csvContent = exportTransactionsToCsv(transactions, categories, accounts)
+    const xlsxBytes = exportFinancialReportToXlsx(transactions, categories, accounts, exportOptions)
+    const fileName = `monify_bao_cao_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`
+    downloadXlsx(xlsxBytes, fileName)
+    toast.success(`Đã xuất báo cáo Excel (${transactions.length} giao dịch)`)
+  }
+
+  // Xử lý xuất CSV
+  const handleExportCsv = () => {
+    if (!hasAnyExportData) {
+      toast.error('Không có dữ liệu nào trong kỳ này để xuất')
+      return
+    }
+
+    const csvContent = exportTransactionsToCsv(transactions, categories, accounts, exportOptions)
     const fileName = `monify_bao_cao_${period}_${new Date().toISOString().slice(0, 10)}.csv`
     downloadCsv(csvContent, fileName)
-    toast.success(`Đã xuất ${transactions.length} giao dịch ra file CSV`)
+    toast.success(`Đã xuất báo cáo (${transactions.length} giao dịch) ra file CSV`)
   }
 
   return (
@@ -182,14 +229,25 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <Button
-          onClick={handleExportCsv}
-          disabled={isLoading || transactions.length === 0}
-          className="gap-2 touch-target self-start sm:self-auto"
-        >
-          <Download className="w-4 h-4" />
-          Xuất file CSV (Excel)
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Button
+            onClick={handleExportExcel}
+            disabled={isLoading || !hasAnyExportData}
+            className="gap-2 touch-target"
+          >
+            <Download className="w-4 h-4" />
+            Xuất file Excel (.xlsx)
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleExportCsv}
+            disabled={isLoading || !hasAnyExportData}
+            className="gap-2 touch-target"
+          >
+            <Download className="w-4 h-4" />
+            Xuất CSV
+          </Button>
+        </div>
       </div>
 
       {/* Bộ chọn kỳ báo cáo */}
@@ -220,25 +278,30 @@ export function ReportsPage() {
 
         {/* Ô chọn ngày tùy chọn */}
         {period === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2 p-3 bg-card border rounded-xl">
-            <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
-            <div className="flex items-center gap-2 text-xs">
-              <span>Từ ngày:</span>
-              <Input
-                type="date"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="w-auto h-8 text-xs"
-              />
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 p-3 bg-card border rounded-xl">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+              <Calendar className="w-4 h-4 shrink-0" />
+              <span>Khoảng thời gian tùy chọn</span>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span>Đến ngày:</span>
-              <Input
-                type="date"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="w-auto h-8 text-xs"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 text-xs min-w-0">
+                <span className="shrink-0">Từ ngày:</span>
+                <Input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="w-full sm:w-auto h-10 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-2 text-xs min-w-0">
+                <span className="shrink-0">Đến ngày:</span>
+                <Input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="w-full sm:w-auto h-10 text-xs"
+                />
+              </div>
             </div>
           </div>
         )}

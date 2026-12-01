@@ -296,7 +296,7 @@ export function PaymentDialog({
                     setSelectedAccountId(e.target.value)
                     setErrorMessage('')
                   }}
-                  className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm sm:text-base touch-target focus:outline-none focus-visible:outline-none"
+                  className="block h-11 w-full min-w-0 max-w-full box-border rounded-xl border border-input bg-background px-3 py-2 text-sm sm:text-base touch-target focus:outline-none focus-visible:outline-none"
                 >
                   <option value="">-- Chọn nguồn tiền --</option>
                   {accounts.map((acc) => {

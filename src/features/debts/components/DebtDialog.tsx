@@ -203,7 +203,7 @@ export function DebtDialog({
       }}
       title={initialData ? 'Sửa thông tin khoản nợ' : 'Thêm khoản nợ mới'}
     >
-      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 w-full min-w-0">
         {/* Chọn loại khoản nợ: Tôi vay vs Tôi cho vay */}
         <div className="grid grid-cols-2 gap-2 p-1 bg-muted rounded-xl">
           <button
@@ -300,7 +300,7 @@ export function DebtDialog({
                   id="debt-account"
                   value={selectedAccountId}
                   onChange={(e) => setValue('accountId', e.target.value, { shouldValidate: true })}
-                  className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm sm:text-base touch-target focus:outline-none focus-visible:outline-none"
+                  className="block h-11 w-full min-w-0 max-w-full box-border rounded-xl border border-input bg-background px-3 py-2 text-sm sm:text-base touch-target focus:outline-none focus-visible:outline-none"
                 >
                   <option value="">-- Chọn nguồn tiền --</option>
                   {accounts.map((acc) => {

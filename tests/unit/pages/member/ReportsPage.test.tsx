@@ -6,7 +6,11 @@ import { useAuthStore } from '@/stores/auth'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { categoriesService } from '@/features/categories/services/categories'
 import { accountsService } from '@/features/accounts/services/accounts'
+import { budgetsService } from '@/features/budgets/services/budgets'
+import { goalsService } from '@/features/goals/services/goals'
+import { debtsService } from '@/features/debts/services/debts'
 import * as exportCsvModule from '@/lib/finance/exportCsv'
+import * as exportExcelModule from '@/lib/finance/exportExcel'
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: vi.fn(),
@@ -30,11 +34,37 @@ vi.mock('@/features/accounts/services/accounts', () => ({
   },
 }))
 
+vi.mock('@/features/budgets/services/budgets', () => ({
+  budgetsService: {
+    getBudgets: vi.fn(),
+  },
+}))
+
+vi.mock('@/features/goals/services/goals', () => ({
+  goalsService: {
+    getGoals: vi.fn(),
+  },
+}))
+
+vi.mock('@/features/debts/services/debts', () => ({
+  debtsService: {
+    getDebts: vi.fn(),
+  },
+}))
+
 vi.mock('@/lib/finance/exportCsv', async () => {
   const actual = await vi.importActual<any>('@/lib/finance/exportCsv')
   return {
     ...actual,
     downloadCsv: vi.fn(),
+  }
+})
+
+vi.mock('@/lib/finance/exportExcel', async () => {
+  const actual = await vi.importActual<any>('@/lib/finance/exportExcel')
+  return {
+    ...actual,
+    downloadXlsx: vi.fn(),
   }
 })
 
@@ -104,6 +134,10 @@ describe('ReportsPage Component Test', () => {
         updatedAt: 1000,
       },
     ])
+
+    vi.mocked(budgetsService.getBudgets).mockResolvedValue([])
+    vi.mocked(goalsService.getGoals).mockResolvedValue([])
+    vi.mocked(debtsService.getDebts).mockResolvedValue([])
   })
 
   it('hiển thị tiêu đề trang, bộ chọn kỳ và tổng hợp tài chính', async () => {
@@ -140,7 +174,7 @@ describe('ReportsPage Component Test', () => {
     })
   })
 
-  it('gọi hàm downloadCsv khi nhấn Xuất file CSV (Excel)', async () => {
+  it('gọi hàm downloadXlsx và downloadCsv khi nhấn các nút xuất báo cáo', async () => {
     render(
       <MemoryRouter>
         <ReportsPage />
@@ -151,10 +185,14 @@ describe('ReportsPage Component Test', () => {
       expect(screen.getByText('20.000.000 ₫')).toBeInTheDocument()
     })
 
-    const exportBtn = screen.getByRole('button', { name: /Xuất file CSV/i })
-    expect(exportBtn).not.toBeDisabled()
-    fireEvent.click(exportBtn)
+    const exportExcelBtn = screen.getByRole('button', { name: /Xuất file Excel/i })
+    expect(exportExcelBtn).not.toBeDisabled()
+    fireEvent.click(exportExcelBtn)
+    expect(exportExcelModule.downloadXlsx).toHaveBeenCalled()
 
+    const exportCsvBtn = screen.getByRole('button', { name: /Xuất CSV/i })
+    expect(exportCsvBtn).not.toBeDisabled()
+    fireEvent.click(exportCsvBtn)
     expect(exportCsvModule.downloadCsv).toHaveBeenCalled()
   })
 })

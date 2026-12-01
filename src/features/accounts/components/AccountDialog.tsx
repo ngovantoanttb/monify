@@ -70,7 +70,7 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
           <Label htmlFor="account-type">Loại ví *</Label>
           <select
             id="account-type"
-            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+            className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
             {...register('type')}
           >
             <option value="cash">Tiền mặt</option>

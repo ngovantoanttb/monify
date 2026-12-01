@@ -119,7 +119,7 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
       onClose={onClose}
       title={initialData ? 'Sửa mục tiêu tiết kiệm' : 'Thêm mục tiêu tiết kiệm mới'}
     >
-      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 w-full min-w-0">
         {/* Tên mục tiêu */}
         <div className="space-y-1.5">
           <Label htmlFor="goal-name">Tên mục tiêu *</Label>

@@ -113,8 +113,22 @@ export function TransactionFiltersSheet({
   }, [filters.startDate, monthOptions])
 
   return (
-    <BottomSheet isOpen={isOpen} onClose={onClose} title="Bộ lọc giao dịch">
-      <div className="space-y-4">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Bộ lọc giao dịch"
+      footer={
+        <div className="flex items-center justify-between gap-3">
+          <Button variant="ghost" onClick={onResetFilters} className="text-muted-foreground touch-target">
+            Đặt lại bộ lọc
+          </Button>
+          <Button variant="brand" onClick={onClose} className="touch-target px-6">
+            Áp dụng
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4 w-full min-w-0">
         {/* Lọc theo ngày / thời gian */}
         <div className="space-y-2.5">
           <Label className="text-sm font-semibold">Thời gian / Ngày</Label>
@@ -138,9 +152,9 @@ export function TransactionFiltersSheet({
           </div>
 
           {/* Chọn ngày cụ thể (Từ ngày - Đến ngày) */}
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <div className="space-y-1">
-              <label htmlFor="filter-start-date" className="text-xs text-muted-foreground font-medium">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <div className="space-y-1 min-w-0">
+              <label htmlFor="filter-start-date" className="block text-xs text-muted-foreground font-medium">
                 Từ ngày
               </label>
               <Input
@@ -152,11 +166,11 @@ export function TransactionFiltersSheet({
                   const ts = parseDateInput(val, false)
                   onApplyFilters({ startDate: ts })
                 }}
-                className="h-10 text-xs bg-background"
+                className="h-11 bg-background"
               />
             </div>
-            <div className="space-y-1">
-              <label htmlFor="filter-end-date" className="text-xs text-muted-foreground font-medium">
+            <div className="space-y-1 min-w-0">
+              <label htmlFor="filter-end-date" className="block text-xs text-muted-foreground font-medium">
                 Đến ngày
               </label>
               <Input
@@ -168,14 +182,14 @@ export function TransactionFiltersSheet({
                   const ts = parseDateInput(val, true)
                   onApplyFilters({ endDate: ts })
                 }}
-                className="h-10 text-xs bg-background"
+                className="h-11 bg-background"
               />
             </div>
           </div>
 
           {/* Hoặc chọn theo tháng */}
-          <div className="pt-1 space-y-1">
-            <label htmlFor="filter-month" className="text-xs text-muted-foreground font-medium">
+          <div className="pt-1 space-y-1 min-w-0">
+            <label htmlFor="filter-month" className="block text-xs text-muted-foreground font-medium">
               Hoặc chọn theo tháng
             </label>
             <select
@@ -192,7 +206,7 @@ export function TransactionFiltersSheet({
                   }
                 }
               }}
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-1.5 text-xs touch-target"
+              className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
             >
               <option value="">-- Chọn tháng --</option>
               {monthOptions.map((opt) => (
@@ -207,7 +221,7 @@ export function TransactionFiltersSheet({
         {/* Lọc theo loại */}
         <div className="space-y-1.5">
           <Label>Loại giao dịch</Label>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
             {[
               { label: 'Tất cả', val: undefined },
               { label: 'Chi tiêu', val: 'expense' },
@@ -218,7 +232,7 @@ export function TransactionFiltersSheet({
                 key={item.label}
                 type="button"
                 onClick={() => onApplyFilters({ type: item.val as TransactionType })}
-                className={`py-2 text-xs font-semibold rounded-lg border touch-target transition-colors ${
+                className={`py-2 px-1 text-xs font-semibold rounded-lg border touch-target transition-colors truncate ${
                   filters.type === item.val
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border text-muted-foreground hover:bg-accent'
@@ -231,13 +245,13 @@ export function TransactionFiltersSheet({
         </div>
 
         {/* Lọc theo ví */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <Label htmlFor="filter-account">Tài khoản / Ví</Label>
           <select
             id="filter-account"
             value={filters.accountId || ''}
             onChange={(e) => onApplyFilters({ accountId: e.target.value || undefined })}
-            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+            className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
           >
             <option value="">-- Tất cả các ví --</option>
             {accounts.map((acc) => (
@@ -249,13 +263,13 @@ export function TransactionFiltersSheet({
         </div>
 
         {/* Lọc theo danh mục */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <Label htmlFor="filter-category">Danh mục</Label>
           <select
             id="filter-category"
             value={filters.categoryId || ''}
             onChange={(e) => onApplyFilters({ categoryId: e.target.value || undefined })}
-            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+            className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
           >
             <option value="">-- Tất cả danh mục --</option>
             {categories.map((cat) => (
@@ -264,16 +278,6 @@ export function TransactionFiltersSheet({
               </option>
             ))}
           </select>
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center justify-between pt-4 border-t">
-          <Button variant="ghost" onClick={onResetFilters} className="text-muted-foreground touch-target">
-            Đặt lại bộ lọc
-          </Button>
-          <Button variant="brand" onClick={onClose} className="touch-target">
-            Áp dụng
-          </Button>
         </div>
       </div>
     </BottomSheet>

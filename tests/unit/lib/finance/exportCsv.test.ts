@@ -109,5 +109,65 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     const csv = exportTransactionsToCsv(transactions, categories, accounts)
     expect(csv).toContain('"Chuyển ví","Chuyển tiền",2000000,"Tài khoản Vietcombank","Ví tiền mặt"')
   })
+
+  it('xuất đầy đủ phần tổng hợp thu chi, cơ cấu danh mục, số dư ví, ngân sách, mục tiêu và công nợ', () => {
+    const csv = exportTransactionsToCsv(transactions, categories, accounts, {
+      periodLabel: 'Tháng 11/2026',
+      userName: 'Nguyễn Văn A',
+      userEmail: 'a@monify.vn',
+      budgets: [
+        {
+          id: '2026-11_cat_food',
+          month: '2026-11',
+          categoryId: 'cat_food',
+          amount: 3000000,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      goals: [
+        {
+          id: 'goal_1',
+          name: 'Quỹ khẩn cấp',
+          targetAmount: 50000000,
+          savedAmount: 20000000,
+          note: 'Dự phòng 6 tháng',
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      debts: [
+        {
+          id: 'debt_1',
+          kind: 'borrowed',
+          personName: 'Anh Nam',
+          content: 'Vay mua xe',
+          principal: 10000000,
+          paidAmount: 4000000,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+    })
+
+    expect(csv).toContain('"Kỳ báo cáo","Tháng 11/2026"')
+    expect(csv).toContain('"Người dùng","Nguyễn Văn A - a@monify.vn"')
+    expect(csv).toContain('"I. TỔNG HỢP TÀI CHÍNH TRONG KỲ"')
+    expect(csv).toContain('"Tổng thu nhập",25000000,"VND"')
+    expect(csv).toContain('"Tổng chi tiêu",45000,"VND"')
+    expect(csv).toContain('"Tiết kiệm ròng (Thu - Chi)",24955000,"VND"')
+    expect(csv).toContain('"II. CƠ CẤU CHI TIÊU THEO DANH MỤC"')
+    expect(csv).toContain('"III. CƠ CẤU THU NHẬP THEO DANH MỤC"')
+    expect(csv).toContain('"IV. TỔNG HỢP TÀI KHOẢN / VÍ"')
+    expect(csv).toContain('"V. HẠN MỨC NGÂN SÁCH"')
+    expect(csv).toContain('"VI. MỤC TIÊU TIẾT KIỆM"')
+    expect(csv).toContain('"Quỹ khẩn cấp"')
+    expect(csv).toContain('"VII. SỔ CÔNG NỢ"')
+    expect(csv).toContain('"Anh Nam"')
+    expect(csv).toContain('"VIII. CHI TIẾT GIAO DỊCH TRONG KỲ"')
+    expect(csv).toContain('25.000.000')
+    expect(csv).toContain('+25.000.000')
+    expect(csv).toContain('-45.000')
+  })
 })
 

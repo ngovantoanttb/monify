@@ -97,7 +97,7 @@ export function CategoryDialog({
           <Label htmlFor="category-type">Phân loại *</Label>
           <select
             id="category-type"
-            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+            className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
             {...register('type')}
           >
             <option value="expense">Khoản chi tiêu (Expense)</option>

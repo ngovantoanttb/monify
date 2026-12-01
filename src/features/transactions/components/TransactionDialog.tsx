@@ -101,7 +101,7 @@ export function TransactionDialog({
 
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose} title={initialData ? 'Sửa giao dịch' : 'Thêm giao dịch mới'}>
-      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 w-full min-w-0">
         {/* Loại giao dịch: 3 nút chọn nhanh */}
         <div className="grid grid-cols-3 gap-2 p-1 bg-muted rounded-xl">
           <button
@@ -159,11 +159,11 @@ export function TransactionDialog({
 
         {/* Danh mục (chỉ hiện khi Thu hoặc Chi) */}
         {selectedType !== 'transfer' && (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <Label htmlFor="tx-category">Danh mục *</Label>
             <select
               id="tx-category"
-              className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+              className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
               {...register('categoryId')}
             >
               <option value="">-- Chọn danh mục --</option>
@@ -178,11 +178,11 @@ export function TransactionDialog({
         )}
 
         {/* Ví thanh toán (hoặc Ví nguồn nếu là Chuyển khoản) */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <Label htmlFor="tx-account">{selectedType === 'transfer' ? 'Từ ví *' : 'Ví thanh toán *'}</Label>
           <select
             id="tx-account"
-            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+            className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
             {...register('accountId')}
           >
             <option value="">-- Chọn ví --</option>
@@ -197,11 +197,11 @@ export function TransactionDialog({
 
         {/* Ví đích (chỉ khi Chuyển ví) */}
         {selectedType === 'transfer' && (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <Label htmlFor="tx-to-account">Đến ví *</Label>
             <select
               id="tx-to-account"
-              className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
+              className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
               {...register('toAccountId')}
             >
               <option value="">-- Chọn ví nhận --</option>
@@ -216,7 +216,7 @@ export function TransactionDialog({
         )}
 
         {/* Ngày giao dịch */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <Label htmlFor="tx-date">Ngày giao dịch *</Label>
           <Controller
             control={control}

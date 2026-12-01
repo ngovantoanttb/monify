@@ -617,11 +617,11 @@ export function SettingsPage() {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 !m-0 z-[100] w-screen h-screen bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 !m-0 z-[100] w-full h-full bg-black/90 backdrop-blur-md flex items-center justify-center p-3 pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] md:p-4 animate-in fade-in duration-150 overscroll-contain"
             onClick={() => setShowDeleteStep1(false)}
           >
             <div
-              className="bg-card rounded-2xl p-6 space-y-4 max-w-md w-full border shadow-xl max-h-[90vh] overflow-y-auto"
+              className="bg-card rounded-2xl p-5 sm:p-6 space-y-4 max-w-md w-full border shadow-xl max-h-[calc(100dvh-7.5rem)] md:max-h-[85dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 text-destructive">
@@ -668,11 +668,11 @@ export function SettingsPage() {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 !m-0 z-[100] w-screen h-screen bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 !m-0 z-[100] w-full h-full bg-black/90 backdrop-blur-md flex items-center justify-center p-3 pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] md:p-4 animate-in fade-in duration-150 overscroll-contain"
             onClick={() => setShowDeleteStep2(false)}
           >
             <div
-              className="bg-card rounded-2xl p-6 space-y-4 max-w-md w-full border shadow-xl max-h-[90vh] overflow-y-auto"
+              className="bg-card rounded-2xl p-5 sm:p-6 space-y-4 max-w-md w-full border shadow-xl max-h-[calc(100dvh-7.5rem)] md:max-h-[85dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 text-destructive">
@@ -723,14 +723,14 @@ export function SettingsPage() {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 !m-0 z-[100] w-screen h-screen bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 !m-0 z-[100] w-full h-full bg-black/90 backdrop-blur-md flex items-center justify-center p-3 pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] md:p-4 animate-in fade-in duration-150 overscroll-contain"
             onClick={() => {
               setTempSelectedAvatar(photoURL || '')
               setIsGalleryOpen(false)
             }}
           >
             <div
-              className="bg-[#181f33] text-white rounded-2xl p-5 sm:p-6 max-w-xl w-full border border-white/10 shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
+              className="bg-[#181f33] text-white rounded-2xl p-5 sm:p-6 max-w-xl w-full border border-white/10 shadow-2xl flex flex-col max-h-[calc(100dvh-7.5rem)] md:max-h-[85dvh] animate-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header: Tiêu đề + Nút Đóng */}

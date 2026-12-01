@@ -74,12 +74,11 @@ export function ChangePasswordDialog({ isOpen, onClose }: ChangePasswordDialogPr
 
   const content = (
     <div
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 z-[100] w-screen h-screen bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-      style={{ top: 0, left: 0, right: 0, bottom: 0, margin: 0 }}
+      className="fixed inset-0 !m-0 z-[100] w-full h-full bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] md:p-4 animate-in fade-in duration-200 overscroll-contain"
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-md bg-[#182032] border border-white/10 rounded-2xl shadow-2xl p-6 sm:p-7 text-slate-100 animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-md bg-[#182032] border border-white/10 rounded-2xl shadow-2xl p-5 sm:p-7 text-slate-100 max-h-[calc(100dvh-7.5rem)] md:max-h-[85dvh] overflow-y-auto animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

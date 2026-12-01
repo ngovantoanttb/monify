@@ -93,7 +93,7 @@ describe('DashboardPage debt separation tests', () => {
     vi.clearAllMocks()
   })
 
-  it('mặc định chỉ tính giao dịch thu/chi riêng (không tính công nợ) và vẫn giữ đúng số dư ví thực tế', async () => {
+  it('mặc định tính toàn bộ giao dịch bao gồm công nợ; khi chuyển sang "Chỉ giao dịch" thì loại trừ công nợ nhưng vẫn giữ đúng số dư ví thực tế', async () => {
     render(
       <MemoryRouter>
         <DashboardPage />
@@ -101,18 +101,20 @@ describe('DashboardPage debt separation tests', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/10\.000\.000/)).toBeInTheDocument()
+      expect(screen.getByText(/15\.000\.000/)).toBeInTheDocument()
     })
 
-    // Thu nhập riêng = 10.000.000, Chi tiêu riêng = 2.000.000, Số dư tháng = 8.000.000
-    expect(screen.getByText(/8\.000\.000/)).toBeInTheDocument()
-    expect(screen.getByText(/Đang loại trừ/i)).toBeInTheDocument()
+    // Thu nhập (gồm công nợ) = 15.000.000, Chi tiêu = 2.000.000, Số dư tháng = 13.000.000
+    expect(screen.getByText(/13\.000\.000/)).toBeInTheDocument()
+    expect(screen.queryByText(/Đang loại trừ/i)).not.toBeInTheDocument()
 
     // Số dư ví thực tế vẫn tính đủ (1.000.000 đầu + 10.000.000 lương - 2.000.000 chi + 5.000.000 vay = 14.000.000)
     expect(screen.getAllByText(/14\.000\.000/).length).toBeGreaterThan(0)
 
-    // Khi chuyển sang "Gồm công nợ" -> Tổng thu nhập trở thành 15.000.000
-    fireEvent.click(screen.getByRole('button', { name: 'Gồm công nợ' }))
-    expect(screen.getByText(/15\.000\.000/)).toBeInTheDocument()
+    // Khi chuyển sang "Chỉ giao dịch" -> Tổng thu nhập trở thành 10.000.000, số dư tháng 8.000.000
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉ giao dịch' }))
+    expect(screen.getByText(/10\.000\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/8\.000\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/Đang loại trừ/i)).toBeInTheDocument()
   })
 })

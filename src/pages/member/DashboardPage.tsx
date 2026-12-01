@@ -36,7 +36,7 @@ export function DashboardPage() {
   const { year, month } = useViewPeriodStore()
 
   const [isLoading, setIsLoading] = React.useState(true)
-  const [excludeDebts, setExcludeDebts] = React.useState(true)
+  const [excludeDebts, setExcludeDebts] = React.useState(false)
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
@@ -85,7 +85,7 @@ export function DashboardPage() {
     loadDashboardData()
   }, [loadDashboardData])
 
-  // Giao dịch dùng cho thống kê thu/chi trên Dashboard (mặc định loại bỏ giao dịch công nợ)
+  // Giao dịch dùng cho thống kê thu/chi trên Dashboard (mặc định bao gồm giao dịch công nợ)
   const analyticsTransactions = React.useMemo(
     () => (excludeDebts ? filterRegularTransactions(transactions, debtTransactionIds) : transactions),
     [excludeDebts, transactions, debtTransactionIds]
@@ -204,17 +204,6 @@ export function DashboardPage() {
           >
             <button
               type="button"
-              onClick={() => setExcludeDebts(true)}
-              className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
-                excludeDebts
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Chỉ giao dịch
-            </button>
-            <button
-              type="button"
               onClick={() => setExcludeDebts(false)}
               className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                 !excludeDebts
@@ -223,6 +212,17 @@ export function DashboardPage() {
               }`}
             >
               Gồm công nợ
+            </button>
+            <button
+              type="button"
+              onClick={() => setExcludeDebts(true)}
+              className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
+                excludeDebts
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Chỉ giao dịch
             </button>
           </div>
 

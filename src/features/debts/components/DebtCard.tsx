@@ -86,12 +86,12 @@ export function DebtCard({
   return (
     <Card
       onClick={onViewDetail ? () => onViewDetail(debt) : undefined}
-      className={`p-4 space-y-3.5 hover:shadow-xs transition-shadow border-border/70 ${
+      className={`p-4 space-y-3.5 hover:shadow-xs transition-shadow border-border/70 overflow-hidden min-w-0 ${
         onViewDetail ? 'cursor-pointer' : ''
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0">
+      <div className="flex items-start justify-between gap-3 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
               isLent
@@ -101,14 +101,14 @@ export function DebtCard({
           >
             {isLent ? <ArrowUpRight className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h4 className="font-semibold text-sm sm:text-base text-foreground truncate">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h4 className="font-semibold text-sm sm:text-base text-foreground truncate" title={debt.personName}>
                 {debt.personName}
               </h4>
               <Badge
                 variant={isLent ? 'default' : 'secondary'}
-                className={`text-[10px] px-1.5 py-0 ${
+                className={`text-[10px] px-1.5 py-0 shrink-0 ${
                   isLent
                     ? 'bg-emerald-600 text-white'
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
@@ -127,14 +127,14 @@ export function DebtCard({
 
       {/* Tiến độ và số tiền */}
       <div className="space-y-1.5">
-        <div className="flex justify-between items-baseline text-xs">
-          <span className="text-muted-foreground">
+        <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-1 text-xs">
+          <span className="text-muted-foreground break-all">
             {isLent ? 'Đã thu:' : 'Đã trả:'}{' '}
             <strong className="text-foreground font-semibold">
               {formatCurrency(debt.paidAmount)}
             </strong>
           </span>
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground break-all">
             Số gốc: {formatCurrency(debt.principal)}
           </span>
         </div>
@@ -147,8 +147,8 @@ export function DebtCard({
           className="h-2"
         />
 
-        <div className="flex justify-between items-center text-xs text-muted-foreground pt-0.5">
-          <span className={status === 'overdue' ? 'text-destructive font-semibold' : ''}>
+        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pt-0.5">
+          <span className={status === 'overdue' ? 'text-destructive font-semibold break-all' : 'break-all'}>
             {isSettled
               ? 'Khoản nợ đã được tất toán đầy đủ'
               : `${isLent ? 'Còn phải thu:' : 'Còn phải trả:'} ${formatCurrency(remainingAmount)}`}

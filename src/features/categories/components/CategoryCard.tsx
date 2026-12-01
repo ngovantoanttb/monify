@@ -12,20 +12,20 @@ interface CategoryCardProps {
 
 export function CategoryCard({ category, onEdit, onDelete }: CategoryCardProps) {
   return (
-    <Card className="p-3 sm:p-3.5 flex items-center justify-between hover:shadow-sm transition-shadow min-w-0">
-      <div className="flex items-center gap-3 min-w-0 flex-1 mr-2">
+    <Card className="p-3 sm:p-3.5 flex items-center justify-between gap-2 hover:shadow-sm transition-shadow min-w-0 overflow-hidden">
+      <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
         <div
           className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm"
           style={{ backgroundColor: category.color }}
         >
           {category.name.slice(0, 1).toUpperCase()}
         </div>
-        <div className="min-w-0 flex-1">
-          <h4 className="font-semibold text-sm text-foreground line-clamp-1" title={category.name}>
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <h4 className="font-semibold text-sm text-foreground truncate" title={category.name}>
             {category.name}
           </h4>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-            <span className="shrink-0">{category.type === 'expense' ? 'Khoản chi' : 'Khoản thu'}</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground mt-0.5">
+            <span className="truncate">{category.type === 'expense' ? 'Khoản chi' : 'Khoản thu'}</span>
             {category.isDefault && (
               <Badge variant="outline" className="text-[10px] text-muted-foreground px-1.5 py-0 shrink-0 font-normal">
                 Mặc định

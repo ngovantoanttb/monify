@@ -51,23 +51,23 @@ export function GoalsSummaryWidget({ goals }: GoalsSummaryWidgetProps) {
       </CardHeader>
 
       <CardContent className="space-y-3">
-        <div className="flex justify-between items-baseline text-xs">
-          <span className="text-muted-foreground">
+        <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-1 text-xs">
+          <span className="text-muted-foreground break-all">
             Đã tích lũy:{' '}
             <strong className="text-foreground font-semibold">
               {formatCurrency(totalSaved)}
             </strong>
           </span>
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground break-all">
             Mục tiêu: {formatCurrency(totalTarget)}
           </span>
         </div>
 
         <Progress value={progressPercent} indicatorClassName="bg-primary" className="h-2.5" />
 
-        <div className="flex justify-between items-center text-xs text-muted-foreground pt-0.5">
+        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pt-0.5">
           <span>Tiến độ tổng thể: {progressPercent}%</span>
-          <span>Còn thiếu: {formatCurrency(Math.max(0, totalTarget - totalSaved))}</span>
+          <span className="break-all">Còn thiếu: {formatCurrency(Math.max(0, totalTarget - totalSaved))}</span>
         </div>
       </CardContent>
     </Card>

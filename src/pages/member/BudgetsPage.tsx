@@ -201,11 +201,11 @@ export function BudgetsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <MonthSelector />
           <Button
             onClick={() => handleOpenDialog(null, null)}
-            className="font-medium shrink-0 shadow-xs h-10 touch-target"
+            className="font-medium shrink-0 shadow-xs h-10 rounded-xl px-3.5 touch-target"
           >
             <Plus className="w-4 h-4 mr-1.5" />
             <span className="text-sm">Đặt hạn mức</span>

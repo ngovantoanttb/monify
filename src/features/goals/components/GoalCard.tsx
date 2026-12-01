@@ -38,9 +38,9 @@ export function GoalCard({ goal, onEdit, onDelete, onDeposit }: GoalCardProps) {
   }
 
   return (
-    <Card className="p-4 space-y-3.5 hover:shadow-xs transition-shadow border-border/70">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0">
+    <Card className="p-4 space-y-3.5 hover:shadow-xs transition-shadow border-border/70 overflow-hidden min-w-0">
+      <div className="flex items-start justify-between gap-3 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
               isCompleted
@@ -50,13 +50,13 @@ export function GoalCard({ goal, onEdit, onDelete, onDeposit }: GoalCardProps) {
           >
             {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : <Target className="w-5 h-5" />}
           </div>
-          <div className="min-w-0">
-            <h4 className="font-semibold text-sm sm:text-base text-foreground truncate">
+          <div className="min-w-0 flex-1">
+            <h4 className="font-semibold text-sm sm:text-base text-foreground truncate" title={goal.name}>
               {goal.name}
             </h4>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-              <Calendar className="w-3.5 h-3.5" />
-              <span>{deadlineInfo}</span>
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{deadlineInfo}</span>
             </div>
           </div>
         </div>
@@ -75,14 +75,14 @@ export function GoalCard({ goal, onEdit, onDelete, onDeposit }: GoalCardProps) {
 
       {/* Progress & Số tiền */}
       <div className="space-y-1.5">
-        <div className="flex justify-between items-baseline text-xs">
-          <span className="text-muted-foreground">
+        <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-1 text-xs">
+          <span className="text-muted-foreground break-all">
             Đã tích lũy:{' '}
             <strong className="text-foreground font-semibold">
               {formatCurrency(goal.savedAmount)}
             </strong>
           </span>
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground break-all">
             Mục tiêu: {formatCurrency(goal.targetAmount)}
           </span>
         </div>
@@ -93,8 +93,8 @@ export function GoalCard({ goal, onEdit, onDelete, onDeposit }: GoalCardProps) {
           className="h-2.5"
         />
 
-        <div className="flex justify-between items-center text-xs text-muted-foreground pt-0.5">
-          <span>
+        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pt-0.5">
+          <span className="break-all">
             {isCompleted
               ? 'Đã đạt chỉ tiêu!'
               : `Còn thiếu: ${formatCurrency(remainingAmount)}`}

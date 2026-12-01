@@ -41,14 +41,14 @@ export function AccountCard({ account, currentBalance, onEdit, onDelete }: Accou
   const displayBalance = currentBalance !== undefined ? currentBalance : account.openingBalance
 
   return (
-    <Card className="p-4 flex flex-col justify-between space-y-3 hover:shadow-md transition-shadow">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${typeInfo.color}`}>
+    <Card className="p-4 flex flex-col justify-between space-y-3 hover:shadow-md transition-shadow overflow-hidden min-w-0">
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${typeInfo.color}`}>
             <Icon className="w-5 h-5" />
           </div>
-          <div>
-            <h4 className="font-semibold text-foreground text-base truncate max-w-[160px] sm:max-w-none">
+          <div className="min-w-0 flex-1">
+            <h4 className="font-semibold text-foreground text-base truncate" title={account.name}>
               {account.name}
             </h4>
             <Badge variant="secondary" className="text-[11px] font-normal px-2 py-0 mt-0.5">
@@ -57,7 +57,7 @@ export function AccountCard({ account, currentBalance, onEdit, onDelete }: Accou
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <Button
             variant="ghost"
             size="icon"
@@ -79,11 +79,11 @@ export function AccountCard({ account, currentBalance, onEdit, onDelete }: Accou
         </div>
       </div>
 
-      <div className="border-t pt-3 flex flex-col gap-1">
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs text-muted-foreground">Số dư hiện tại</span>
+      <div className="border-t pt-3 flex flex-col gap-1.5 min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 min-w-0">
+          <span className="text-xs text-muted-foreground shrink-0">Số dư hiện tại</span>
           <span
-            className={`text-lg font-bold ${
+            className={`text-base sm:text-lg font-bold break-all leading-tight ${
               displayBalance < 0 ? 'text-destructive' : 'text-primary'
             }`}
           >
@@ -91,9 +91,9 @@ export function AccountCard({ account, currentBalance, onEdit, onDelete }: Accou
           </span>
         </div>
         {account.openingBalance > 0 && currentBalance !== undefined && (
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Ban đầu: {formatCurrency(account.openingBalance)}</span>
-            <span>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground min-w-0">
+            <span className="break-all">Ban đầu: {formatCurrency(account.openingBalance)}</span>
+            <span className="break-all">
               Biến động: {displayBalance - account.openingBalance >= 0 ? '+' : ''}
               {formatCurrency(displayBalance - account.openingBalance)}
             </span>

@@ -60,24 +60,25 @@ export function BudgetSummaryCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-3 gap-2 py-1">
-          <div className="space-y-0.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 py-1">
+          <div className="space-y-0.5 min-w-0">
             <span className="text-xs text-muted-foreground">Tổng hạn mức</span>
-            <p className="text-sm sm:text-base font-bold text-foreground truncate">
+            <p className="text-sm sm:text-base font-bold text-foreground truncate" title={formatCurrency(totalBudget)}>
               {formatCurrency(totalBudget)}
             </p>
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <span className="text-xs text-muted-foreground">Đã chi tiêu</span>
             <p
               className={`text-sm sm:text-base font-bold truncate ${
                 isOverBudget ? 'text-destructive' : 'text-foreground'
               }`}
+              title={formatCurrency(totalSpent)}
             >
               {formatCurrency(totalSpent)}
             </p>
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <span className="text-xs text-muted-foreground">
               {totalRemaining >= 0 ? 'Còn lại' : 'Vượt quá'}
             </span>
@@ -85,6 +86,7 @@ export function BudgetSummaryCard({
               className={`text-sm sm:text-base font-bold truncate ${
                 totalRemaining >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
               }`}
+              title={formatCurrency(Math.abs(totalRemaining))}
             >
               {formatCurrency(Math.abs(totalRemaining))}
             </p>

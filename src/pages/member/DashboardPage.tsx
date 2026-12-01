@@ -197,12 +197,12 @@ export function DashboardPage() {
           <div
             role="group"
             aria-label="Phạm vi thống kê Dashboard"
-            className="inline-flex items-center p-1 rounded-xl bg-muted border border-border/60"
+            className="inline-flex items-center h-10 p-1 rounded-xl bg-muted border border-border/60 shrink-0"
           >
             <button
               type="button"
               onClick={() => setExcludeDebts(true)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                 excludeDebts
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -213,7 +213,7 @@ export function DashboardPage() {
             <button
               type="button"
               onClick={() => setExcludeDebts(false)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                 !excludeDebts
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'

@@ -92,10 +92,12 @@
   }
 }
 
-/* Touch optimization */
-.touch-target {
-  min-height: 44px;
-  min-width: 44px;
+/* Touch optimization (mobile/tablet only so desktop compact icon buttons stay crisp) */
+@media (max-width: 1023px) {
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Prevent text zoom and horizontal overflow on iOS inputs/selects */

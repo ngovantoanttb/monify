@@ -11,7 +11,7 @@ export function MonthSelector() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl border bg-card hover:bg-accent text-sm font-semibold text-foreground transition-colors touch-target shadow-sm"
+        className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border bg-card hover:bg-accent text-sm font-semibold text-foreground transition-colors touch-target shadow-sm shrink-0 whitespace-nowrap"
         aria-label="Chọn kỳ tháng xem"
       >
         <Calendar className="w-4 h-4 text-primary" />

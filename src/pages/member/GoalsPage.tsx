@@ -182,22 +182,22 @@ export function GoalsPage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3.5">
-                <div className="grid grid-cols-3 gap-2 py-1 text-xs">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 py-1 text-xs">
+                  <div className="min-w-0">
                     <span className="text-muted-foreground">Tổng mục tiêu</span>
-                    <p className="text-sm sm:text-base font-bold text-foreground truncate">
+                    <p className="text-sm sm:text-base font-bold text-foreground truncate" title={formatCurrency(stats.totalTarget)}>
                       {formatCurrency(stats.totalTarget)}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-muted-foreground">Đã tiết kiệm</span>
-                    <p className="text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 truncate">
+                    <p className="text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 truncate" title={formatCurrency(stats.totalSaved)}>
                       {formatCurrency(stats.totalSaved)}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-muted-foreground">Còn thiếu</span>
-                    <p className="text-sm sm:text-base font-bold text-foreground truncate">
+                    <p className="text-sm sm:text-base font-bold text-foreground truncate" title={formatCurrency(stats.totalRemaining)}>
                       {formatCurrency(stats.totalRemaining)}
                     </p>
                   </div>

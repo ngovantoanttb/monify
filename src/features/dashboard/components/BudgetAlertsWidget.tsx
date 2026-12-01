@@ -33,17 +33,17 @@ export function BudgetAlertsWidget({ alerts }: BudgetAlertsWidgetProps) {
         {alerts.map((alert) => (
           <div
             key={alert.categoryId}
-            className="flex items-center justify-between p-3 rounded-xl bg-card border shadow-xs"
+            className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border shadow-xs min-w-0"
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               {alert.isExceeded ? (
                 <AlertCircle className="w-5 h-5 text-destructive shrink-0" />
               ) : (
                 <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
               )}
-              <div>
-                <h5 className="font-semibold text-sm text-foreground">{alert.categoryName}</h5>
-                <p className="text-xs text-muted-foreground">
+              <div className="min-w-0 flex-1">
+                <h5 className="font-semibold text-sm text-foreground truncate">{alert.categoryName}</h5>
+                <p className="text-xs text-muted-foreground break-words">
                   Đã chi {formatCurrency(alert.spent)} / Hạn mức {formatCurrency(alert.limit)}
                 </p>
               </div>

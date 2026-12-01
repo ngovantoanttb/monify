@@ -29,9 +29,9 @@ export function AccountsSummaryWidget({ accounts, balances }: AccountsSummaryWid
         </Link>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex items-baseline justify-between border-b pb-2">
-          <span className="text-xs text-muted-foreground font-medium">Tổng tài sản ròng</span>
-          <span className="text-lg font-bold text-primary">{formatCurrency(totalBalance)}</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b pb-2 min-w-0">
+          <span className="text-xs text-muted-foreground font-medium shrink-0">Tổng tài sản ròng</span>
+          <span className="text-lg font-bold text-primary break-all">{formatCurrency(totalBalance)}</span>
         </div>
 
         <div className="space-y-2">
@@ -39,14 +39,16 @@ export function AccountsSummaryWidget({ accounts, balances }: AccountsSummaryWid
             const Icon = iconMap[acc.type] || Wallet
             const balance = balances[acc.id] ?? acc.openingBalance ?? 0
             return (
-              <div key={acc.id} className="flex items-center justify-between py-1 text-sm">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground">
+              <div key={acc.id} className="flex items-center justify-between gap-3 py-1 text-sm min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <span className="font-medium text-foreground">{acc.name}</span>
+                  <span className="font-medium text-foreground truncate" title={acc.name}>{acc.name}</span>
                 </div>
-                <span className="font-semibold">{formatCurrency(balance)}</span>
+                <span className="font-semibold shrink-0 text-right max-w-[55%] truncate" title={formatCurrency(balance)}>
+                  {formatCurrency(balance)}
+                </span>
               </div>
             )
           })}

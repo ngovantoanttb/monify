@@ -178,27 +178,27 @@ export function DebtsSummaryWidget({
             Phát sinh công nợ trong Tháng {month}/{year}
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50 min-w-0">
               <div className="text-[11px] text-muted-foreground">Vay mới</div>
-              <div className="text-sm font-bold text-foreground mt-0.5 truncate">
+              <div className="text-sm font-bold text-foreground mt-0.5 truncate" title={formatCurrency(monthBorrowed)}>
                 {formatCurrency(monthBorrowed)}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50 min-w-0">
               <div className="text-[11px] text-muted-foreground">Đã trả nợ</div>
-              <div className="text-sm font-bold text-amber-600 dark:text-amber-400 mt-0.5 truncate">
+              <div className="text-sm font-bold text-amber-600 dark:text-amber-400 mt-0.5 truncate" title={formatCurrency(monthRepaid)}>
                 {formatCurrency(monthRepaid)}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50 min-w-0">
               <div className="text-[11px] text-muted-foreground">Cho vay mới</div>
-              <div className="text-sm font-bold text-foreground mt-0.5 truncate">
+              <div className="text-sm font-bold text-foreground mt-0.5 truncate" title={formatCurrency(monthLent)}>
                 {formatCurrency(monthLent)}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border/50 min-w-0">
               <div className="text-[11px] text-muted-foreground">Đã thu hồi nợ</div>
-              <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
+              <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate" title={formatCurrency(monthCollected)}>
                 {formatCurrency(monthCollected)}
               </div>
             </div>

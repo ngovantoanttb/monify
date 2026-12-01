@@ -40,10 +40,12 @@ export function CategoryPieChart({ data }: CategoryPieChartProps) {
                 dataKey="value"
                 nameKey="name"
                 cx="50%"
-                cy="50%"
+                cy="48%"
                 innerRadius={55}
                 outerRadius={80}
                 paddingAngle={2}
+                stroke="hsl(var(--card))"
+                strokeWidth={2}
               >
                 {data.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
@@ -57,11 +59,19 @@ export function CategoryPieChart({ data }: CategoryPieChartProps) {
                   borderRadius: '0.75rem',
                   fontSize: '0.875rem',
                   color: 'hsl(var(--card-foreground))',
+                  boxShadow: '0 10px 25px -5px rgb(0 0 0 / 0.25)',
                 }}
                 itemStyle={{ color: 'hsl(var(--card-foreground))' }}
-                labelStyle={{ color: 'hsl(var(--card-foreground))' }}
+                labelStyle={{ color: 'hsl(var(--card-foreground))', fontWeight: 600 }}
               />
-              <Legend verticalAlign="bottom" height={36} iconType="circle" />
+              <Legend
+                verticalAlign="bottom"
+                height={36}
+                iconType="circle"
+                formatter={(value) => (
+                  <span className="text-xs font-medium text-foreground ml-1">{value}</span>
+                )}
+              />
             </PieChart>
           </ResponsiveContainer>
         </div>

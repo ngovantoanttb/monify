@@ -106,18 +106,18 @@ export function BudgetCard({
             <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                 <span className="text-muted-foreground break-all">
-                  Hạn mức: <strong className="text-foreground">{formatCurrency(budgetLimit)}</strong>
+                  Hạn mức: <strong>{formatCurrency(budgetLimit)}</strong>
                 </span>
                 <span
                   className={
                     evaluation.remaining < 0
                       ? 'text-destructive font-semibold break-all'
-                      : 'text-muted-foreground break-all'
+                      : 'text-foreground break-all'
                   }
                 >
                   {evaluation.remaining < 0
                     ? `Vượt ${formatCurrency(Math.abs(evaluation.remaining))}`
-                    : `Còn lại ${formatCurrency(evaluation.remaining)}`}
+                    : `Còn lại: ${formatCurrency(evaluation.remaining)}`}
                 </span>
               </div>
               <Badge variant={statusBadgeVariant} className="text-[11px] sm:text-xs px-2 py-0.5 font-medium whitespace-nowrap shrink-0">

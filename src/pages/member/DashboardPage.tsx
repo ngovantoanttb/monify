@@ -148,10 +148,13 @@ export function DashboardPage() {
         const inMonth = analyticsTransactions.filter(
           (t) => t.date >= interval.start.getTime() && t.date <= interval.end.getTime()
         )
+        const income = calculateTotalIncome(inMonth)
+        const expense = calculateTotalExpense(inMonth)
         return {
           month: `T${m}`,
-          income: calculateTotalIncome(inMonth),
-          expense: calculateTotalExpense(inMonth),
+          income,
+          expense,
+          savings: calculateNetBalance(income, expense),
         }
       }),
     [analyticsTransactions, year]

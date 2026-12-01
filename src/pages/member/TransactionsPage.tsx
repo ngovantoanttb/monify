@@ -16,7 +16,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useTransactionFilterStore } from '@/stores/transactionFilter'
 import { Plus, ReceiptText, SlidersHorizontal, Search, Calendar, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatCurrency } from '@/lib/finance'
 import type { Transaction, Account, Category } from '@shared/types'
 import type { TransactionFormValues } from '@/features/transactions/schemas/transactionSchema'
 
@@ -230,16 +229,6 @@ export function TransactionsPage() {
     }
     return result
   }, [transactions, filters])
-
-  const summary = React.useMemo(() => {
-    let expense = 0
-    let income = 0
-    for (const tx of filteredTransactions) {
-      if (tx.type === 'expense') expense += tx.amount
-      else if (tx.type === 'income') income += tx.amount
-    }
-    return { expense, income }
-  }, [filteredTransactions])
 
   const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE))
   const safePage = Math.min(currentPage, totalPages)

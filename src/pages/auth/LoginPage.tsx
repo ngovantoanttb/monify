@@ -1,7 +1,7 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Loader2, Eye, EyeOff, X, ArrowLeft, MailCheck } from 'lucide-react'
+import { Loader2, Eye, EyeOff, X, MailCheck } from 'lucide-react'
 import {
   GoogleAuthProvider,
   signInWithPopup,

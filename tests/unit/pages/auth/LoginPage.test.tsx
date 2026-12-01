@@ -51,6 +51,7 @@ vi.mock('firebase/auth', async () => {
     fetchSignInMethodsForEmail: vi.fn().mockResolvedValue([]),
     createUserWithEmailAndPassword: vi.fn(),
     signInWithEmailAndPassword: vi.fn(),
+    sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
     signInWithPopup: vi.fn(),
     signInWithRedirect: vi.fn(),
     getRedirectResult: vi.fn().mockResolvedValue(null),
@@ -274,6 +275,31 @@ describe('LoginPage Component Test', () => {
       expect(toast.error).toHaveBeenCalledWith(
         expect.stringMatching(/đã được đăng ký bằng Mật khẩu trước đó/i)
       )
+    })
+  })
+
+  it('chuyển sang UI Quên mật khẩu và gửi email khôi phục thành công', async () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'user@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /Quên mật khẩu\?/i }))
+
+    expect(screen.getByRole('heading', { name: /Quên mật khẩu/i })).toBeInTheDocument()
+    const forgotEmailInput = screen.getByLabelText(/Email khôi phục/i) as HTMLInputElement
+    expect(forgotEmailInput.value).toBe('user@example.com')
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu/i }))
+
+    await waitFor(() => {
+      expect(firebaseAuth.sendPasswordResetEmail).toHaveBeenCalledWith(
+        expect.anything(),
+        'user@example.com'
+      )
+      expect(screen.getByText(/Đã gửi email khôi phục mật khẩu/i)).toBeInTheDocument()
     })
   })
 })

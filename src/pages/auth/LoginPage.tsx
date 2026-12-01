@@ -1,7 +1,7 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Loader2, Eye, EyeOff, X } from 'lucide-react'
+import { Loader2, Eye, EyeOff, X, ArrowLeft, MailCheck } from 'lucide-react'
 import {
   GoogleAuthProvider,
   signInWithPopup,
@@ -48,6 +48,12 @@ const registerSchema = z
   })
 type RegisterFormValues = z.infer<typeof registerSchema>
 
+// Schema quên mật khẩu
+const forgotPasswordSchema = z.object({
+  email: z.string().min(1, 'Vui lòng nhập email').email('Định dạng email không hợp lệ'),
+})
+type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
+
 function getFirebaseErrorMessage(err: any): string {
   const code = err?.code || ''
   switch (code) {
@@ -85,11 +91,12 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
-  const [mode, setMode] = React.useState<'login' | 'register'>(initialMode)
+  const [mode, setMode] = React.useState<'login' | 'register' | 'forgot'>(initialMode)
   const [isLoading, setIsLoading] = React.useState(false)
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false)
   const [showPassword, setShowPassword] = React.useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
+  const [resetSentEmail, setResetSentEmail] = React.useState<string | null>(null)
 
   const { user, isAuthenticated, setUser } = useAuthStore()
   const navigate = useNavigate()
@@ -162,14 +169,33 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
     defaultValues: { displayName: '', email: '', password: '', confirmPassword: '' },
   })
 
-  const switchMode = (newMode: 'login' | 'register') => {
+  // Form Quên mật khẩu
+  const {
+    register: registerForgot,
+    handleSubmit: handleSubmitForgot,
+    formState: { errors: forgotErrors },
+    setValue: setForgotValue,
+    reset: resetForgot,
+  } = useForm<ForgotPasswordFormValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '' },
+  })
+
+  const switchMode = (newMode: 'login' | 'register' | 'forgot') => {
+    const currentLoginEmail = getLoginValues('email')
     setMode(newMode)
     setShowPassword(false)
     setShowConfirmPassword(false)
+    setResetSentEmail(null)
     if (newMode === 'login') {
-      resetLogin()
-    } else {
+      resetLogin({ email: resetSentEmail || currentLoginEmail || '', password: '' })
+    } else if (newMode === 'register') {
       resetReg()
+    } else {
+      resetForgot({ email: currentLoginEmail || '' })
+      if (currentLoginEmail) {
+        setForgotValue('email', currentLoginEmail)
+      }
     }
   }
 
@@ -328,24 +354,35 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
   }
 
   // Quên mật khẩu
-  const handleForgotPassword = async () => {
-    const email = getLoginValues('email')
-    if (!email) {
-      toast.info('Vui lòng nhập địa chỉ Email vào ô phía trên rồi nhấn Quên mật khẩu')
-      return
-    }
+  const onForgotPassword = async (data: ForgotPasswordFormValues) => {
+    setIsLoading(true)
     try {
-      await sendPasswordResetEmail(auth, email)
+      try {
+        const methods = await fetchSignInMethodsForEmail(auth, data.email)
+        if (methods.includes('google.com') && !methods.includes('password')) {
+          toast.error(
+            'Tài khoản này đăng nhập bằng Google nên không dùng mật khẩu. Vui lòng chọn "Đăng nhập bằng Google".'
+          )
+          return
+        }
+      } catch {
+        // Bỏ qua nếu dự án bật email enumeration protection
+      }
+
+      await sendPasswordResetEmail(auth, data.email)
+      setResetSentEmail(data.email)
       toast.success('Đã gửi email khôi phục mật khẩu! Vui lòng kiểm tra hộp thư.')
     } catch (err: any) {
       toast.error(getFirebaseErrorMessage(err))
+    } finally {
+      setIsLoading(false)
     }
   }
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#0e111d] select-none">
       {/* Khung Modal đăng nhập / đăng ký chia đôi 2 cột */}
-      <div className="w-full max-w-[860px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl bg-[#161a2e] border border-white/5 flex flex-col md:flex-row relative min-h-[500px]">
+      <div className="w-full max-w-[860px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl bg-[#161a2e] border border-white/5 flex flex-col md:flex-row relative min-h-[456px]">
         {/* Nút đóng X ở góc trên bên phải */}
         <button
           type="button"
@@ -468,7 +505,7 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
               <div className="text-center pt-1">
                 <button
                   type="button"
-                  onClick={handleForgotPassword}
+                  onClick={() => switchMode('forgot')}
                   className="text-sm text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
                   Quên mật khẩu?
@@ -623,6 +660,78 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                   {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Đăng ký'}
                 </Button>
               </form>
+            </div>
+          )}
+
+          {/* Form Quên mật khẩu (cùng style modal 2 cột) */}
+          {mode === 'forgot' && (
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Quên mật khẩu</h2>
+                <p className="text-sm text-slate-400 mt-2">
+                  Nếu bạn đã có tài khoản,{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="text-[#f5c518] hover:underline font-semibold cursor-pointer"
+                  >
+                    đăng nhập ngay
+                  </button>
+                </p>
+              </div>
+
+              {resetSentEmail ? (
+                <div className="space-y-4 pt-2">
+                  <div className="rounded-xl bg-[#121524] border border-emerald-500/30 p-4 space-y-2">
+                    <div className="flex items-center gap-2.5 text-emerald-400 font-semibold text-sm">
+                      <MailCheck className="w-5 h-5 shrink-0" />
+                      <span>Đã gửi email khôi phục mật khẩu</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      Chúng tôi đã gửi liên kết đặt lại mật khẩu đến{' '}
+                      <strong className="text-white break-all">{resetSentEmail}</strong>. Vui lòng kiểm tra hộp
+                      thư đến (hoặc thư mục Spam).
+                    </p>
+                  </div>
+
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => onForgotPassword({ email: resetSentEmail })}
+                      className="text-sm text-slate-400 hover:text-white transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {isLoading ? 'Đang gửi lại...' : 'Chưa nhận được email? Gửi lại'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitForgot(onForgotPassword)} className="space-y-3.5 pt-2">
+                  <div>
+                    <Input
+                      id="forgot-email"
+                      type="email"
+                      placeholder="Email đăng ký"
+                      aria-label="Email khôi phục"
+                      autoComplete="email"
+                      disabled={isLoading}
+                      className="h-12 w-full rounded-lg bg-[#121524] border border-white/10 px-4 text-white placeholder:text-slate-500 focus:outline-none focus-visible:outline-none text-sm sm:text-base transition-all"
+                      {...registerForgot('email')}
+                    />
+                    {forgotErrors.email && (
+                      <p className="text-xs text-rose-400 mt-1">{forgotErrors.email.message}</p>
+                    )}
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={isLoading}
+                    className="h-12 w-full rounded-lg bg-[#f5c518] hover:bg-[#eab308] text-slate-950 font-bold text-base shadow-md transition-all active:scale-[0.99] flex items-center justify-center touch-target mt-2"
+                  >
+                    {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Gửi yêu cầu'}
+                  </Button>
+                </form>
+              )}
             </div>
           )}
         </div>

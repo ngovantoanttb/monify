@@ -24,26 +24,29 @@ export function LandingPage() {
           </div>
         </div>
 
+        {/* Ambient Glow behind fade overlay so bottom edge blends seamlessly into #0b0f19 */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+
         {/* Radial Dark Gradient Overlays */}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0b0f19]/80 to-[#0b0f19] pointer-events-none" />
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0b0f19] to-transparent pointer-events-none" />
 
         {/* Card Trung Tâm (Floating hero card rộng hơn cột chữ bên dưới) */}
-        <div className="relative z-10 w-full max-w-4xl bg-[#181f33]/70 border border-white/10 rounded-3xl p-7 sm:p-11 shadow-2xl backdrop-blur-md text-center flex flex-col items-center">
+        <div className="relative z-10 w-full max-w-4xl bg-[#181f33]/30 border border-white/10 rounded-3xl p-7 sm:p-11 shadow-2xl backdrop-blur-md text-center flex flex-col items-center">
           {/* Logo Monify trong card */}
           <div className="h-12 flex items-center justify-center">
             <img src="/monify-logo.png" alt="Monify Logo" className="h-full object-contain" />
           </div>
 
           {/* Tiêu đề chính to nổi bật màu xanh */}
-          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black mt-6 mb-7 leading-snug tracking-tight">
-            Quản Lý Tài Chính Miễn Phí
+          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-semibold mt-6 mb-7 leading-snug tracking-tight uppercase">
+            Quản Lý Tài Chính Cá Nhân Miễn Phí
           </h1>
 
           {/* Nút Đăng nhập ngay */}
           <Link
             to={targetPath}
-            className="h-11 sm:h-12 px-8 rounded-full bg-[#f5c518] hover:bg-[#eab308] text-slate-950 font-bold text-sm sm:text-base shadow-xl transition-all active:scale-95 inline-flex items-center gap-2 group cursor-pointer"
+            className="h-11 sm:h-12 px-8 rounded-full bg-[#f5c518] hover:bg-[#eab308] text-slate-950 font-semibold text-sm sm:text-base shadow-xl transition-all active:scale-95 inline-flex items-center gap-2 group cursor-pointer"
           >
             <span>Đăng nhập ngay</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform stroke-[2.5]" />

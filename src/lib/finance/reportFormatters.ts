@@ -10,6 +10,7 @@ export const ACCOUNT_TYPE_LABELS: Record<Account['type'], string> = {
 
 export const BUDGET_STATUS_LABELS: Record<ReturnType<typeof evaluateBudgetStatus>['status'], string> = {
   exceeded: 'Vượt hạn mức',
+  reached: 'Đã chạm ngưỡng',
   warning: 'Sắp vượt hạn mức',
   normal: 'Trong hạn mức',
   unbudgeted: 'Chưa đặt hạn mức',

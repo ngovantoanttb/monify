@@ -57,7 +57,7 @@ describe('BudgetCard Component Test', () => {
     )
 
     expect(screen.getByText('Trong ngân sách')).toBeDefined()
-    expect(screen.getByText(/Còn lại 3\.000\.000/)).toBeDefined()
+    expect(screen.getByText(/Còn lại: 3\.000\.000/)).toBeDefined()
   })
 
   it('hiển thị trạng thái Sắp chạm khi chi tiêu đạt ngưỡng 80%', () => {
@@ -81,7 +81,31 @@ describe('BudgetCard Component Test', () => {
     )
 
     expect(screen.getByText(/Sắp chạm \(84%\)/)).toBeDefined()
-    expect(screen.getByText(/Còn lại 800\.000/)).toBeDefined()
+    expect(screen.getByText(/Còn lại: 800\.000/)).toBeDefined()
+  })
+
+  it('hiển thị trạng thái Đã chạm ngưỡng khi đã chi bằng hạn mức (100%)', () => {
+    const mockBudget: Budget = {
+      id: '2026-11_cat_food',
+      month: '2026-11',
+      categoryId: 'cat_food',
+      amount: 1600000,
+      createdAt: 1000,
+      updatedAt: 1000,
+    }
+
+    render(
+      <BudgetCard
+        category={mockCategory}
+        budget={mockBudget}
+        spent={1600000} // 100%
+        warningThreshold={0.8}
+        onSetBudget={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Đã chạm ngưỡng')).toBeDefined()
+    expect(screen.getByText(/Còn lại: 0/)).toBeDefined()
   })
 
   it('hiển thị trạng thái Vượt ngân sách khi chi tiêu vượt hạn mức', () => {

@@ -10,6 +10,7 @@ interface BudgetSummaryCardProps {
   totalRemaining: number
   overallPercentage: number
   exceededCount: number
+  reachedCount?: number
   warningCount: number
   normalCount: number
   unbudgetedCount: number
@@ -21,11 +22,13 @@ export function BudgetSummaryCard({
   totalRemaining,
   overallPercentage,
   exceededCount,
+  reachedCount = 0,
   warningCount,
   normalCount,
   unbudgetedCount,
 }: BudgetSummaryCardProps) {
   const isOverBudget = totalSpent > totalBudget && totalBudget > 0
+  const isReachedBudget = !isOverBudget && totalSpent === totalBudget && totalBudget > 0
   const progressPercent = totalBudget > 0 ? Math.min(100, Math.round(overallPercentage * 100)) : 0
 
   let indicatorColor = 'bg-primary'
@@ -53,7 +56,7 @@ export function BudgetSummaryCard({
               variant={isOverBudget ? 'destructive' : overallPercentage >= 0.8 ? 'warning' : 'outline'}
               className="text-xs font-medium"
             >
-              {isOverBudget ? 'Vượt ngân sách' : `${(overallPercentage * 100).toFixed(0)}%`}
+              {isOverBudget ? 'Vượt ngân sách' : isReachedBudget ? 'Đã chạm ngưỡng' : `${(overallPercentage * 100).toFixed(0)}%`}
             </Badge>
           )}
         </div>
@@ -114,6 +117,12 @@ export function BudgetSummaryCard({
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-medium">
               <AlertCircle className="w-3.5 h-3.5" />
               {exceededCount} vượt hạn mức
+            </span>
+          )}
+          {reachedCount > 0 && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              {reachedCount} đã chạm ngưỡng
             </span>
           )}
           {warningCount > 0 && (

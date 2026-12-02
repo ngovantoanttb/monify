@@ -103,7 +103,7 @@ export function calculateAccountBalance(
   return balance
 }
 
-export type BudgetStatus = 'unbudgeted' | 'exceeded' | 'warning' | 'normal'
+export type BudgetStatus = 'unbudgeted' | 'exceeded' | 'reached' | 'warning' | 'normal'
 
 /**
  * Đánh giá trạng thái của ngân sách danh mục
@@ -136,6 +136,8 @@ export function evaluateBudgetStatus(
   let status: BudgetStatus = 'normal'
   if (spent > limit) {
     status = 'exceeded'
+  } else if (spent === limit) {
+    status = 'reached'
   } else if (percentage >= warningThreshold) {
     status = 'warning'
   }

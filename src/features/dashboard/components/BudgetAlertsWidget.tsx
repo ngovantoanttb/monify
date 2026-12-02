@@ -50,7 +50,11 @@ export function BudgetAlertsWidget({ alerts }: BudgetAlertsWidgetProps) {
             </div>
 
             <Badge variant={alert.isExceeded ? 'destructive' : 'warning'} className="text-xs shrink-0">
-              {alert.isExceeded ? 'Vượt hạn mức' : `${(alert.percentage * 100).toFixed(0)}%`}
+              {alert.isExceeded
+                ? 'Vượt hạn mức'
+                : alert.spent >= alert.limit
+                  ? 'Đã chạm ngưỡng'
+                  : `${(alert.percentage * 100).toFixed(0)}%`}
             </Badge>
           </div>
         ))}

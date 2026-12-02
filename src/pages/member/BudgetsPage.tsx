@@ -101,6 +101,7 @@ export function BudgetsPage() {
     let totalBudget = 0
     let totalSpentInBudgeted = 0
     let exceededCount = 0
+    let reachedCount = 0
     let warningCount = 0
     let normalCount = 0
     let unbudgetedCount = 0
@@ -117,6 +118,8 @@ export function BudgetsPage() {
         const evaluation = evaluateBudgetStatus(limit, spent, warningThreshold)
         if (evaluation.status === 'exceeded') {
           exceededCount++
+        } else if (evaluation.status === 'reached') {
+          reachedCount++
         } else if (evaluation.status === 'warning') {
           warningCount++
         } else {
@@ -136,6 +139,7 @@ export function BudgetsPage() {
       totalRemaining,
       overallPercentage,
       exceededCount,
+      reachedCount,
       warningCount,
       normalCount,
       unbudgetedCount,
@@ -183,7 +187,12 @@ export function BudgetsPage() {
     if (activeTab === 'budgeted') return limit > 0
     if (activeTab === 'unbudgeted') return limit <= 0
     if (activeTab === 'attention') {
-      return limit > 0 && (evaluation.status === 'warning' || evaluation.status === 'exceeded')
+      return (
+        limit > 0 &&
+        (evaluation.status === 'warning' ||
+          evaluation.status === 'reached' ||
+          evaluation.status === 'exceeded')
+      )
     }
     return true
   })
@@ -267,7 +276,7 @@ export function BudgetsPage() {
                   : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
               }`}
             >
-              Cần chú ý ({summaryStats.exceededCount + summaryStats.warningCount})
+              Cần chú ý ({summaryStats.exceededCount + summaryStats.reachedCount + summaryStats.warningCount})
             </button>
             <button
               type="button"
@@ -289,7 +298,7 @@ export function BudgetsPage() {
               title="Không có danh mục nào"
               description={
                 activeTab === 'attention'
-                  ? 'Tuyệt vời! Không có danh mục nào đang sắp chạm ngưỡng hoặc vượt hạn mức.'
+                  ? 'Tuyệt vời! Không có danh mục nào đang sắp chạm, đã chạm ngưỡng hoặc vượt hạn mức.'
                   : activeTab === 'budgeted'
                     ? 'Chưa có danh mục nào được đặt hạn mức trong tháng này.'
                     : 'Không tìm thấy danh mục chi tiêu phù hợp.'

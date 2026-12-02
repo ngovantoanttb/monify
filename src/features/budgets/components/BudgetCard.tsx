@@ -36,6 +36,11 @@ export function BudgetCard({
       statusBadgeText = `Vượt ${((evaluation.percentage - 1) * 100).toFixed(0)}%`
       progressColor = 'bg-destructive'
       statusIcon = <AlertCircle className="w-3.5 h-3.5 mr-1" />
+    } else if (evaluation.status === 'reached') {
+      statusBadgeVariant = 'warning'
+      statusBadgeText = 'Đã chạm ngưỡng'
+      progressColor = 'bg-amber-500'
+      statusIcon = <AlertTriangle className="w-3.5 h-3.5 mr-1" />
     } else if (evaluation.status === 'warning') {
       statusBadgeVariant = 'warning'
       statusBadgeText = `Sắp chạm (${(evaluation.percentage * 100).toFixed(0)}%)`

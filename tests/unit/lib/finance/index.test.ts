@@ -187,19 +187,21 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
       expect(result.percentage).toBe(0.5)
     })
 
-    it('trả về warning khi chi tiêu đạt hoặc vượt ngưỡng cảnh báo (80%) hoặc đúng 100%', () => {
+    it('trả về warning khi chi tiêu đạt ngưỡng cảnh báo (80%) nhưng chưa chạm hạn mức', () => {
       const atThreshold = evaluateBudgetStatus(1000000, 800000, 0.8)
       expect(atThreshold.status).toBe('warning')
       expect(atThreshold.percentage).toBe(0.8)
       expect(atThreshold.remaining).toBe(200000)
 
-      const exact100 = evaluateBudgetStatus(1000000, 1000000, 0.8)
-      expect(exact100.status).toBe('warning')
-      expect(exact100.percentage).toBe(1.0)
-      expect(exact100.remaining).toBe(0)
-
       const nearLimit = evaluateBudgetStatus(1000000, 950000, 0.8)
       expect(nearLimit.status).toBe('warning')
+    })
+
+    it('trả về reached khi chi tiêu bằng đúng hạn mức (100%)', () => {
+      const exact100 = evaluateBudgetStatus(1000000, 1000000, 0.8)
+      expect(exact100.status).toBe('reached')
+      expect(exact100.percentage).toBe(1.0)
+      expect(exact100.remaining).toBe(0)
     })
 
     it('trả về exceeded khi vượt 100% ngân sách', () => {

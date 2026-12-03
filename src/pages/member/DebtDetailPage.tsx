@@ -39,6 +39,13 @@ import { toast } from 'sonner'
 import type { Account, Debt, DebtHistory, Transaction } from '@shared/types'
 import type { DebtFormValues } from '@/features/debts/schemas/debtSchema'
 
+function monthsBetween(startDate: string, endDate: string): number {
+  const [startYear, startMonth, startDay] = startDate.split('-').map(Number) as [number, number, number]
+  const [endYear, endMonth, endDay] = endDate.split('-').map(Number) as [number, number, number]
+  const calendarMonths = (endYear - startYear) * 12 + endMonth - startMonth
+  return Math.max(1, calendarMonths - (endDay < startDay ? 1 : 0))
+}
+
 export function DebtDetailPage() {
   const { debtId } = useParams<{ debtId: string }>()
   const navigate = useNavigate()
@@ -170,7 +177,16 @@ export function DebtDetailPage() {
   }
 
   const { remainingAmount, status } = evaluateDebtStatus(debt)
-  const outstanding = getDebtOutstanding(debt, toVnDate(Date.now()))
+  const asOfDate = toVnDate(Date.now())
+  const outstanding = getDebtOutstanding(debt, asOfDate)
+  const asOfDateLabel = asOfDate.split('-').reverse().join('/')
+  const monthlyPlan = (() => {
+    if (!debt.dueDate || !debt.interest?.startDate) return null
+    const dueDate = toVnDate(debt.dueDate)
+    const months = monthsBetween(debt.interest.startDate, dueDate)
+    const dueTotal = getDebtOutstanding(debt, dueDate).total
+    return { months, amount: Math.ceil(dueTotal / months) }
+  })()
   const isLent = debt.kind === 'lent'
   const isSettled = status === 'settled'
   const percentDisplay =
@@ -338,6 +354,22 @@ export function DebtDetailPage() {
               </div>
             </div>
           </div>
+
+          <p className="-mt-2 text-xs text-muted-foreground">
+            Lãi và phạt được tính đến ngày {asOfDateLabel}. Khoản ghép lãi chỉ nhập lãi vào gốc khi đến mốc ghép đã chọn.
+          </p>
+
+          {monthlyPlan && (
+            <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
+              <div className="text-xs text-muted-foreground">Dự kiến mỗi tháng cần {isLent ? 'thu' : 'trả'}</div>
+              <div className="mt-0.5 text-lg font-bold text-teal-700 dark:text-teal-300">
+                {formatCurrency(monthlyPlan.amount)}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                Bình quân trong {monthlyPlan.months} tháng đến hạn; kỳ cuối có thể chênh lệch phần lẻ.
+              </div>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs text-muted-foreground">

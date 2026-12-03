@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/auth'
 import { useTransactionFilterStore } from '@/stores/transactionFilter'
+import { formatCurrency } from '@/lib/finance'
 import { Plus, ReceiptText, SlidersHorizontal, Search, Calendar, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Transaction, Account, Category } from '@shared/types'
@@ -238,6 +239,20 @@ export function TransactionsPage() {
     return filteredTransactions.slice(start, start + PAGE_SIZE)
   }, [filteredTransactions, safePage])
 
+  const summary = React.useMemo(() => {
+    return filteredTransactions.reduce(
+      (acc, tx) => {
+        if (tx.type === 'expense') {
+          acc.expense += tx.amount
+        } else if (tx.type === 'income') {
+          acc.income += tx.amount
+        }
+        return acc
+      },
+      { expense: 0, income: 0 }
+    )
+  }, [filteredTransactions])
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -372,7 +387,7 @@ export function TransactionsPage() {
       )}
 
       {/* Summary Box (Thu & Chi theo bộ lọc hiện tại) */}
-      {/* {transactions.length > 0 && (
+      {transactions.length > 0 && (
         <div className="grid grid-cols-2 gap-3 p-3 sm:p-3.5 rounded-xl bg-card border border-border shadow-xs text-sm">
           <div className="min-w-0">
             <span className="text-xs text-muted-foreground block font-medium">Tổng chi tiêu</span>
@@ -387,7 +402,7 @@ export function TransactionsPage() {
             </span>
           </div>
         </div>
-      )} */}
+      )}
 
       {/* Transaction List */}
       {isLoading ? (

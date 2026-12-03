@@ -1,5 +1,7 @@
+import React from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
+import { Pagination } from '@/components/shared/Pagination'
 import { formatCurrency } from '@/lib/finance'
 import { format } from 'date-fns'
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, FileEdit, Wallet } from 'lucide-react'
@@ -8,6 +10,7 @@ import type { Account, DebtHistory, DebtHistoryType } from '@shared/types'
 interface DebtHistoryListProps {
   histories: DebtHistory[]
   accounts: Account[]
+  pageSize?: number
 }
 
 const HISTORY_META: Record<
@@ -71,9 +74,27 @@ const HISTORY_META: Record<
   },
 }
 
-export function DebtHistoryList({ histories, accounts }: DebtHistoryListProps) {
-  const accountMap = new Map(accounts.map((a) => [a.id, a]))
-  const sortedHistories = [...histories].sort((a, b) => b.createdAt - a.createdAt)
+export function DebtHistoryList({ histories, accounts, pageSize = 10 }: DebtHistoryListProps) {
+  const [currentPage, setCurrentPage] = React.useState(1)
+  const accountMap = React.useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
+  const sortedHistories = React.useMemo(
+    () => [...histories].sort((a, b) => b.createdAt - a.createdAt),
+    [histories]
+  )
+
+  const totalPages = Math.max(1, Math.ceil(sortedHistories.length / pageSize))
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+
+  React.useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages)
+    }
+  }, [currentPage, totalPages])
+
+  const paginatedHistories = React.useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * pageSize
+    return sortedHistories.slice(startIndex, startIndex + pageSize)
+  }, [sortedHistories, safeCurrentPage, pageSize])
 
   if (sortedHistories.length === 0) {
     return (
@@ -88,8 +109,9 @@ export function DebtHistoryList({ histories, accounts }: DebtHistoryListProps) {
   }
 
   return (
-    <div className="space-y-2.5">
-      {sortedHistories.map((item) => {
+    <div className="space-y-3">
+      <div className="space-y-2.5">
+        {paginatedHistories.map((item) => {
         const meta = HISTORY_META[item.type] || HISTORY_META.repay
         const Icon = meta.icon
         const resolvedAccountName =
@@ -165,6 +187,14 @@ export function DebtHistoryList({ histories, accounts }: DebtHistoryListProps) {
           </Card>
         )
       })}
+      </div>
+
+      <Pagination
+        currentPage={safeCurrentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        hideOnSinglePage
+      />
     </div>
   )
 }

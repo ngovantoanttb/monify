@@ -1,4 +1,4 @@
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts'
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/finance'
 
@@ -26,33 +26,39 @@ export function CategoryPieChart({ data }: CategoryPieChartProps) {
     )
   }
 
+  const sortedData = [...data].sort((a, b) => b.value - a.value)
+  const totalExpense = sortedData.reduce((sum, item) => sum + item.value, 0)
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base font-semibold">Phân tích chi tiêu theo danh mục</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="h-64 w-full">
+      <CardContent className="space-y-4">
+        <div className="h-48 sm:h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
-                data={data}
+                data={sortedData}
                 dataKey="value"
                 nameKey="name"
                 cx="50%"
-                cy="48%"
-                innerRadius={55}
-                outerRadius={80}
-                paddingAngle={2}
-                stroke="hsl(var(--card))"
-                strokeWidth={2}
+                cy="50%"
+                innerRadius={52}
+                outerRadius={78}
+                paddingAngle={0}
+                minAngle={sortedData.length > 1 ? 6 : 0}
+                stroke="none"
               >
-                {data.map((entry, index) => (
+                {sortedData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value: number) => [formatCurrency(value), 'Số tiền']}
+                formatter={(value: number) => {
+                  const pct = totalExpense > 0 ? ((value / totalExpense) * 100).toFixed(1) : '0.0'
+                  return [`${formatCurrency(value)} (${pct}%)`, 'Số tiền']
+                }}
                 contentStyle={{
                   backgroundColor: 'hsl(var(--card))',
                   borderColor: 'hsl(var(--border))',
@@ -64,16 +70,31 @@ export function CategoryPieChart({ data }: CategoryPieChartProps) {
                 itemStyle={{ color: 'hsl(var(--card-foreground))' }}
                 labelStyle={{ color: 'hsl(var(--card-foreground))', fontWeight: 600 }}
               />
-              <Legend
-                verticalAlign="bottom"
-                height={36}
-                iconType="circle"
-                formatter={(value) => (
-                  <span className="text-xs font-medium text-foreground ml-1">{value}</span>
-                )}
-              />
             </PieChart>
           </ResponsiveContainer>
+        </div>
+
+        {/* Chú thích đầy đủ tất cả danh mục */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-border/50">
+          {sortedData.map((entry) => {
+            const pct = totalExpense > 0 ? ((entry.value / totalExpense) * 100).toFixed(1) : '0.0'
+            return (
+              <div
+                key={entry.name}
+                className="flex items-center justify-between gap-2 text-xs min-w-0"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: entry.color }}
+                  />
+                  <span className="font-medium text-foreground truncate" title={entry.name}>
+                    {entry.name}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
         </div>
       </CardContent>
     </Card>

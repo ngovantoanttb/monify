@@ -6,6 +6,7 @@ import { GoalDialog } from '@/features/goals/components/GoalDialog'
 import { GoalDepositDialog } from '@/features/goals/components/GoalDepositDialog'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { Pagination } from '@/components/shared/Pagination'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
@@ -18,11 +19,14 @@ import type { GoalFormValues } from '@/features/goals/schemas/goalSchema'
 
 type GoalFilterTab = 'all' | 'active' | 'completed'
 
+const GOALS_PAGE_SIZE = 10
+
 export function GoalsPage() {
   const { user } = useAuthStore()
   const [goals, setGoals] = React.useState<Goal[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [activeTab, setActiveTab] = React.useState<GoalFilterTab>('all')
+  const [currentPage, setCurrentPage] = React.useState(1)
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [editingGoal, setEditingGoal] = React.useState<Goal | null>(null)
@@ -112,12 +116,34 @@ export function GoalsPage() {
     }
   }
 
-  const filteredGoals = goals.filter((g) => {
-    const isCompleted = g.savedAmount >= g.targetAmount
-    if (activeTab === 'active') return !isCompleted
-    if (activeTab === 'completed') return isCompleted
-    return true
-  })
+  const filteredGoals = React.useMemo(
+    () =>
+      goals.filter((g) => {
+        const isCompleted = g.savedAmount >= g.targetAmount
+        if (activeTab === 'active') return !isCompleted
+        if (activeTab === 'completed') return isCompleted
+        return true
+      }),
+    [goals, activeTab]
+  )
+
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [activeTab])
+
+  const totalPages = Math.max(1, Math.ceil(filteredGoals.length / GOALS_PAGE_SIZE))
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+
+  React.useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages)
+    }
+  }, [currentPage, totalPages])
+
+  const paginatedGoals = React.useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * GOALS_PAGE_SIZE
+    return filteredGoals.slice(startIndex, startIndex + GOALS_PAGE_SIZE)
+  }, [filteredGoals, safeCurrentPage])
 
   return (
     <div className="space-y-5 pb-16 md:pb-6">
@@ -273,19 +299,31 @@ export function GoalsPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filteredGoals.map((goal) => (
-                <GoalCard
-                  key={goal.id}
-                  goal={goal}
-                  onEdit={(g) => {
-                    setEditingGoal(g)
-                    setIsDialogOpen(true)
-                  }}
-                  onDelete={(g) => setDeletingGoal(g)}
-                  onDeposit={(g) => setDepositGoal(g)}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {paginatedGoals.map((goal) => (
+                  <GoalCard
+                    key={goal.id}
+                    goal={goal}
+                    onEdit={(g) => {
+                      setEditingGoal(g)
+                      setIsDialogOpen(true)
+                    }}
+                    onDelete={(g) => setDeletingGoal(g)}
+                    onDeposit={(g) => setDepositGoal(g)}
+                  />
+                ))}
+              </div>
+
+              <Pagination
+                currentPage={safeCurrentPage}
+                totalPages={totalPages}
+                onPageChange={(page) => {
+                  setCurrentPage(page)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                hideOnSinglePage
+              />
             </div>
           )}
         </>

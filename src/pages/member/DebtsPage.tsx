@@ -9,6 +9,7 @@ import { DebtDialog, type DebtDialogSubmitValues } from '@/features/debts/compon
 import { PaymentDialog, type PaymentSubmitPayload } from '@/features/debts/components/PaymentDialog'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { Pagination } from '@/components/shared/Pagination'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,6 +20,8 @@ import type { Account, Debt, Transaction } from '@shared/types'
 
 type DebtFilterTab = 'all' | 'lent' | 'borrowed' | 'overdue' | 'unsettled' | 'settled'
 
+const DEBTS_PAGE_SIZE = 10
+
 export function DebtsPage() {
   const { user } = useAuthStore()
   const navigate = useNavigate()
@@ -27,6 +30,7 @@ export function DebtsPage() {
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [activeTab, setActiveTab] = React.useState<DebtFilterTab>('all')
+  const [currentPage, setCurrentPage] = React.useState(1)
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [editingDebt, setEditingDebt] = React.useState<Debt | null>(null)
@@ -163,17 +167,39 @@ export function DebtsPage() {
     }
   }
 
-  const filteredDebts = debts.filter((d) => {
-    const { status } = evaluateDebtStatus(d)
-    const isSettled = status === 'settled'
+  const filteredDebts = React.useMemo(
+    () =>
+      debts.filter((d) => {
+        const { status } = evaluateDebtStatus(d)
+        const isSettled = status === 'settled'
 
-    if (activeTab === 'lent') return d.kind === 'lent'
-    if (activeTab === 'borrowed') return d.kind === 'borrowed'
-    if (activeTab === 'overdue') return status === 'overdue'
-    if (activeTab === 'unsettled') return !isSettled
-    if (activeTab === 'settled') return isSettled
-    return true
-  })
+        if (activeTab === 'lent') return d.kind === 'lent'
+        if (activeTab === 'borrowed') return d.kind === 'borrowed'
+        if (activeTab === 'overdue') return status === 'overdue'
+        if (activeTab === 'unsettled') return !isSettled
+        if (activeTab === 'settled') return isSettled
+        return true
+      }),
+    [debts, activeTab]
+  )
+
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [activeTab])
+
+  const totalPages = Math.max(1, Math.ceil(filteredDebts.length / DEBTS_PAGE_SIZE))
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+
+  React.useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages)
+    }
+  }, [currentPage, totalPages])
+
+  const paginatedDebts = React.useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * DEBTS_PAGE_SIZE
+    return filteredDebts.slice(startIndex, startIndex + DEBTS_PAGE_SIZE)
+  }, [filteredDebts, safeCurrentPage])
 
   return (
     <div className="space-y-5 pb-16 md:pb-6">
@@ -390,27 +416,39 @@ export function DebtsPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filteredDebts.map((debt) => (
-                <DebtCard
-                  key={debt.id}
-                  debt={debt}
-                  onEdit={(d) => {
-                    setEditingDebt(d)
-                    setIsDialogOpen(true)
-                  }}
-                  onDelete={(d) => setDeletingDebt(d)}
-                  onPayment={(d) => {
-                    setPaymentMode('payment')
-                    setPaymentDebt(d)
-                  }}
-                  onSettle={(d) => {
-                    setPaymentMode('settle')
-                    setPaymentDebt(d)
-                  }}
-                  onViewDetail={(d) => navigate(`/debts/${d.id}`)}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {paginatedDebts.map((debt) => (
+                  <DebtCard
+                    key={debt.id}
+                    debt={debt}
+                    onEdit={(d) => {
+                      setEditingDebt(d)
+                      setIsDialogOpen(true)
+                    }}
+                    onDelete={(d) => setDeletingDebt(d)}
+                    onPayment={(d) => {
+                      setPaymentMode('payment')
+                      setPaymentDebt(d)
+                    }}
+                    onSettle={(d) => {
+                      setPaymentMode('settle')
+                      setPaymentDebt(d)
+                    }}
+                    onViewDetail={(d) => navigate(`/debts/${d.id}`)}
+                  />
+                ))}
+              </div>
+
+              <Pagination
+                currentPage={safeCurrentPage}
+                totalPages={totalPages}
+                onPageChange={(page) => {
+                  setCurrentPage(page)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                hideOnSinglePage
+              />
             </div>
           )}
         </>

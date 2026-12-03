@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
-import { exportTransactionsToCsv } from '@/lib/finance/exportCsv'
+import { describe, it, expect, vi } from 'vitest'
+import { exportTransactionsToCsv, downloadCsv } from '@/lib/finance/exportCsv'
+import { formatTimeVi } from '@/lib/finance/reportFormatters'
 import type { Transaction, Category, Account } from '@shared/types'
 
 describe('CSV Export with UTF-8 BOM Test', () => {
@@ -168,6 +169,95 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     expect(csv).toContain('25.000.000')
     expect(csv).toContain('+25.000.000')
     expect(csv).toContain('-45.000')
+  })
+
+  it('bao phủ nhánh trống, chưa phân loại, fallback, chuyển ví, ngân sách, mục tiêu và công nợ', () => {
+    // Không có chi tiêu / thu nhập / giao dịch
+    const empty = exportTransactionsToCsv([], [], [], { periodLabel: 'Trống', exportedAt: 1000 })
+    expect(empty).toContain('Không có khoản chi nào trong kỳ')
+    expect(empty).toContain('Không có giao dịch nào trong kỳ')
+
+    const mixedTransactions: Transaction[] = [
+      { id: 'e1', type: 'expense', amount: 10000, date: 1000, accountId: 'acc_wallet', categoryId: 'missing', note: '', createdAt: 1, updatedAt: 1 },
+      { id: 'e2', type: 'expense', amount: 5000, date: 2000, accountId: 'unknown', createdAt: 1, updatedAt: 1 },
+      { id: 'i1', type: 'income', amount: 20000, date: 3000, accountId: 'acc_wallet', note: '', createdAt: 1, updatedAt: 1 },
+      { id: 'i3', type: 'income', amount: 7000, date: 4000, accountId: 'acc_wallet', categoryId: 'missing_income', createdAt: 1, updatedAt: 1 },
+      { id: 'i4', type: 'income', amount: 0, date: 4000, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },
+      { id: 't1', type: 'transfer', amount: 1000, date: 5000, accountId: 'acc_wallet', toAccountId: 'acc_bank', createdAt: 1, updatedAt: 1 },
+      { id: 't2', type: 'transfer', amount: 1000, date: 6000, accountId: 'acc_wallet', toAccountId: 'unknown', createdAt: 1, updatedAt: 1 },
+    ]
+    const extraAccount: Account = { id: 'acc_bank', name: 'Ngân hàng', type: 'bank', openingBalance: 0, createdAt: 1, updatedAt: 1, note: 'Ghi chú ví' }
+    const unknownTypeAccount = { id: 'acc_x', name: 'Lạ', type: 'crypto', openingBalance: -5, createdAt: 1, updatedAt: 1 } as unknown as Account
+
+    const csv = exportTransactionsToCsv(mixedTransactions, categories, [...accounts, extraAccount, unknownTypeAccount], {
+      userName: 'Người dùng',
+      userEmail: 'u@x.vn',
+      allTransactions: mixedTransactions,
+      budgets: [
+        { id: 'b1', month: '1970-01', categoryId: 'cat_food', amount: 1000, createdAt: 1, updatedAt: 1 },
+        { id: 'b2', month: '1970-01', categoryId: 'missing', amount: 1, createdAt: 1, updatedAt: 1 },
+      ],
+      goals: [
+        { id: 'g1', name: 'Mục tiêu', targetAmount: 1000, savedAmount: 1000, createdAt: 1, updatedAt: 1, note: '' },
+        { id: 'g2', name: 'Mục tiêu 2', targetAmount: 1000, savedAmount: 0, createdAt: 1, updatedAt: 1, note: 'x' },
+      ],
+      debts: [
+        { id: 'd1', kind: 'borrowed', personName: 'A', content: 'x', principal: 1000, paidAmount: 1000, createdAt: 1, updatedAt: 1, note: '' },
+        { id: 'd2', kind: 'lent', personName: 'B', content: 'y', principal: 1000, paidAmount: 0, dueDate: 1000, createdAt: 1, updatedAt: 1, note: 'n' },
+      ],
+    })
+    expect(csv).toContain('Chưa phân loại')
+    expect(csv).toContain('Khác')
+    expect(csv).toContain('Chuyển tiền')
+    expect(csv).toContain('Ví không xác định')
+    expect(csv).toContain('Ghi chú ví')
+    expect(csv).toContain('crypto')
+    expect(csv).toContain('V. HẠN MỨC NGÂN SÁCH')
+    expect(csv).toContain('VI. MỤC TIÊU TIẾT KIỆM')
+    expect(csv).toContain('VII. SỔ CÔNG NỢ')
+  })
+
+  it('xử lý số tiền không hữu hạn và formatTimeVi thiếu timestamp', () => {
+    // Không có chi tiêu / thu nhập / giao dịch trong kỳ
+    const zeroIncome = exportTransactionsToCsv(
+      [{ id: 'i', type: 'income', amount: 0, date: 1000, accountId: 'a', createdAt: 1, updatedAt: 1 }],
+      [],
+      []
+    )
+    expect(zeroIncome).toContain('0.0%')
+
+    const csv = exportTransactionsToCsv(
+      [{ id: 'nan', type: 'expense', amount: Number.NaN, date: 1000, accountId: 'a', createdAt: 1, updatedAt: 1 }],
+      [],
+      []
+    )
+    expect(csv).not.toContain('NaN,"NaN')
+    expect(formatTimeVi(undefined)).toBe('')
+    expect(formatTimeVi(0)).toBe('')
+  })
+
+  it('downloadCsv tải Blob về máy', () => {
+    vi.useFakeTimers()
+    const createObjectURL = vi.fn(() => 'blob:csv')
+    const revokeObjectURL = vi.fn()
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true })
+
+    downloadCsv('a,b', 'report.csv')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(clickSpy).toHaveBeenCalledOnce()
+    expect(document.querySelector('a[download="report.csv"]')).toBeNull()
+    vi.runAllTimers()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:csv')
+
+    clickSpy.mockRestore()
+
+    Object.defineProperty(URL, 'createObjectURL', { value: originalCreate, configurable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: originalRevoke, configurable: true })
+    vi.useRealTimers()
   })
 })
 

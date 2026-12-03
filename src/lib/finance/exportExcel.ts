@@ -313,7 +313,7 @@ function buildWorksheetXml(
           if (cell.type === 'n') {
             return `<c r="${ref}" s="${cell.style}" t="n"><v>${cell.value}</v></c>`
           }
-          const strVal = String(cell.value ?? '')
+          const strVal = String(cell.value)
           if (strVal === '' && cell.style === STYLE.DEFAULT) {
             return ''
           }
@@ -408,7 +408,7 @@ export function exportFinancialReportToXlsx(
   }
 
   const addBlankRow = () => {
-    s1Rows.push({ height: 12, cells: [textCell('', STYLE.DEFAULT)] })
+    s1Rows.push({ cells: [textCell(undefined, STYLE.DEFAULT)] })
   }
 
   addBanner('BÁO CÁO TÀI CHÍNH MONIFY')

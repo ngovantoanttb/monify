@@ -1,9 +1,24 @@
 import { database } from '@/lib/firebase/client'
 import { ref, get, set, update, remove, push } from 'firebase/database'
 import type { Category } from '@shared/types'
-import { DEFAULT_SYSTEM_CATEGORIES } from '@shared/constants'
+import { DEFAULT_SYSTEM_CATEGORIES, DEBT_INTEREST_CATEGORIES } from '@shared/constants'
 import type { CategoryFormValues } from '../schemas/categorySchema'
 import { withTimeout } from '@/lib/firebase/timeout'
+
+function buildDebtInterestCategoryData(now: number) {
+  return DEBT_INTEREST_CATEGORIES.map((cat) => ({
+    id: cat.id,
+    data: {
+      name: cat.name,
+      type: cat.type,
+      icon: cat.icon,
+      color: cat.color,
+      isDefault: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+  }))
+}
 
 export const categoriesService = {
   /**
@@ -31,6 +46,12 @@ export const categoriesService = {
           initUpdates[`categories/${catId}`] = catData
           list.push({ id: catId, ...catData })
         })
+
+        for (const { id, data } of buildDebtInterestCategoryData(now)) {
+          initUpdates[`categories/${id}`] = data
+          list.push({ id, ...data })
+        }
+
         await update(ref(database, `financial/${uid}`), initUpdates)
         return list
       } catch {
@@ -53,6 +74,36 @@ export const categoriesService = {
       })
     })
     return list
+  },
+
+  /**
+   * Đảm bảo hai danh mục lãi công nợ tồn tại. Dùng cho migration mềm và trước khi
+   * ghi giao dịch lãi nếu người dùng đã xóa danh mục.
+   */
+  async ensureDebtInterestCategories(uid: string): Promise<void> {
+    const snap = await withTimeout(
+      get(ref(database, `financial/${uid}/categories`)),
+      null,
+      3000
+    )
+    const existing = new Set<string>()
+    if (snap && snap.exists()) {
+      snap.forEach((child) => {
+        if (child.key) existing.add(child.key)
+      })
+    }
+
+    const now = Date.now()
+    const updates: Record<string, unknown> = {}
+    for (const { id, data } of buildDebtInterestCategoryData(now)) {
+      if (!existing.has(id)) {
+        updates[`categories/${id}`] = data
+      }
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await update(ref(database, `financial/${uid}`), updates)
+    }
   },
 
   /**

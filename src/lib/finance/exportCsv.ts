@@ -209,7 +209,7 @@ export function exportTransactionsToCsv(
     lines.push(
       csvRow([
         'Tổng số dư các ví',
-        '',
+        undefined,
         '',
         '',
         '',

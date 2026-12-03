@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
-import { exportFinancialReportToXlsx } from '@/lib/finance/exportExcel'
-import type { Transaction, Category, Account } from '@shared/types'
+import { describe, it, expect, vi } from 'vitest'
+import { exportFinancialReportToXlsx, downloadXlsx } from '@/lib/finance/exportExcel'
+import type { Transaction, Category, Account, Budget, Goal, Debt } from '@shared/types'
 
 /**
  * Đọc các entry từ buffer ZIP (STORE) để kiểm tra XML sinh ra trong file .xlsx
@@ -150,6 +150,126 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(sheet2).toContain('Chi tiêu lớn &lt;test&gt; &amp; &quot;note&quot;')
     expect(sheet2).toContain('pane ySplit="1"')
     expect(sheet2).toContain('TỔNG CỘNG')
+  })
+
+  it('bao phủ nhánh trống, không phân loại, fallback, chuyển ví, ngân sách, mục tiêu, công nợ và escape XML', () => {
+    const mixedCategories: Category[] = [
+      ...categories,
+      { id: 'cat_food2', name: 'Ăn uống 2', type: 'expense', icon: 'Utensils', color: '#000', isDefault: false, createdAt: 1, updatedAt: 1 },
+    ]
+    const mixedAccounts: Account[] = [
+      { id: 'acc_wallet', name: 'Ví tiền mặt', type: 'cash', openingBalance: 1000000, createdAt: 1, updatedAt: 1 },
+      { id: 'acc_bank', name: 'Ngân hàng', type: 'bank', openingBalance: -5000, createdAt: 1, updatedAt: 1, note: 'Ghi chú ví' },
+      { id: 'acc_x', name: 'Lạ', type: 'crypto' as Account['type'], openingBalance: 0, createdAt: 1, updatedAt: 1 },
+    ]
+    const date = new Date('2026-12-01T10:00:00Z').getTime()
+    const mixedTransactions: Transaction[] = [
+      { id: 'e1', type: 'expense', amount: 10000, date, accountId: 'acc_wallet', categoryId: 'cat_food', note: `\u0000Chi\u000B`, createdAt: 1, updatedAt: 1 },
+      { id: 'e2', type: 'expense', amount: 5000, date, accountId: 'acc_bank', categoryId: 'missing', createdAt: 1, updatedAt: 1 },
+      { id: 'e3', type: 'expense', amount: 3000, date, accountId: 'acc_wallet', categoryId: 'cat_food2', createdAt: 1, updatedAt: 1 },
+      { id: 'e4', type: 'expense', amount: 0, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },
+      { id: 'i1', type: 'income', amount: 20000, date, accountId: 'acc_wallet', categoryId: 'cat_salary', createdAt: 1, updatedAt: 1 },
+      { id: 'i2', type: 'income', amount: 7000, date, accountId: 'acc_bank', categoryId: 'missing_income', createdAt: 1, updatedAt: 1 },
+      { id: 'i3', type: 'income', amount: 0, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },
+      { id: 't1', type: 'transfer', amount: 1000, date, accountId: 'acc_bank', toAccountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },
+      { id: 't2', type: 'transfer', amount: 1000, date, accountId: 'acc_wallet', toAccountId: 'unknown', createdAt: 1, updatedAt: 1 },
+      { id: 't3', type: 'transfer', amount: 1000, date, accountId: 'unknown', createdAt: 1, updatedAt: 1 },
+    ]
+    const budgets: Budget[] = [
+      { id: 'b1', month: '2026-12', categoryId: 'cat_food', amount: 1000, createdAt: 1, updatedAt: 1 },
+      { id: 'b2', month: '2026-12', categoryId: 'cat_food', amount: 100, createdAt: 1, updatedAt: 1 },
+      { id: 'b3', month: '2026-12', categoryId: 'missing', amount: 1000, createdAt: 1, updatedAt: 1 },
+      { id: 'b4', month: '2026-11', categoryId: 'cat_food', amount: 1000, createdAt: 1, updatedAt: 1 },
+      { id: 'b5', month: '2026-12', categoryId: 'cat_food', amount: 10000, createdAt: 1, updatedAt: 1 },
+    ]
+    const goals: Goal[] = [
+      { id: 'g1', name: 'Đã xong', targetAmount: 1000, savedAmount: 1000, createdAt: 1, updatedAt: 1, note: '' },
+      { id: 'g2', name: 'Đang làm', targetAmount: 1000, savedAmount: 0, createdAt: 1, updatedAt: 1, note: 'ghi chú', deadline: date },
+    ]
+    const debts: Debt[] = [
+      { id: 'd1', kind: 'borrowed', personName: 'A', content: 'x', principal: 1000, paidAmount: 1000, createdAt: 1, updatedAt: 1, note: '' },
+      { id: 'd2', kind: 'lent', personName: 'B', content: 'y', principal: 1000, paidAmount: 0, dueDate: date, createdAt: 1, updatedAt: 1, note: 'n' },
+      { id: 'd3', kind: 'borrowed', personName: 'C', content: 'z', principal: 1000, paidAmount: 0, createdAt: 1, updatedAt: 1 },
+      { id: 'd4', kind: 'borrowed', personName: 'D', content: 'w', principal: 1000, paidAmount: 0, dueDate: 1, createdAt: 1, updatedAt: 1 },
+    ]
+
+    const bytes = exportFinancialReportToXlsx(mixedTransactions, mixedCategories, mixedAccounts, {
+      exportedAt: 1_000_000_000,
+      periodLabel: 'Tháng 12/2026',
+      userEmail: 'u@x.vn',
+      allTransactions: mixedTransactions,
+      budgets,
+      goals,
+      debts,
+    })
+    const sheet1 = readZipEntries(bytes)['xl/worksheets/sheet1.xml']!
+    expect(sheet1).toContain('Chưa phân loại')
+    expect(sheet1).toContain('Khác')
+    expect(sheet1).toContain('Chuyển tiền')
+    expect(sheet1).toContain('Ví không xác định')
+    expect(sheet1).toContain('crypto')
+    expect(sheet1).toContain('V. HẠN MỨC NGÂN SÁCH')
+    expect(sheet1).toContain('VI. MỤC TIÊU TIẾT KIỆM')
+    expect(sheet1).toContain('VII. SỔ CÔNG NỢ')
+    expect(sheet1).toContain('u@x.vn')
+    expect(sheet1).not.toContain('\u0000')
+    expect(sheet1).not.toContain('\u000B')
+  })
+
+  it('bao phủ không có chi/thu, tổng 0, netSavings dương/âm/bằng 0 và số không hữu hạn', () => {
+    const empty = exportFinancialReportToXlsx([], categories, accounts)
+    expect(readZipEntries(empty)['xl/worksheets/sheet1.xml']!).toContain('Không có khoản chi nào trong kỳ')
+    expect(readZipEntries(empty)['xl/worksheets/sheet1.xml']!).toContain('Không có giao dịch nào trong kỳ')
+
+    const date = new Date('2026-12-01T10:00:00Z').getTime()
+    const zeroExpense: Transaction[] = [{ id: 'z', type: 'expense', amount: 0, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 }]
+    const zeroSheet = readZipEntries(exportFinancialReportToXlsx(zeroExpense, categories, accounts))['xl/worksheets/sheet1.xml']!
+    expect(zeroSheet).not.toContain('Không có khoản chi nào trong kỳ')
+
+    const netZero: Transaction[] = [
+      { id: 'i', type: 'income', amount: 1000, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },
+      { id: 'e', type: 'expense', amount: 1000, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },
+    ]
+    expect(() => exportFinancialReportToXlsx(netZero, categories, accounts)).not.toThrow()
+
+    const netNeg: Transaction[] = [{ id: 'e', type: 'expense', amount: 1000, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 }]
+    expect(() => exportFinancialReportToXlsx(netNeg, categories, accounts)).not.toThrow()
+
+    const nanTx: Transaction[] = [{ id: 'n', type: 'expense', amount: Number.NaN, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 }]
+    expect(() => exportFinancialReportToXlsx(nanTx, categories, accounts)).not.toThrow()
+  })
+
+  it('bao phủ tổng thu = 0 trong khi có thu và hạn mức không dùng allTransactions', () => {
+    const date = new Date('2026-12-01T10:00:00Z').getTime()
+    const zeroIncome: Transaction[] = [{ id: 'i', type: 'income', amount: 0, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 }]
+    expect(() => exportFinancialReportToXlsx(zeroIncome, categories, accounts)).not.toThrow()
+
+    const expense: Transaction[] = [{ id: 'e', type: 'expense', amount: 100, date, accountId: 'acc_wallet', categoryId: 'cat_food', createdAt: 1, updatedAt: 1 }]
+    const budgets: Budget[] = [{ id: 'b', month: '2026-12', categoryId: 'cat_food', amount: 100, createdAt: 1, updatedAt: 1 }]
+    expect(() => exportFinancialReportToXlsx(expense, categories, accounts, { budgets })).not.toThrow()
+  })
+
+  it('downloadXlsx tải .xlsx về máy', () => {
+    vi.useFakeTimers()
+    const createObjectURL = vi.fn(() => 'blob:xlsx')
+    const revokeObjectURL = vi.fn()
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true })
+
+    downloadXlsx(new Uint8Array([1, 2, 3]), 'report.xlsx')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(clickSpy).toHaveBeenCalledOnce()
+    expect(document.querySelector('a[download="report.xlsx"]')).toBeNull()
+    vi.runAllTimers()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:xlsx')
+
+    clickSpy.mockRestore()
+    Object.defineProperty(URL, 'createObjectURL', { value: originalCreate, configurable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: originalRevoke, configurable: true })
+    vi.useRealTimers()
   })
 })
 

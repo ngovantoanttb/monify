@@ -3,10 +3,11 @@ import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatCurrency } from '@/lib/finance'
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Wallet } from 'lucide-react'
 import type { Account, Debt } from '@shared/types'
 import { useAuthStore } from '@/stores/auth'
+import { debtsService } from '../services/debts'
+import { allocatePayment, formatCurrency, getDebtOutstanding, isValidVnDate, toVnDate, type DebtLedgerEvent, type DebtPaymentAllocation } from '@/lib/finance'
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Wallet } from 'lucide-react'
 import {
   useUserSettingsStore,
   resolveDefaultAccountId,
@@ -18,6 +19,8 @@ export interface PaymentSubmitPayload {
   accountId: string
   amount: number
   mode: 'payment' | 'settle'
+  /** Ngày thanh toán YYYY-MM-DD theo giờ Việt Nam; mặc định hôm nay. */
+  paymentDate: string
   note?: string
   idempotencyKey: string
 }
@@ -73,6 +76,8 @@ export function PaymentDialog({
   const [payAmount, setPayAmount] = React.useState<number>(0)
   const [formattedPay, setFormattedPay] = React.useState<string>('')
   const [note, setNote] = React.useState<string>('')
+  const [paymentDate, setPaymentDate] = React.useState<string>(() => toVnDate(Date.now()))
+  const [events, setEvents] = React.useState<DebtLedgerEvent[]>([])
   const [step, setStep] = React.useState<'form' | 'confirm'>('form')
   const [errorMessage, setErrorMessage] = React.useState<string>('')
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false)
@@ -80,11 +85,11 @@ export function PaymentDialog({
   const isSubmittingRef = React.useRef<boolean>(false)
   const idempotencyKeyRef = React.useRef<string>(generateAttemptKey())
 
-  const currentRemaining = debt ? Math.max(0, debt.principal - debt.paidAmount) : 0
+  const todayVn = toVnDate(Date.now())
+  const currentRemaining = debt ? getDebtOutstanding(debt, paymentDate, events).total : 0
 
   React.useEffect(() => {
     if (isOpen && debt) {
-      const remaining = Math.max(0, debt.principal - debt.paidAmount)
       const nextMode = initialMode
       setMode(nextMode)
       setStep('form')
@@ -92,20 +97,22 @@ export function PaymentDialog({
       setIsSubmitting(false)
       isSubmittingRef.current = false
       idempotencyKeyRef.current = generateAttemptKey()
-
       setSelectedAccountId(resolvedDefaultAccountId)
+      setPaymentDate(toVnDate(Date.now()))
+      setPayAmount(0)
+      setFormattedPay('')
+      setNote('')
+      setEvents([])
 
-      if (nextMode === 'settle') {
-        setPayAmount(remaining)
-        setFormattedPay(remaining > 0 ? new Intl.NumberFormat('vi-VN').format(remaining) : '')
-        setNote('')
-      } else {
-        setPayAmount(0)
-        setFormattedPay('')
-        setNote('')
+      const userId = user?.uid
+      if (userId) {
+        debtsService
+          .getDebtEvents(userId, debt.id)
+          .then((loaded) => setEvents(loaded))
+          .catch(() => setEvents([]))
       }
     }
-  }, [isOpen, debt, initialMode, resolvedDefaultAccountId])
+  }, [isOpen, debt, initialMode, resolvedDefaultAccountId, user?.uid])
 
   if (!debt) return null
 
@@ -123,12 +130,20 @@ export function PaymentDialog({
     ? selectedAccountBalance + effectiveAmount
     : selectedAccountBalance - effectiveAmount
 
-  const nextPaid = Math.min(debt.principal, debt.paidAmount + effectiveAmount)
-  const nextRemaining = Math.max(0, debt.principal - nextPaid)
+  const nextRemaining = Math.max(0, currentRemaining - effectiveAmount)
 
   const isInsufficientBalance =
     !isLent && Boolean(selectedAccountId) && effectiveAmount > 0 && selectedAccountBalance < effectiveAmount
   const isExceedingDebt = effectiveAmount > currentRemaining
+
+  let allocation: DebtPaymentAllocation | null = null
+  if (effectiveAmount > 0 && effectiveAmount <= currentRemaining) {
+    try {
+      allocation = allocatePayment(debt, effectiveAmount, paymentDate, events)
+    } catch {
+      allocation = null
+    }
+  }
 
   const handleModeSwitch = (nextMode: 'payment' | 'settle') => {
     setMode(nextMode)
@@ -183,6 +198,23 @@ export function PaymentDialog({
     if (note.trim().length > 500) {
       return 'Ghi chú tối đa 500 ký tự'
     }
+    if (!isValidVnDate(paymentDate)) {
+      return 'Ngày thanh toán phải có định dạng YYYY-MM-DD hợp lệ'
+    }
+    if (paymentDate > todayVn) {
+      return 'Ngày thanh toán không được sau hôm nay theo giờ Việt Nam'
+    }
+    if (debt.interest?.type && debt.interest.type !== 'none' && paymentDate < debt.interest.startDate) {
+      return 'Ngày thanh toán không được trước ngày bắt đầu tính lãi'
+    }
+    const latest = events
+      .filter((e): e is Extract<DebtLedgerEvent, { type: 'payment' }> => e.type === 'payment')
+      .map((e) => e.date)
+      .sort()
+      .at(-1)
+    if (latest && paymentDate < latest) {
+      return 'Ngày thanh toán không được trước lần thanh toán gần nhất'
+    }
     return null
   }
 
@@ -218,6 +250,7 @@ export function PaymentDialog({
         accountId: selectedAccountId,
         amount: effectiveAmount,
         mode,
+        paymentDate,
         note: note.trim(),
         idempotencyKey: idempotencyKeyRef.current,
       })
@@ -377,6 +410,24 @@ export function PaymentDialog({
             )}
           </div>
 
+          {/* Ngày thanh toán */}
+          <div className="space-y-1.5">
+            <Label htmlFor="payment-date">Ngày thanh toán *</Label>
+            <Input
+              id="payment-date"
+              type="date"
+              value={paymentDate}
+              min={debt.interest?.type && debt.interest.type !== 'none' ? debt.interest.startDate : undefined}
+              max={todayVn}
+              onChange={(e) => {
+                setPaymentDate(e.target.value)
+                setErrorMessage('')
+              }}
+              className="h-11 rounded-xl text-base focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
+            <p className="text-[11px] text-muted-foreground">YYYY-MM-DD theo giờ Việt Nam; không sau hôm nay.</p>
+          </div>
+
           {/* Số tiền giao dịch */}
           {isSettle ? (
             <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1">
@@ -451,6 +502,15 @@ export function PaymentDialog({
                   +5 tr
                 </button>
               </div>
+            </div>
+          )}
+
+          {allocation && (
+            <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-xs space-y-1" data-testid="payment-allocation-preview">
+              <div className="font-semibold text-foreground">Phân bổ thanh toán</div>
+              <div className="flex justify-between"><span>Gốc</span><strong>{formatCurrency(allocation.principal)}</strong></div>
+              <div className="flex justify-between"><span>Lãi</span><strong>{formatCurrency(allocation.interest)}</strong></div>
+              <div className="flex justify-between"><span>Phạt</span><strong>{formatCurrency(allocation.penalty)}</strong></div>
             </div>
           )}
 
@@ -558,6 +618,11 @@ export function PaymentDialog({
                   {isLent ? 'Tài khoản nhận tiền:' : 'Nguồn tiền thanh toán:'}
                 </span>
                 <span className="font-semibold text-foreground">{selectedAccount?.name}</span>
+              </div>
+
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Ngày thanh toán:</span>
+                <span className="font-medium text-foreground">{paymentDate}</span>
               </div>
 
               <div className="flex justify-between gap-2">

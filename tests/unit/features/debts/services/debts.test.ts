@@ -273,6 +273,79 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     expect(mockDb.financial.user_1.transactions[result.transactionId].type).toBe('expense')
   })
 
+  it('khoản có lãi: phân bổ gốc/lãi, tách 2 transaction atomic, paymentDate/noon VN, snapshot và category lãi', async () => {
+    mockDb.financial.user_1.debts.debt_interest = {
+      kind: 'borrowed',
+      personName: 'Ngân hàng',
+      content: 'Vay có lãi',
+      principal: 10_000_000,
+      paidAmount: 0,
+      createdAt: 1000,
+      updatedAt: 1000,
+      dueDate: Date.parse('2026-07-01T05:00:00Z'),
+      interest: {
+        type: 'simple',
+        rate: 120_000,
+        rateUnit: 'percent_year',
+        dayCountBasis: 365,
+        startDate: '2026-01-01',
+      },
+    }
+
+    const result = await debtsService.executeDebtCashflow({
+      uid: 'user_1',
+      debtId: 'debt_interest',
+      accountId: 'acc_cash',
+      amount: 1_000_000,
+      mode: 'payment',
+      paymentDate: '2026-04-01',
+      idempotencyKey: 'interest_idem',
+    })
+
+    expect(result.debt.paidAmount).toBe(704_110)
+    expect(result.history.amount).toBe(1_000_000)
+    expect(result.history.paymentDate).toBe('2026-04-01')
+    expect(result.history.principalPaid).toBe(704_110)
+    expect(result.history.interestPaid).toBe(295_890)
+    expect(result.history.penaltyPaid).toBe(0)
+    expect(result.history.principalBefore).toBe(10_000_000)
+    expect(result.history.principalAfter).toBe(9_295_890)
+    expect(result.history.interestDueBefore).toBe(295_890)
+    expect(result.history.interestDueAfter).toBe(0)
+    expect(result.history.debtRemainingBefore).toBe(10_295_890)
+    expect(result.history.debtRemainingAfter).toBe(9_295_890)
+    expect(result.interestTransactionId).toBeDefined()
+    expect(result.paymentId).toBe(result.history.id)
+
+    const txs = mockDb.financial.user_1.transactions
+    const principalTx = txs[result.transactionId]
+    const interestTx = txs[result.interestTransactionId!]
+    expect(principalTx.amount).toBe(704_110)
+    expect(principalTx.kind).toBe('principal')
+    expect(principalTx.debtId).toBe('debt_interest')
+    expect(principalTx.paymentId).toBe(result.paymentId)
+    expect(principalTx.date).toBe(Date.parse('2026-04-01T05:00:00Z'))
+    expect(interestTx.amount).toBe(295_890)
+    expect(interestTx.kind).toBe('interest')
+    expect(interestTx.categoryId).toBe('cat_sys_debt_interest_expense')
+    expect(interestTx.paymentId).toBe(result.paymentId)
+    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_expense.type).toBe('expense')
+    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_income.type).toBe('income')
+    expect(Object.values(txs).every((t: any) => t.amount > 0)).toBe(true)
+
+    const settle = await debtsService.executeDebtCashflow({
+      uid: 'user_1',
+      debtId: 'debt_interest',
+      accountId: 'acc_bank',
+      amount: 0,
+      mode: 'settle',
+      paymentDate: '2026-07-01',
+    })
+    expect(settle.history.amount).toBe(9_574_003)
+    expect(settle.history.debtRemainingAfter).toBe(0)
+    expect(settle.debt.paidAmount).toBe(10_000_000)
+  })
+
   it('2 & 11. Tất toán nợ phải trả (trả nợ toàn bộ): đưa công nợ về 0 và kiểm tra số dư ví sau tất toán', async () => {
     const result = await debtsService.executeDebtCashflow({
       uid: 'user_1',

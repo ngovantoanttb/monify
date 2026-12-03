@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   debtSchema,
   createDebtSchema,
+  debtInterestSchema,
   debtPaymentSchema,
 } from '@/features/debts/schemas/debtSchema'
 
@@ -68,6 +69,21 @@ describe('debtSchema Test', () => {
     const result = debtSchema.safeParse(invalid)
     expect(result.success).toBe(false)
   })
+
+  it('giới hạn gốc và đã trả không vượt quá 10^12 VND', () => {
+    const base = {
+      kind: 'lent' as const,
+      personName: 'Bạn C',
+      content: 'Cho vay',
+      paidAmount: 0,
+    }
+    expect(debtSchema.safeParse({ ...base, principal: 1_000_000_000_000 }).success).toBe(true)
+    expect(debtSchema.safeParse({ ...base, principal: 1_000_000_000_001 }).success).toBe(false)
+    expect(
+      debtSchema.safeParse({ ...base, principal: 1_000_000_000_000, paidAmount: 1_000_000_000_001 })
+        .success
+    ).toBe(false)
+  })
 })
 
 describe('debtPaymentSchema Test', () => {
@@ -91,6 +107,26 @@ describe('debtPaymentSchema Test', () => {
     ).toBe(true)
   })
 
+  it('chấp nhận paymentDate hợp lệ và từ chối paymentDate sai định dạng', () => {
+    expect(
+      debtPaymentSchema.safeParse({
+        accountId: 'acc_1',
+        mode: 'payment',
+        amount: 500000,
+        paymentDate: '2026-04-01',
+      }).success
+    ).toBe(true)
+
+    expect(
+      debtPaymentSchema.safeParse({
+        accountId: 'acc_1',
+        mode: 'payment',
+        amount: 500000,
+        paymentDate: '01/04/2026',
+      }).success
+    ).toBe(false)
+  })
+
   it('báo lỗi khi chưa chọn nguồn tiền hoặc số tiền không hợp lệ', () => {
     const noAccount = debtPaymentSchema.safeParse({
       accountId: '',
@@ -105,6 +141,146 @@ describe('debtPaymentSchema Test', () => {
       amount: 0,
     })
     expect(zeroAmount.success).toBe(false)
+
+    expect(
+      debtPaymentSchema.safeParse({
+        accountId: 'acc_1',
+        mode: 'payment',
+        amount: 1_000_000_000_000,
+      }).success
+    ).toBe(true)
+    expect(
+      debtPaymentSchema.safeParse({
+        accountId: 'acc_1',
+        mode: 'payment',
+        amount: 1_000_000_000_001,
+      }).success
+    ).toBe(false)
+  })
+})
+
+describe('debtInterestSchema Test', () => {
+  const base = {
+    type: 'simple' as const,
+    rate: 120000,
+    rateUnit: 'percent_year' as const,
+    startDate: '2026-01-01',
+  }
+
+  it('chấp nhận các cấu hình lãi hợp lệ', () => {
+    expect(debtInterestSchema.safeParse(base).success).toBe(true)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        type: 'compound',
+        compoundingPeriod: 'month',
+      }).success
+    ).toBe(true)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        type: 'flat',
+        rate: 10000,
+        rateUnit: 'percent_month',
+        termMonths: 12,
+      }).success
+    ).toBe(true)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        type: 'fixed',
+        rate: 0,
+        fixedAmount: 1200000,
+      }).success
+    ).toBe(true)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        penalty: { rate: 500, rateUnit: 'percent_day' },
+        rateHistory: {
+          '2026-04-01': { rate: 150000, rateUnit: 'percent_year' },
+        },
+      }).success
+    ).toBe(true)
+  })
+
+  it('từ chối cấu hình lãi thiếu trường bắt buộc hoặc sai loại', () => {
+    expect(debtInterestSchema.safeParse({ ...base, startDate: undefined }).success).toBe(
+      false
+    )
+    expect(debtInterestSchema.safeParse({ ...base, rate: 0 }).success).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        type: 'compound',
+        compoundingPeriod: 'day',
+      }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({ ...base, type: 'flat' }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({ ...base, type: 'fixed' }).success
+    ).toBe(false)
+  })
+
+  it('từ chối ngày không có thật và rateHistory không sau startDate', () => {
+    expect(
+      debtInterestSchema.safeParse({ ...base, startDate: '2026-02-30' }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        rateHistory: { '2026-01-01': { rate: 150000, rateUnit: 'percent_year' } },
+      }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        penalty: { rate: 500, rateUnit: 'percent_day' },
+      }).success
+    ).toBe(true)
+  })
+
+  it('giới hạn lãi suất 1000%/năm tương đương và số tiền 10^12', () => {
+    expect(debtInterestSchema.safeParse({ ...base, rate: 10_000_000 }).success).toBe(true)
+    expect(debtInterestSchema.safeParse({ ...base, rate: 10_000_001 }).success).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({ ...base, rate: 833_334, rateUnit: 'percent_month' }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({ ...base, rate: 27_398, rateUnit: 'percent_day' }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({ ...base, rate: 273_973, rateUnit: 'k_per_million_day' }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        rateHistory: { '2026-04-01': { rate: 10_000_001, rateUnit: 'percent_year' } },
+      }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        penalty: { rate: 27_398, rateUnit: 'percent_day' },
+      }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        type: 'fixed',
+        rate: 0,
+        fixedAmount: 1_000_000_000_001,
+      }).success
+    ).toBe(false)
+    expect(
+      debtInterestSchema.safeParse({
+        ...base,
+        type: 'flat',
+        termMonths: 601,
+      }).success
+    ).toBe(false)
   })
 })
 

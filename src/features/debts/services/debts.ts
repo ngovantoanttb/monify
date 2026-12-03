@@ -1,9 +1,20 @@
 import { auth, database } from '@/lib/firebase/client'
 import { ref, get, update, remove, push, runTransaction } from 'firebase/database'
-import type { Debt, DebtHistory, DebtHistoryType, Transaction } from '@shared/types'
+import type { Debt, DebtHistory, DebtHistoryType, Transaction, DebtInterest } from '@shared/types'
 import type { DebtFormValues } from '../schemas/debtSchema'
 import { withTimeout } from '@/lib/firebase/timeout'
-import { calculateAccountBalance } from '@/lib/finance'
+import {
+  calculateAccountBalance,
+  calculateSettlementAmount,
+  getDebtOutstanding,
+  allocatePayment,
+  isValidVnDate,
+  toVnDate,
+  vnDateToTimestampNoon,
+  type DebtLedgerEvent,
+  type DebtPaymentAllocation,
+} from '@/lib/finance'
+import { DEBT_INTEREST_CATEGORIES, DEBT_INTEREST_CATEGORY_IDS } from '@shared/constants'
 
 export interface DebtCashflowParams {
   uid: string
@@ -11,6 +22,8 @@ export interface DebtCashflowParams {
   accountId: string
   amount: number
   mode: 'payment' | 'settle'
+  /** Ngày thanh toán YYYY-MM-DD theo giờ Việt Nam. Mặc định hôm nay VN. */
+  paymentDate?: string
   note?: string
   idempotencyKey?: string
 }
@@ -18,7 +31,12 @@ export interface DebtCashflowParams {
 export interface DebtCashflowResult {
   debt: Debt
   history: DebtHistory
+  /** ID giao dịch gốc; nếu không có gốc thì ID giao dịch lãi/phạt. */
   transactionId: string
+  /** ID giao dịch lãi/phạt đi kèm nếu có. */
+  interestTransactionId?: string
+  /** paymentId = id history; cả các transaction cùng payment chia sẻ. */
+  paymentId: string
   deduplicated: boolean
 }
 
@@ -29,6 +47,55 @@ export type CreateDebtInput = DebtFormValues & {
 
 const inFlightCashflowRequests = new Map<string, Promise<DebtCashflowResult>>()
 const inFlightCreateRequests = new Map<string, Promise<Debt>>()
+
+const PAYMENT_HISTORY_TYPES = new Set<DebtHistoryType>(['repay', 'collect', 'settle_repay', 'settle_collect'])
+
+function isPaymentHistory(val: Record<string, unknown>): boolean {
+  return PAYMENT_HISTORY_TYPES.has(val.type as DebtHistoryType)
+}
+
+function paymentDateForHistory(val: Record<string, unknown>): string {
+  return typeof val.paymentDate === 'string'
+    ? val.paymentDate
+    : toVnDate(Number(val.createdAt || 0))
+}
+
+function buildDebtLedgerEvents(
+  debt: Debt,
+  histories: Record<string, Record<string, unknown>>
+): DebtLedgerEvent[] {
+  const paymentEvents: DebtLedgerEvent[] = []
+  for (const [id, h] of Object.entries(histories)) {
+    if (!h || !isPaymentHistory(h)) continue
+    paymentEvents.push({
+      type: 'payment',
+      date: paymentDateForHistory(h),
+      amount: Number(h.amount || 0),
+      id,
+    })
+  }
+
+  const rateEvents: DebtLedgerEvent[] = []
+  for (const [date, change] of Object.entries(debt.interest?.rateHistory ?? {})) {
+    rateEvents.push({
+      type: 'rate_change',
+      date,
+      rate: change.rate,
+      rateUnit: change.rateUnit,
+    })
+  }
+
+  // `replayDebtLedger` sắp xếp theo ngày; payment trước rate_change cùng ngày, stable original.
+  return [...paymentEvents, ...rateEvents]
+}
+
+function latestPaymentDate(events: DebtLedgerEvent[]): string | undefined {
+  return events
+    .filter((e): e is Extract<DebtLedgerEvent, { type: 'payment' }> => e.type === 'payment')
+    .map((e) => e.date)
+    .sort()
+    .at(-1)
+}
 
 function assertAuthorizedUid(uid: string): void {
   if (!uid) {
@@ -47,10 +114,13 @@ function mapDebtSnapshot(id: string, val: Record<string, unknown>): Debt {
     content: String(val.content || ''),
     principal: Number(val.principal || 0),
     paidAmount: Number(val.paidAmount || 0),
+    interestPaid: typeof val.interestPaid === 'number' ? val.interestPaid : undefined,
+    penaltyPaid: typeof val.penaltyPaid === 'number' ? val.penaltyPaid : undefined,
     dueDate: typeof val.dueDate === 'number' ? val.dueDate : undefined,
     note: typeof val.note === 'string' ? val.note : '',
     createdAt: Number(val.createdAt || 0),
     updatedAt: Number(val.updatedAt || 0),
+    interest: (val.interest as DebtInterest | undefined) ?? undefined,
   }
 }
 
@@ -74,6 +144,19 @@ function mapDebtHistorySnapshot(id: string, val: Record<string, unknown>): DebtH
     createdAt: Number(val.createdAt || 0),
     actorUid: String(val.actorUid || ''),
     note: typeof val.note === 'string' ? val.note : '',
+    interestTransactionId: typeof val.interestTransactionId === 'string' ? val.interestTransactionId : undefined,
+    paymentDate: typeof val.paymentDate === 'string'
+      ? val.paymentDate
+      : toVnDate(Number(val.createdAt || 0)),
+    principalPaid: typeof val.principalPaid === 'number' ? val.principalPaid : undefined,
+    interestPaid: typeof val.interestPaid === 'number' ? val.interestPaid : undefined,
+    penaltyPaid: typeof val.penaltyPaid === 'number' ? val.penaltyPaid : undefined,
+    principalBefore: typeof val.principalBefore === 'number' ? val.principalBefore : undefined,
+    interestDueBefore: typeof val.interestDueBefore === 'number' ? val.interestDueBefore : undefined,
+    penaltyDueBefore: typeof val.penaltyDueBefore === 'number' ? val.penaltyDueBefore : undefined,
+    principalAfter: typeof val.principalAfter === 'number' ? val.principalAfter : undefined,
+    interestDueAfter: typeof val.interestDueAfter === 'number' ? val.interestDueAfter : undefined,
+    penaltyDueAfter: typeof val.penaltyDueAfter === 'number' ? val.penaltyDueAfter : undefined,
   }
 }
 
@@ -143,6 +226,27 @@ export const debtsService = {
 
     list.sort((a, b) => b.createdAt - a.createdAt)
     return list
+  },
+
+  /**
+   * Nạp debtHistories + rateHistory, chuẩn hóa và trả events sẵn sàng cho debtInterest.ts.
+   */
+  async getDebtEvents(uid: string, debtId: string): Promise<DebtLedgerEvent[]> {
+    assertAuthorizedUid(uid)
+    const [debtSnap, historiesSnap] = await Promise.all([
+      get(ref(database, `financial/${uid}/debts/${debtId}`)),
+      get(ref(database, `financial/${uid}/debtHistories`)),
+    ])
+    if (!debtSnap.exists()) return []
+    const debt = mapDebtSnapshot(debtId, debtSnap.val())
+    const histories: Record<string, Record<string, unknown>> = {}
+    if (historiesSnap.exists()) {
+      historiesSnap.forEach((child) => {
+        const val = child.val()
+        if (val && val.debtId === debtId) histories[child.key!] = val
+      })
+    }
+    return buildDebtLedgerEvents(debt, histories)
   },
 
   /**
@@ -286,6 +390,9 @@ export const debtsService = {
         if (cleanNote) {
           newDebtData.note = cleanNote
         }
+        if (values.interest) {
+          newDebtData.interest = values.interest
+        }
 
         const nextTransactions = { ...transactionsObj }
         const nextHistories = { ...historiesObj }
@@ -360,6 +467,7 @@ export const debtsService = {
           note: cleanNote,
           createdAt: now,
           updatedAt: now,
+          interest: (values.interest as DebtInterest | undefined) ?? undefined,
         }
 
         return {
@@ -412,11 +520,28 @@ export const debtsService = {
 
     const prev = prevSnap.val()
     const now = Date.now()
+    const prevInterest = prev.interest as DebtInterest | undefined
+    const isInterestDebt = Boolean(prevInterest && prevInterest.type !== 'none')
+    const historiesSnap = await get(ref(database, `financial/${uid}/debtHistories`))
+    let hasPaymentHistory = false
+    if (historiesSnap.exists()) {
+      historiesSnap.forEach((child) => {
+        const val = child.val() as Record<string, unknown> | null
+        if (val?.debtId === debtId && PAYMENT_HISTORY_TYPES.has(val.type as DebtHistoryType)) {
+          hasPaymentHistory = true
+        }
+      })
+    }
     const nextPrincipal = Math.round(values.principal)
-    const nextPaid = Math.round(values.paidAmount || 0)
+    const nextPaid = isInterestDebt
+      ? Math.round(prev.paidAmount || 0)
+      : Math.round(values.paidAmount || 0)
 
     const prevRemaining = Math.max(0, Math.round(prev.principal || 0) - Math.round(prev.paidAmount || 0))
     const nextRemaining = Math.max(0, nextPrincipal - nextPaid)
+
+    const nextInterest = values.interest as DebtInterest | undefined
+    const nextType = nextInterest?.type ?? 'none'
 
     const updates: Record<string, unknown> = {
       [`debts/${debtId}/kind`]: values.kind,
@@ -427,6 +552,26 @@ export const debtsService = {
       [`debts/${debtId}/note`]: values.note?.trim() || '',
       [`debts/${debtId}/updatedAt`]: now,
       [`debts/${debtId}/dueDate`]: values.dueDate ? values.dueDate : null,
+      [`debts/${debtId}/interest`]: nextInterest ?? null,
+    }
+
+    const hasPayments = isInterestDebt && (Math.round(prev.paidAmount || 0) > 0 || hasPaymentHistory)
+    if (hasPayments && prevInterest) {
+      if (nextPrincipal !== Math.round(prev.principal || 0)) {
+        throw new Error('Không thể sửa số tiền gốc khi khoản nợ đã có thanh toán')
+      }
+      if (nextType !== prevInterest.type) {
+        throw new Error('Không thể đổi loại lãi khi khoản nợ đã có thanh toán')
+      }
+      if (nextInterest?.startDate !== prevInterest.startDate) {
+        throw new Error('Không thể đổi ngày bắt đầu tính lãi khi khoản nợ đã có thanh toán')
+      }
+      if (nextInterest?.compoundingPeriod !== prevInterest.compoundingPeriod) {
+        throw new Error('Không thể đổi chu kỳ ghép lãi khi khoản nợ đã có thanh toán')
+      }
+      if (nextInterest?.termMonths !== prevInterest.termMonths) {
+        throw new Error('Không thể đổi số tháng của khoản lãi phẳng khi khoản nợ đã có thanh toán')
+      }
     }
 
     // Nếu người dùng điều chỉnh số dư công nợ trực tiếp, ghi log điều chỉnh (không phát sinh dòng tiền)
@@ -456,7 +601,7 @@ export const debtsService = {
    * - Cập nhật đồng thời: giao dịch dòng tiền (transactions), số dư công nợ (debts), và lịch sử (debtHistories)
    */
   async executeDebtCashflow(params: DebtCashflowParams): Promise<DebtCashflowResult> {
-    const { uid, debtId, accountId, amount, mode, note, idempotencyKey } = params
+    const { uid, debtId, accountId, amount, mode, paymentDate, note, idempotencyKey } = params
     assertAuthorizedUid(uid)
 
     if (!accountId) {
@@ -479,7 +624,8 @@ export const debtsService = {
       }
 
       const financialRef = ref(database, `financial/${uid}`)
-      const txId = push(ref(database, `financial/${uid}/transactions`)).key!
+      const principalTxId = push(ref(database, `financial/${uid}/transactions`)).key!
+      const interestTxId = push(ref(database, `financial/${uid}/transactions`)).key!
       const historyId = push(ref(database, `financial/${uid}/debtHistories`)).key!
 
       let validationError: Error | null = null
@@ -516,6 +662,11 @@ export const debtsService = {
                   typeof existingHistoryVal.transactionId === 'string'
                     ? existingHistoryVal.transactionId
                     : '',
+                interestTransactionId:
+                  typeof existingHistoryVal.interestTransactionId === 'string'
+                    ? existingHistoryVal.interestTransactionId
+                    : undefined,
+                paymentId: existingHistoryId,
                 deduplicated: true,
               }
             } else {
@@ -531,16 +682,46 @@ export const debtsService = {
           return
         }
 
-        const principal = Math.round(Number(debtVal.principal || 0))
-        const paidBefore = Math.round(Number(debtVal.paidAmount || 0))
-        const debtRemainingBefore = Math.max(0, principal - paidBefore)
+        const debt = mapDebtSnapshot(debtId, debtVal)
+        const principal = debt.principal
+
+        const events = buildDebtLedgerEvents(debt, historiesObj)
+        const effectivePaymentDate = (paymentDate || toVnDate(Date.now())).trim()
+        if (!isValidVnDate(effectivePaymentDate)) {
+          validationError = new Error('Ngày thanh toán phải có định dạng YYYY-MM-DD hợp lệ')
+          return
+        }
+
+        const todayVn = toVnDate(Date.now())
+        if (effectivePaymentDate > todayVn) {
+          validationError = new Error('Ngày thanh toán không được sau hôm nay theo giờ Việt Nam')
+          return
+        }
+
+        const interest = debt.interest
+        const isInterestDebt = Boolean(interest && interest.type !== 'none')
+        if (isInterestDebt && interest) {
+          if (effectivePaymentDate < interest.startDate) {
+            validationError = new Error('Ngày thanh toán không được trước ngày bắt đầu tính lãi')
+            return
+          }
+          const latest = latestPaymentDate(events)
+          if (latest && effectivePaymentDate < latest) {
+            validationError = new Error('Ngày thanh toán không được trước lần thanh toán gần nhất')
+            return
+          }
+        }
+
+        const before = getDebtOutstanding(debt, effectivePaymentDate, events)
+        const debtRemainingBefore = before.total
 
         if (debtRemainingBefore <= 0) {
           validationError = new Error('Khoản công nợ này đã được tất toán hoàn toàn')
           return
         }
 
-        const effectiveAmount = mode === 'settle' ? debtRemainingBefore : Math.round(amount)
+        const effectiveAmount =
+          mode === 'settle' ? calculateSettlementAmount(debt, effectivePaymentDate, events) : Math.round(amount)
         if (!Number.isInteger(effectiveAmount) || effectiveAmount <= 0) {
           validationError = new Error('Số tiền giao dịch phải là số nguyên lớn hơn 0')
           return
@@ -548,6 +729,14 @@ export const debtsService = {
 
         if (effectiveAmount > debtRemainingBefore) {
           validationError = new Error('Số tiền giao dịch không được vượt quá số dư công nợ còn lại')
+          return
+        }
+
+        let allocation: DebtPaymentAllocation
+        try {
+          allocation = allocatePayment(debt, effectiveAmount, effectivePaymentDate, events)
+        } catch (err) {
+          validationError = err instanceof Error ? err : new Error('Không thể phân bổ thanh toán')
           return
         }
 
@@ -614,9 +803,31 @@ export const debtsService = {
             categoryId = matched[0]
           }
         }
+        const interestCategoryId = isBorrowed
+          ? DEBT_INTEREST_CATEGORY_IDS.expense
+          : DEBT_INTEREST_CATEGORY_IDS.income
 
-        const paidAfter = Math.min(principal, paidBefore + effectiveAmount)
-        const debtRemainingAfter = Math.max(0, principal - paidAfter)
+        const nextCategories: Record<string, unknown> = { ...categoriesObj }
+        const now = Date.now()
+        for (const cat of DEBT_INTEREST_CATEGORIES) {
+          if (!nextCategories[cat.id]) {
+            nextCategories[cat.id] = {
+              name: cat.name,
+              type: cat.type,
+              icon: cat.icon,
+              color: cat.color,
+              isDefault: true,
+              createdAt: now,
+              updatedAt: now,
+            }
+          }
+        }
+
+        const principalAfter = before.principal - allocation.principal
+        const interestDueAfter = before.interest - allocation.interest
+        const penaltyDueAfter = before.penalty - allocation.penalty
+        const debtRemainingAfter = Math.max(0, principalAfter + interestDueAfter + penaltyDueAfter)
+        const paidAfter = principal - principalAfter
 
         const historyType: DebtHistoryType =
           mode === 'settle'
@@ -627,7 +838,6 @@ export const debtsService = {
               ? 'repay'
               : 'collect'
 
-        const now = Date.now()
         const cleanNote = note?.trim() || ''
         const txLabel =
           historyType === 'settle_repay'
@@ -641,20 +851,48 @@ export const debtsService = {
           ? `${txLabel} - ${cleanNote}`
           : `${txLabel} (${debtVal.content})`
 
-        const newTransactionData = {
-          type: txType,
-          amount: effectiveAmount,
-          date: now,
-          accountId,
-          categoryId,
-          note: txNote.slice(0, 500),
-          createdAt: now,
-          updatedAt: now,
+        const principalAmount = allocation.principal
+        const interestAmount = allocation.interest + allocation.penalty
+        const transactionDate = vnDateToTimestampNoon(effectivePaymentDate)
+
+        const newTransactions: Record<string, unknown> = {}
+        if (principalAmount > 0) {
+          newTransactions[principalTxId] = {
+            type: txType,
+            amount: principalAmount,
+            date: transactionDate,
+            accountId,
+            categoryId,
+            note: txNote.slice(0, 500),
+            debtId,
+            paymentId: historyId,
+            kind: 'principal',
+            createdAt: now,
+            updatedAt: now,
+          }
         }
+        if (interestAmount > 0) {
+          newTransactions[interestTxId] = {
+            type: txType,
+            amount: interestAmount,
+            date: transactionDate,
+            accountId,
+            categoryId: interestCategoryId,
+            note: txNote.slice(0, 500),
+            debtId,
+            paymentId: historyId,
+            kind: 'interest',
+            createdAt: now,
+            updatedAt: now,
+          }
+        }
+
+        const legacyTransactionId = principalAmount > 0 ? principalTxId : interestTxId
+        const interestTransactionId = interestAmount > 0 ? interestTxId : undefined
 
         const newHistoryData: Record<string, unknown> = {
           debtId,
-          transactionId: txId,
+          transactionId: legacyTransactionId,
           type: historyType,
           hasCashFlow: true,
           amount: effectiveAmount,
@@ -666,8 +904,21 @@ export const debtsService = {
           debtRemainingAfter,
           createdAt: now,
           actorUid: uid,
+          paymentDate: effectivePaymentDate,
+          principalPaid: allocation.principal,
+          interestPaid: allocation.interest,
+          penaltyPaid: allocation.penalty,
+          principalBefore: before.principal,
+          interestDueBefore: before.interest,
+          penaltyDueBefore: before.penalty,
+          principalAfter,
+          interestDueAfter,
+          penaltyDueAfter,
         }
 
+        if (interestAmount > 0) {
+          newHistoryData.interestTransactionId = interestTxId
+        }
         if (idempotencyKey) {
           newHistoryData.idempotencyKey = idempotencyKey
         }
@@ -678,6 +929,8 @@ export const debtsService = {
         const updatedDebtData = {
           ...debtVal,
           paidAmount: paidAfter,
+          interestPaid: Math.round(Number(debtVal.interestPaid || 0)) + allocation.interest,
+          penaltyPaid: Math.round(Number(debtVal.penaltyPaid || 0)) + allocation.penalty,
           updatedAt: now,
         }
 
@@ -685,7 +938,7 @@ export const debtsService = {
           ...currentData,
           transactions: {
             ...transactionsObj,
-            [txId]: newTransactionData,
+            ...newTransactions,
           },
           debts: {
             ...(currentData.debts || {}),
@@ -695,12 +948,15 @@ export const debtsService = {
             ...historiesObj,
             [historyId]: newHistoryData,
           },
+          categories: nextCategories,
         }
 
         committedResult = {
           debt: mapDebtSnapshot(debtId, updatedDebtData),
           history: mapDebtHistorySnapshot(historyId, newHistoryData),
-          transactionId: txId,
+          transactionId: legacyTransactionId,
+          interestTransactionId,
+          paymentId: historyId,
           deduplicated: false,
         }
 
@@ -742,6 +998,8 @@ export const debtsService = {
     additionalAmount: number,
     options: {
       accountId: string
+      /** Ngày thanh toán YYYY-MM-DD; mặc định hôm nay VN. */
+      paymentDate?: string
       note?: string
       mode?: 'payment' | 'settle'
       idempotencyKey?: string
@@ -753,6 +1011,7 @@ export const debtsService = {
       accountId: options.accountId,
       amount: additionalAmount,
       mode: options.mode || 'payment',
+      paymentDate: options.paymentDate,
       note: options.note,
       idempotencyKey: options.idempotencyKey,
     })

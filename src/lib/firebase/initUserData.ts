@@ -1,6 +1,10 @@
 import { database } from '@/lib/firebase/client'
 import { ref, get, set, update, serverTimestamp } from 'firebase/database'
-import { DEFAULT_ACCOUNTS, DEFAULT_SYSTEM_CATEGORIES } from '@shared/constants'
+import {
+  DEFAULT_ACCOUNTS,
+  DEFAULT_SYSTEM_CATEGORIES,
+  DEBT_INTEREST_CATEGORIES,
+} from '@shared/constants'
 import type { User } from 'firebase/auth'
 import type { UserProfile, UserRole } from '@shared/types'
 
@@ -97,6 +101,19 @@ export async function ensureUserDataInitialized(
       DEFAULT_SYSTEM_CATEGORIES.forEach((cat, index) => {
         const catId = `cat_${index + 1}`
         financialUpdates[`categories/${catId}`] = {
+          name: cat.name,
+          type: cat.type,
+          icon: cat.icon,
+          color: cat.color,
+          isDefault: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }
+      })
+
+      // Danh mục lãi công nợ dùng ID cố định
+      DEBT_INTEREST_CATEGORIES.forEach((cat) => {
+        financialUpdates[`categories/${cat.id}`] = {
           name: cat.name,
           type: cat.type,
           icon: cat.icon,

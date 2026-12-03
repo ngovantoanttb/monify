@@ -256,3 +256,5 @@ export function filterRegularTransactions(
 ): Transaction[] {
   return transactions.filter((t) => !isDebtTransaction(t, debtTransactionIds))
 }
+
+export * from './debtInterest'

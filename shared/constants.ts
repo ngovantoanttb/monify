@@ -28,3 +28,30 @@ export const DEFAULT_SYSTEM_CATEGORIES = [
   { name: 'Phụ cấp', type: 'income' as const, icon: 'Coins', color: '#EAB308', isDefault: true },
   { name: 'Thu nhập khác', type: 'income' as const, icon: 'PlusCircle', color: '#14B8A6', isDefault: true },
 ]
+
+/**
+ * Danh mục lãi công nợ dùng ID cố định để tra cứu và tạo mềm.
+ */
+export const DEBT_INTEREST_CATEGORY_IDS = {
+  expense: 'cat_sys_debt_interest_expense',
+  income: 'cat_sys_debt_interest_income',
+} as const
+
+export const DEBT_INTEREST_CATEGORIES = [
+  {
+    id: DEBT_INTEREST_CATEGORY_IDS.expense,
+    name: 'Lãi vay',
+    type: 'expense' as const,
+    icon: 'Percent',
+    color: '#DC2626',
+    isDefault: true,
+  },
+  {
+    id: DEBT_INTEREST_CATEGORY_IDS.income,
+    name: 'Thu lãi cho vay',
+    type: 'income' as const,
+    icon: 'Percent',
+    color: '#059669',
+    isDefault: true,
+  },
+]

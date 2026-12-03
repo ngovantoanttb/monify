@@ -135,6 +135,15 @@
             "toAccountId": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100 && newData.val() !== newData.parent().child('accountId').val())"
             },
+            "debtId": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
+            },
+            "paymentId": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
+            },
+            "kind": {
+              ".validate": "!newData.exists() || newData.val() === 'principal' || newData.val() === 'interest'"
+            },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500)"
             },
@@ -222,11 +231,73 @@
             "paidAmount": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('principal').val() && newData.val() % 1 === 0"
             },
+            "interestPaid": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "penaltyPaid": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
             "dueDate": {
               ".validate": "newData.isNumber() && newData.val() > 0"
             },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
+            },
+            "interest": {
+              ".validate": "newData.hasChild('type') && (newData.child('type').val() === 'none' || newData.hasChildren(['rate', 'rateUnit', 'startDate']))",
+              "type": {
+                ".validate": "newData.val() === 'none' || newData.val() === 'simple' || newData.val() === 'compound' || newData.val() === 'flat' || newData.val() === 'fixed'"
+              },
+              "rate": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+              },
+              "rateUnit": {
+                ".validate": "newData.val() === 'percent_year' || newData.val() === 'percent_month' || newData.val() === 'percent_day' || newData.val() === 'k_per_million_day'"
+              },
+              "dayCountBasis": {
+                ".validate": "newData.val() === 360 || newData.val() === 365"
+              },
+              "compoundingPeriod": {
+                ".validate": "newData.val() === 'day' || newData.val() === 'month' || newData.val() === 'quarter' || newData.val() === 'year'"
+              },
+              "termMonths": {
+                ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() % 1 === 0"
+              },
+              "fixedAmount": {
+                ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() % 1 === 0"
+              },
+              "startDate": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+              },
+              "penalty": {
+                ".validate": "newData.hasChildren(['rate', 'rateUnit'])",
+                "rate": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+                },
+                "rateUnit": {
+                  ".validate": "newData.val() === 'percent_year' || newData.val() === 'percent_day'"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "rateHistory": {
+                "$date": {
+                  ".validate": "$date.matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)",
+                  "rate": {
+                    ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() % 1 === 0"
+                  },
+                  "rateUnit": {
+                    ".validate": "newData.val() === 'percent_year' || newData.val() === 'percent_month' || newData.val() === 'percent_day' || newData.val() === 'k_per_million_day'"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
             },
             "createdAt": {
               ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"
@@ -244,7 +315,7 @@
           ".indexOn": ["debtId", "createdAt"],
           ".validate": "!data.exists() || newData.exists()",
           "$id": {
-            ".validate": "newData.hasChildren(['debtId', 'type', 'hasCashFlow', 'amount', 'debtRemainingBefore', 'debtRemainingAfter', 'createdAt', 'actorUid']) && (!data.exists() || (newData.child('debtId').val() === data.child('debtId').val() && newData.child('type').val() === data.child('type').val() && newData.child('hasCashFlow').val() === data.child('hasCashFlow').val() && newData.child('amount').val() === data.child('amount').val() && newData.child('debtRemainingBefore').val() === data.child('debtRemainingBefore').val() && newData.child('debtRemainingAfter').val() === data.child('debtRemainingAfter').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('actorUid').val() === data.child('actorUid').val() && newData.child('transactionId').val() === data.child('transactionId').val() && newData.child('idempotencyKey').val() === data.child('idempotencyKey').val() && newData.child('accountId').val() === data.child('accountId').val() && newData.child('accountName').val() === data.child('accountName').val() && newData.child('accountBalanceBefore').val() === data.child('accountBalanceBefore').val() && newData.child('accountBalanceAfter').val() === data.child('accountBalanceAfter').val() && newData.child('note').val() === data.child('note').val()))",
+            ".validate": "newData.hasChildren(['debtId', 'type', 'hasCashFlow', 'amount', 'debtRemainingBefore', 'debtRemainingAfter', 'createdAt', 'actorUid']) && (!data.exists() || (newData.child('debtId').val() === data.child('debtId').val() && newData.child('type').val() === data.child('type').val() && newData.child('hasCashFlow').val() === data.child('hasCashFlow').val() && newData.child('amount').val() === data.child('amount').val() && newData.child('debtRemainingBefore').val() === data.child('debtRemainingBefore').val() && newData.child('debtRemainingAfter').val() === data.child('debtRemainingAfter').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('actorUid').val() === data.child('actorUid').val() && newData.child('transactionId').val() === data.child('transactionId').val() && newData.child('idempotencyKey').val() === data.child('idempotencyKey').val() && newData.child('accountId').val() === data.child('accountId').val() && newData.child('accountName').val() === data.child('accountName').val() && newData.child('accountBalanceBefore').val() === data.child('accountBalanceBefore').val() && newData.child('accountBalanceAfter').val() === data.child('accountBalanceAfter').val() && newData.child('note').val() === data.child('note').val() && newData.child('paymentDate').val() === data.child('paymentDate').val() && newData.child('principalPaid').val() === data.child('principalPaid').val() && newData.child('interestPaid').val() === data.child('interestPaid').val() && newData.child('penaltyPaid').val() === data.child('penaltyPaid').val() && newData.child('interestTransactionId').val() === data.child('interestTransactionId').val() && newData.child('principalBefore').val() === data.child('principalBefore').val() && newData.child('interestDueBefore').val() === data.child('interestDueBefore').val() && newData.child('penaltyDueBefore').val() === data.child('penaltyDueBefore').val() && newData.child('principalAfter').val() === data.child('principalAfter').val() && newData.child('interestDueAfter').val() === data.child('interestDueAfter').val() && newData.child('penaltyDueAfter').val() === data.child('penaltyDueAfter').val()))",
             "debtId": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
             },
@@ -289,6 +360,39 @@
             },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500)"
+            },
+            "paymentDate": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/))"
+            },
+            "principalPaid": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "interestPaid": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "penaltyPaid": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "interestTransactionId": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
+            },
+            "principalBefore": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "interestDueBefore": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "penaltyDueBefore": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "principalAfter": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "interestDueAfter": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "penaltyDueAfter": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
             },
             "$other": {
               ".validate": false

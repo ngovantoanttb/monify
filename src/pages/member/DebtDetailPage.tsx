@@ -102,6 +102,7 @@ export function DebtDetailPage() {
         accountId: payload.accountId,
         amount: payload.amount,
         mode: payload.mode,
+        paymentDate: payload.paymentDate,
         note: payload.note,
         idempotencyKey: payload.idempotencyKey,
       })
@@ -379,6 +380,7 @@ export function DebtDetailPage() {
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
         initialData={debt}
+        hasPayments={debt.paidAmount > 0 || histories.some((h) => h.type === 'repay' || h.type === 'collect' || h.type === 'settle_repay' || h.type === 'settle_collect')}
         onSubmit={handleUpdateDebt}
       />
 

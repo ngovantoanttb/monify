@@ -98,6 +98,14 @@ describe('Realtime Database Rules Structure & Constraint Validation', () => {
       it('chuyển ví không cho phép ví đích trùng ví nguồn', () => {
         expect(txRules.toAccountId['.validate']).toContain("newData.val() !== newData.parent().child('accountId').val()")
       })
+
+      it('cho phép metadata công nợ hợp lệ và từ chối kind lạ', () => {
+        expect(txRules.debtId['.validate']).toContain('newData.isString()')
+        expect(txRules.paymentId['.validate']).toContain('newData.isString()')
+        expect(txRules.kind['.validate']).toContain("'principal'")
+        expect(txRules.kind['.validate']).toContain("'interest'")
+        expect(txRules['$other']['.validate']).toBe(false)
+      })
     })
 
     describe('budgets rules', () => {
@@ -145,6 +153,22 @@ describe('Realtime Database Rules Structure & Constraint Validation', () => {
       it('số tiền đã trả không được vượt quá số gốc (paidAmount <= principal)', () => {
         expect(debtRules.paidAmount['.validate']).toContain("newData.val() <= newData.parent().child('principal').val()")
       })
+
+      it('khai báo interest hợp lệ, rateHistory key theo ngày và từ chối field lạ', () => {
+        const interestRules = debtRules.interest
+        expect(interestRules['.validate']).toContain("newData.hasChild('type')")
+        expect(interestRules.type['.validate']).toContain("'simple'")
+        expect(interestRules.type['.validate']).toContain("'compound'")
+        expect(interestRules.type['.validate']).toContain("'flat'")
+        expect(interestRules.type['.validate']).toContain("'fixed'")
+        expect(interestRules.rate['.validate']).toContain('newData.val() >= 0')
+        expect(interestRules.rateUnit['.validate']).toContain("'k_per_million_day'")
+        expect(interestRules.startDate['.validate']).toContain('matches')
+        expect(interestRules.penalty['$other']['.validate']).toBe(false)
+        expect(interestRules.rateHistory['$date']['$other']['.validate']).toBe(false)
+        expect(interestRules.rateHistory['$date']['.validate']).toContain('$date.matches')
+        expect(interestRules['$other']['.validate']).toBe(false)
+      })
     })
 
     describe('debtHistories rules', () => {
@@ -173,6 +197,37 @@ describe('Realtime Database Rules Structure & Constraint Validation', () => {
         expect(historyRules.type['.validate']).toContain("'adjustment'")
         expect(historyRules.actorUid['.validate']).toContain('newData.val() === $uid')
         expect(historyRules['$other']['.validate']).toBe(false)
+      })
+
+      it('khai báo snapshot gốc/lãi/phạt và paymentDate, khóa bất biến các field mới', () => {
+        expect(historyRules.paymentDate['.validate']).toContain('matches')
+        expect(historyRules.principalPaid['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.interestPaid['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.penaltyPaid['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.interestTransactionId['.validate']).toContain('newData.isString()')
+        expect(historyRules.principalBefore['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.interestDueBefore['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.penaltyDueBefore['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.principalAfter['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.interestDueAfter['.validate']).toContain('newData.val() >= 0')
+        expect(historyRules.penaltyDueAfter['.validate']).toContain('newData.val() >= 0')
+
+        const immutable = historyRules['.validate']
+        for (const field of [
+          'paymentDate',
+          'principalPaid',
+          'interestPaid',
+          'penaltyPaid',
+          'interestTransactionId',
+          'principalBefore',
+          'interestDueBefore',
+          'penaltyDueBefore',
+          'principalAfter',
+          'interestDueAfter',
+          'penaltyDueAfter',
+        ]) {
+          expect(immutable).toContain(`newData.child('${field}').val() === data.child('${field}').val()`)
+        }
       })
     })
   })

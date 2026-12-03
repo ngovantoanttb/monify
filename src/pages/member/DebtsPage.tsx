@@ -136,6 +136,7 @@ export function DebtsPage() {
         accountId: payload.accountId,
         amount: payload.amount,
         mode: payload.mode,
+        paymentDate: payload.paymentDate,
         note: payload.note,
         idempotencyKey: payload.idempotencyKey,
       })

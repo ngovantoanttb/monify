@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/auth'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { formatCurrency, calculateAccountBalance } from '@/lib/finance'
 import { Plus, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
@@ -16,6 +17,7 @@ import type { AccountFormValues } from '@/features/accounts/schemas/accountSchem
 
 export function AccountsPage() {
   const { user } = useAuthStore()
+  const { defaultAccountId, loadSettings, setDefaultAccountId } = useUserSettingsStore()
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -42,7 +44,25 @@ export function AccountsPage() {
 
   React.useEffect(() => {
     loadAccounts()
-  }, [loadAccounts])
+    if (user?.uid) {
+      loadSettings(user.uid).catch(() => {})
+    }
+  }, [loadAccounts, user?.uid, loadSettings])
+
+  const handleToggleDefault = async (account: Account) => {
+    if (!user?.uid) return
+    const nextId = defaultAccountId === account.id ? null : account.id
+    try {
+      await setDefaultAccountId(user.uid, nextId)
+      if (nextId) {
+        toast.success(`Đã đặt "${account.name}" làm ví mặc định`)
+      } else {
+        toast.success('Đã bỏ chọn ví mặc định')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể cập nhật ví mặc định')
+    }
+  }
 
   const handleCreateOrUpdate = async (values: AccountFormValues) => {
     if (!user?.uid) return
@@ -64,6 +84,9 @@ export function AccountsPage() {
     if (!user?.uid || !deletingAccount) return
     try {
       await accountsService.deleteAccount(user.uid, deletingAccount.id)
+      if (defaultAccountId === deletingAccount.id) {
+        await setDefaultAccountId(user.uid, null).catch(() => {})
+      }
       toast.success('Đã xóa ví')
       setDeletingAccount(null)
       loadAccounts()
@@ -135,6 +158,8 @@ export function AccountsPage() {
               key={acc.id}
               account={acc}
               currentBalance={accountBalances[acc.id]}
+              isDefault={acc.id === defaultAccountId}
+              onSetDefault={handleToggleDefault}
               onEdit={(account) => {
                 setEditingAccount(account)
                 setIsDialogOpen(true)

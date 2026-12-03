@@ -74,6 +74,15 @@
           }
         },
 
+        "settings": {
+          "defaultAccountId": {
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+
         "categories": {
           "$id": {
             ".validate": "newData.hasChildren(['name', 'type', 'icon', 'color', 'isDefault', 'createdAt', 'updatedAt'])",

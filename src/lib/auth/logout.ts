@@ -2,6 +2,7 @@ import { auth } from '@/lib/firebase/client'
 import { signOut } from 'firebase/auth'
 import { authApi } from '@/lib/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { useUserSettingsStore } from '@/stores/userSettings'
 
 /**
  * Đăng xuất an toàn tuyệt đối và triệt để:
@@ -15,6 +16,9 @@ export async function performLogout(allDevices: boolean = false): Promise<void> 
   try {
     if (typeof useAuthStore.getState === 'function') {
       useAuthStore.getState().clearAuth()
+    }
+    if (typeof useUserSettingsStore.getState === 'function') {
+      useUserSettingsStore.getState().clearSettings()
     }
   } catch {
     // ignore

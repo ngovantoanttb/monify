@@ -2,11 +2,14 @@ import React from 'react'
 import { createPortal } from 'react-dom'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { performLogout } from '@/lib/auth/logout'
 import { auth, database } from '@/lib/firebase/client'
 import { ref, update, remove, get } from 'firebase/database'
 import { updateProfile } from 'firebase/auth'
 import { transactionsService } from '@/features/transactions/services/transactions'
+import { accountsService } from '@/features/accounts/services/accounts'
+import type { Account } from '@shared/types'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -31,6 +34,7 @@ import {
   Sparkles,
   X,
   KeyRound,
+  Wallet,
 } from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/shared/ChangePasswordDialog'
 import { format } from 'date-fns'
@@ -48,6 +52,7 @@ const AVATAR_PACKS = [
 export function SettingsPage() {
   const { user, setUser, clearAuth } = useAuthStore()
   const { theme, setTheme } = useThemeStore()
+  const { defaultAccountId, loadSettings, setDefaultAccountId, clearSettings } = useUserSettingsStore()
   const navigate = useNavigate()
 
   // Form profile
@@ -59,6 +64,8 @@ export function SettingsPage() {
   const [activityCount, setActivityCount] = React.useState<number | null>(null)
   const [isGalleryOpen, setIsGalleryOpen] = React.useState(false)
   const [activePackId, setActivePackId] = React.useState('pack1')
+  const [accounts, setAccounts] = React.useState<Account[]>([])
+  const [isSavingDefaultAccount, setIsSavingDefaultAccount] = React.useState(false)
 
   // Xóa dữ liệu 2 bước
   const [showDeleteStep1, setShowDeleteStep1] = React.useState(false)
@@ -74,15 +81,41 @@ export function SettingsPage() {
     }
   }, [user])
 
-  // Tải số lượng giao dịch của người dùng
+  // Tải số lượng giao dịch và danh sách ví của người dùng
   React.useEffect(() => {
     if (user?.uid) {
       transactionsService
         .getAllTransactions(user.uid)
         .then((txs) => setActivityCount(txs.length))
         .catch(() => setActivityCount(0))
+
+      accountsService
+        .getAccounts(user.uid)
+        .then((accs) => setAccounts(accs))
+        .catch(() => setAccounts([]))
+
+      loadSettings(user.uid).catch(() => {})
     }
-  }, [user?.uid])
+  }, [user?.uid, loadSettings])
+
+  const handleDefaultAccountChange = async (nextAccountId: string) => {
+    if (!user?.uid) return
+    setIsSavingDefaultAccount(true)
+    try {
+      const normalized = nextAccountId || null
+      await setDefaultAccountId(user.uid, normalized)
+      if (normalized) {
+        const selected = accounts.find((a) => a.id === normalized)
+        toast.success(`Đã đặt "${selected?.name || 'ví'}" làm ví mặc định`)
+      } else {
+        toast.success('Đã chuyển sang tự động chọn ví đầu tiên')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể lưu cài đặt ví mặc định')
+    } finally {
+      setIsSavingDefaultAccount(false)
+    }
+  }
 
   // Mở modal đổi ảnh đại diện
   const handleOpenGallery = () => {
@@ -243,6 +276,7 @@ export function SettingsPage() {
         await update(ref(database, `financial/${user.uid}`), catUpdates)
       }
 
+      clearSettings()
       toast.success('Đã xóa toàn bộ dữ liệu tài chính và làm mới danh mục mặc định')
       setShowDeleteStep1(false)
       setShowDeleteStep2(false)
@@ -507,6 +541,45 @@ export function SettingsPage() {
                 </Button>
               </div>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Card: Ví thanh toán mặc định */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Wallet className="w-4 h-4 text-primary" />
+            Ví thanh toán mặc định
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Chọn ví được tự động chọn sẵn khi thêm giao dịch chi tiêu, thu nhập hoặc ghi nợ để không phải tìm lại nhiều lần
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="default-account-select" className="text-xs">
+              Ví mặc định khi trừ / cộng tiền
+            </Label>
+            <select
+              id="default-account-select"
+              value={defaultAccountId || ''}
+              disabled={isSavingDefaultAccount || accounts.length === 0}
+              onChange={(e) => handleDefaultAccountChange(e.target.value)}
+              className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-sm touch-target disabled:opacity-60"
+            >
+              <option value="">-- Tự động (ví đầu tiên) --</option>
+              {accounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-muted-foreground">
+              {accounts.length === 0
+                ? 'Bạn chưa có ví nào. Hãy tạo ví trong mục Tài khoản & Ví.'
+                : 'Bạn vẫn có thể đổi sang ví khác ngay trên màn hình tạo giao dịch bất cứ lúc nào.'}
+            </p>
           </div>
         </CardContent>
       </Card>

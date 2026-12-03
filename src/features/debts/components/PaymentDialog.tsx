@@ -6,6 +6,12 @@ import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/finance'
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Wallet } from 'lucide-react'
 import type { Account, Debt } from '@shared/types'
+import { useAuthStore } from '@/stores/auth'
+import {
+  useUserSettingsStore,
+  resolveDefaultAccountId,
+  sortAccountsWithDefault,
+} from '@/stores/userSettings'
 
 export interface PaymentSubmitPayload {
   debtId: string
@@ -42,6 +48,26 @@ export function PaymentDialog({
   initialMode = 'payment',
   onRecordPayment,
 }: PaymentDialogProps) {
+  const user = useAuthStore((s) => s.user)
+  const defaultAccountId = useUserSettingsStore((s) => s.defaultAccountId)
+  const loadedUid = useUserSettingsStore((s) => s.loadedUid)
+  const loadSettings = useUserSettingsStore((s) => s.loadSettings)
+
+  React.useEffect(() => {
+    if (isOpen && user?.uid && loadedUid !== user.uid) {
+      loadSettings(user.uid).catch(() => {})
+    }
+  }, [isOpen, user?.uid, loadedUid, loadSettings])
+
+  const resolvedDefaultAccountId = React.useMemo(
+    () => resolveDefaultAccountId(accounts, defaultAccountId),
+    [accounts, defaultAccountId]
+  )
+  const orderedAccounts = React.useMemo(
+    () => sortAccountsWithDefault(accounts, defaultAccountId),
+    [accounts, defaultAccountId]
+  )
+
   const [mode, setMode] = React.useState<'payment' | 'settle'>(initialMode)
   const [selectedAccountId, setSelectedAccountId] = React.useState<string>('')
   const [payAmount, setPayAmount] = React.useState<number>(0)
@@ -67,8 +93,7 @@ export function PaymentDialog({
       isSubmittingRef.current = false
       idempotencyKeyRef.current = generateAttemptKey()
 
-      const defaultAccountId = accounts[0]?.id || ''
-      setSelectedAccountId(defaultAccountId)
+      setSelectedAccountId(resolvedDefaultAccountId)
 
       if (nextMode === 'settle') {
         setPayAmount(remaining)
@@ -80,7 +105,7 @@ export function PaymentDialog({
         setNote('')
       }
     }
-  }, [isOpen, debt, initialMode, accounts])
+  }, [isOpen, debt, initialMode, resolvedDefaultAccountId])
 
   if (!debt) return null
 
@@ -299,7 +324,7 @@ export function PaymentDialog({
                   className="block h-11 w-full min-w-0 max-w-full box-border rounded-xl border border-input bg-background px-3 py-2 text-sm sm:text-base touch-target focus:outline-none focus-visible:outline-none"
                 >
                   <option value="">-- Chọn nguồn tiền --</option>
-                  {accounts.map((acc) => {
+                  {orderedAccounts.map((acc) => {
                     const bal =
                       accountBalances[acc.id] !== undefined
                         ? accountBalances[acc.id]!
@@ -307,6 +332,7 @@ export function PaymentDialog({
                     return (
                       <option key={acc.id} value={acc.id}>
                         {acc.name} ({formatCurrency(bal)})
+                        {acc.id === defaultAccountId ? ' (Mặc định)' : ''}
                       </option>
                     )
                   })}

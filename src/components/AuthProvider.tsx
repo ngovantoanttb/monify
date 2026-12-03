@@ -1,5 +1,6 @@
 import React from 'react'
 import { useAuthStore } from '@/stores/auth'
+import { useUserSettingsStore } from '@/stores/userSettings'
 import { authApi } from '@/lib/api/auth'
 import { auth } from '@/lib/firebase/client'
 import { onAuthStateChanged } from 'firebase/auth'
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const profile = await ensureUserDataInitialized(firebaseUser)
             if (isMounted) {
               setUser(profile)
+              useUserSettingsStore.getState().loadSettings(profile.uid).catch(() => {})
             }
 
             // 2. Tạo phiên cookie session với backend API
@@ -52,8 +54,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const effectiveRole: UserRole =
                   profile.role || loginRes.user.role || 'member'
                 setUser({
-                  ...profile,
                   ...loginRes.user,
+                  ...profile,
                   role: effectiveRole,
                 })
               }
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Firebase xác nhận không có người dùng đăng nhập -> Xóa sạch phiên
           if (isMounted) {
             clearAuth()
+            useUserSettingsStore.getState().clearSettings()
           }
         }
 

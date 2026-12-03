@@ -13,6 +13,12 @@ import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/finance'
 import { AlertCircle, Wallet } from 'lucide-react'
 import type { Account, Debt, DebtKind } from '@shared/types'
+import { useAuthStore } from '@/stores/auth'
+import {
+  useUserSettingsStore,
+  resolveDefaultAccountId,
+  sortAccountsWithDefault,
+} from '@/stores/userSettings'
 
 export type DebtDialogSubmitValues = DebtFormValues & {
   accountId?: string
@@ -75,6 +81,26 @@ export function DebtDialog({
   const [formattedPaid, setFormattedPaid] = React.useState('')
   const [dateInputVal, setDateInputVal] = React.useState('')
 
+  const user = useAuthStore((s) => s.user)
+  const defaultAccountId = useUserSettingsStore((s) => s.defaultAccountId)
+  const loadedUid = useUserSettingsStore((s) => s.loadedUid)
+  const loadSettings = useUserSettingsStore((s) => s.loadSettings)
+
+  React.useEffect(() => {
+    if (isOpen && user?.uid && loadedUid !== user.uid) {
+      loadSettings(user.uid).catch(() => {})
+    }
+  }, [isOpen, user?.uid, loadedUid, loadSettings])
+
+  const resolvedDefaultAccountId = React.useMemo(
+    () => resolveDefaultAccountId(accounts, defaultAccountId),
+    [accounts, defaultAccountId]
+  )
+  const orderedAccounts = React.useMemo(
+    () => sortAccountsWithDefault(accounts, defaultAccountId),
+    [accounts, defaultAccountId]
+  )
+
   const isSubmittingRef = React.useRef(false)
   const idempotencyKeyRef = React.useRef(generateAttemptKey())
 
@@ -114,14 +140,14 @@ export function DebtDialog({
           paidAmount: 0,
           dueDate: undefined,
           note: '',
-          accountId: accounts[0]?.id || '',
+          accountId: resolvedDefaultAccountId,
         })
         setFormattedPrincipal('')
         setFormattedPaid('')
         setDateInputVal('')
       }
     }
-  }, [isOpen, initialData, accounts, reset])
+  }, [isOpen, initialData, resolvedDefaultAccountId, reset])
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId) || null
   const selectedAccountBalance =
@@ -303,7 +329,7 @@ export function DebtDialog({
                   className="block h-11 w-full min-w-0 max-w-full box-border rounded-xl border border-input bg-background px-3 py-2 text-sm sm:text-base touch-target focus:outline-none focus-visible:outline-none"
                 >
                   <option value="">-- Chọn nguồn tiền --</option>
-                  {accounts.map((acc) => {
+                  {orderedAccounts.map((acc) => {
                     const bal =
                       accountBalances[acc.id] !== undefined
                         ? accountBalances[acc.id]!
@@ -311,6 +337,7 @@ export function DebtDialog({
                     return (
                       <option key={acc.id} value={acc.id}>
                         {acc.name} ({formatCurrency(bal)})
+                        {acc.id === defaultAccountId ? ' (Mặc định)' : ''}
                       </option>
                     )
                   })}

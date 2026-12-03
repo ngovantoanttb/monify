@@ -55,17 +55,19 @@ export async function ensureUserDataInitialized(
 
       await set(userRef, newUserData)
     } else {
-      // Người dùng đã tồn tại (Đăng nhập): Cập nhật thời điểm đăng nhập & thông tin mới nhất
+      // Người dùng đã tồn tại (Đăng nhập): Cập nhật thời điểm đăng nhập & thông tin bổ sung nếu chưa có
+      // Không ghi đè photoURL/displayName đã được người dùng tùy chỉnh trong RTDB
+      const existingVal = snap.val() || {}
       const updateData: Record<string, unknown> = {
         updatedAt: serverTimestamp(),
       }
-      if (customDisplayName && snap.val()?.displayName !== customDisplayName) {
+      if (customDisplayName && existingVal.displayName !== customDisplayName) {
         updateData.displayName = customDisplayName
       }
-      if (photoURL && snap.val()?.photoURL !== photoURL) {
+      if (photoURL && !('photoURL' in existingVal)) {
         updateData.photoURL = photoURL
       }
-      if (providerId && !snap.val()?.providerId) {
+      if (providerId && !existingVal.providerId) {
         updateData.providerId = providerId
       }
 

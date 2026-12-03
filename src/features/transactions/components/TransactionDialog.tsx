@@ -7,6 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Account, Category, Transaction, TransactionType } from '@shared/types'
+import { useAuthStore } from '@/stores/auth'
+import {
+  useUserSettingsStore,
+  resolveDefaultAccountId,
+  sortAccountsWithDefault,
+} from '@/stores/userSettings'
 
 interface TransactionDialogProps {
   isOpen: boolean
@@ -27,6 +33,26 @@ export function TransactionDialog({
   categories,
   isLoading = false,
 }: TransactionDialogProps) {
+  const user = useAuthStore((s) => s.user)
+  const defaultAccountId = useUserSettingsStore((s) => s.defaultAccountId)
+  const loadedUid = useUserSettingsStore((s) => s.loadedUid)
+  const loadSettings = useUserSettingsStore((s) => s.loadSettings)
+
+  React.useEffect(() => {
+    if (isOpen && user?.uid && loadedUid !== user.uid) {
+      loadSettings(user.uid).catch(() => {})
+    }
+  }, [isOpen, user?.uid, loadedUid, loadSettings])
+
+  const resolvedDefaultAccountId = React.useMemo(
+    () => resolveDefaultAccountId(accounts, defaultAccountId),
+    [accounts, defaultAccountId]
+  )
+  const orderedAccounts = React.useMemo(
+    () => sortAccountsWithDefault(accounts, defaultAccountId),
+    [accounts, defaultAccountId]
+  )
+
   const {
     register,
     handleSubmit,
@@ -41,7 +67,7 @@ export function TransactionDialog({
       type: 'expense',
       amount: 0,
       date: Date.now(),
-      accountId: accounts[0]?.id || '',
+      accountId: resolvedDefaultAccountId,
       categoryId: categories.find((c) => c.type === 'expense')?.id || '',
       toAccountId: '',
       note: '',
@@ -64,18 +90,19 @@ export function TransactionDialog({
       })
       setFormattedAmount(new Intl.NumberFormat('vi-VN').format(initialData.amount))
     } else {
+      const fallbackToAccount = accounts.find((a) => a.id !== resolvedDefaultAccountId)?.id || ''
       reset({
         type: 'expense',
         amount: 0,
         date: Date.now(),
-        accountId: accounts[0]?.id || '',
+        accountId: resolvedDefaultAccountId,
         categoryId: categories.find((c) => c.type === 'expense')?.id || '',
-        toAccountId: accounts[1]?.id || '',
+        toAccountId: fallbackToAccount,
         note: '',
       })
       setFormattedAmount('')
     }
-  }, [initialData, accounts, categories, reset, isOpen])
+  }, [initialData, accounts, categories, resolvedDefaultAccountId, reset, isOpen])
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value.replace(/[^0-9]/g, '')
@@ -186,9 +213,10 @@ export function TransactionDialog({
             {...register('accountId')}
           >
             <option value="">-- Chọn ví --</option>
-            {accounts.map((acc) => (
+            {orderedAccounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
                 {acc.name}
+                {acc.id === defaultAccountId ? ' (Mặc định)' : ''}
               </option>
             ))}
           </select>

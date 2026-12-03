@@ -189,6 +189,10 @@ export function LandingPage() {
 
       {/* Footer bản quyền theo mẫu */}
       <footer className="w-full py-8 text-center text-xs sm:text-sm text-slate-400 select-none">
+        <div className="mb-3 flex justify-center gap-4">
+          <Link to="/terms" className="hover:text-white hover:underline">Điều khoản sử dụng</Link>
+          <Link to="/privacy" className="hover:text-white hover:underline">Quyền riêng tư</Link>
+        </div>
         <p>© 2026 Monify</p>
       </footer>
     </div>

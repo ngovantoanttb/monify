@@ -90,6 +90,16 @@ interface MutableLedgerState {
   closed: boolean
   rate: number
   rateUnit: DebtRateUnit
+  /** Số dư chịu lãi ghép, không bao gồm phần lãi lẻ của kỳ đang chạy. */
+  compoundBase: number
+  /** Phần lãi ghép đã phát sinh nhưng chưa tới mốc để nhập vào gốc chịu lãi. */
+  compoundPending: number
+  /** Lãi gộp đã phát sinh trong kỳ neo hiện tại, gồm cả phần đã thanh toán. */
+  compoundPeriodAccrued: number
+  /** Số dư chịu lãi tại đầu kỳ neo hiện tại. */
+  compoundPeriodBase: number
+  /** Có thay đổi số dư chịu lãi giữa kỳ, không thể áp dụng trọn kỳ theo mốc gốc. */
+  compoundPeriodChanged: boolean
 }
 
 function pad2(value: number): string {
@@ -396,8 +406,9 @@ function calculatePenaltySegment(
 }
 
 function createInitialState(debt: Debt, interest: DebtInterest): MutableLedgerState {
+  const principal = Math.round(debt.principal)
   return {
-    principal: Math.round(debt.principal),
+    principal,
     interestDue: interest.type === 'fixed' ? (interest.fixedAmount ?? 0) : 0,
     penaltyDue: 0,
     principalPaid: 0,
@@ -407,6 +418,11 @@ function createInitialState(debt: Debt, interest: DebtInterest): MutableLedgerSt
     closed: false,
     rate: interest.rate,
     rateUnit: interest.rateUnit,
+    compoundBase: principal,
+    compoundPending: 0,
+    compoundPeriodAccrued: 0,
+    compoundPeriodBase: principal,
+    compoundPeriodChanged: false,
   }
 }
 
@@ -439,16 +455,7 @@ function accrueTo(
   if (interest.type === 'simple') {
     state.interestDue += calculateSimpleInterest(state.principal, state.rate, state.rateUnit, basis, segmentStart, date, interest.startDate)
   } else if (interest.type === 'compound') {
-    state.interestDue += calculateCompoundInterest(
-      state.principal + state.interestDue,
-      state.rate,
-      state.rateUnit,
-      basis,
-      interest.compoundingPeriod,
-      segmentStart,
-      date,
-      interest.startDate
-    )
+    accrueCompoundInterest(state, basis, interest.compoundingPeriod, segmentStart, date, interest.startDate)
   } else if (interest.type === 'flat') {
     state.interestDue = Math.max(0, calculateFlatCumulative(debt.principal, interest, date) - state.interestPaid)
   } else if (interest.type === 'fixed') {
@@ -457,6 +464,118 @@ function accrueTo(
 
   state.penaltyDue += calculatePenaltySegment(state.principal, interest, basis, segmentStart, date, dueDate)
   state.lastDate = date
+}
+
+function accrueCompoundInterest(
+  state: MutableLedgerState,
+  basis: number,
+  compoundingPeriod: DebtInterest['compoundingPeriod'],
+  start: string,
+  end: string,
+  anchor: string
+): void {
+  if (start >= end) return
+  if (state.rateUnit !== 'percent_year' && state.rateUnit !== 'percent_month') {
+    throw new Error('Lãi ghép chỉ hỗ trợ lãi suất %/năm hoặc %/tháng')
+  }
+
+  const periodsPerYearValue = periodsPerYear(compoundingPeriod)
+  const stepMonths = 12 / periodsPerYearValue
+  const annualNumerator = BigInt(state.rate * annualRateFactor(state.rateUnit))
+  const fullPeriodDenominator = BigInt(ONE_MILLION * periodsPerYearValue)
+  const startSplit = splitCalendarMonths(anchor, start, stepMonths)
+  const endSplit = splitCalendarMonths(anchor, end, stepMonths)
+
+  // Giữ phép lũy thừa phân số nguyên bản cho các đoạn trọn kỳ; cách này
+  // tránh sai số 1 đồng do làm tròn từng kỳ riêng lẻ.
+  if (
+    startSplit.remainderDays === 0 &&
+    endSplit.remainderDays === 0 &&
+    state.compoundPeriodAccrued === 0 &&
+    !state.compoundPeriodChanged &&
+    state.compoundPending === 0
+  ) {
+    const accrued = calculateCompoundInterest(
+      state.compoundBase,
+      state.rate,
+      state.rateUnit,
+      basis,
+      compoundingPeriod,
+      start,
+      end,
+      anchor
+    )
+    state.interestDue += accrued
+    state.compoundBase += accrued
+    return
+  }
+
+  let cursor = start
+
+  while (cursor < end) {
+    const cursorSplit = splitCalendarMonths(anchor, cursor, stepMonths)
+    const nextBoundary = addMonthsToDate(anchor, (cursorSplit.periods + 1) * stepMonths)
+    const isAtBoundary = cursorSplit.remainderDays === 0
+
+    if (isAtBoundary && end >= nextBoundary) {
+      if (state.compoundPeriodAccrued === 0) {
+        const periodInterest = roundHalfUp(
+          BigInt(Math.max(0, Math.round(state.compoundBase))) * annualNumerator,
+          fullPeriodDenominator
+        )
+        state.interestDue += periodInterest
+        state.compoundPending += periodInterest
+        state.compoundPeriodAccrued = periodInterest
+      } else if (!state.compoundPeriodChanged) {
+        const targetInterest = roundHalfUp(
+          BigInt(Math.max(0, Math.round(state.compoundPeriodBase))) * annualNumerator,
+          fullPeriodDenominator
+        )
+        const correction = targetInterest - state.compoundPeriodAccrued
+        state.interestDue += correction
+        state.compoundPending += correction
+        state.compoundPeriodAccrued = targetInterest
+      }
+      state.compoundBase += state.compoundPending
+      state.compoundPending = 0
+      state.compoundPeriodBase = state.compoundBase
+      state.compoundPeriodAccrued = 0
+      state.compoundPeriodChanged = false
+      cursor = nextBoundary
+      continue
+    }
+
+    const segmentEnd = end < nextBoundary ? end : nextBoundary
+    const days = daysBetweenVnDates(cursor, segmentEnd)
+    if (days > 0) {
+      const partialInterest = roundHalfUp(
+        BigInt(Math.max(0, Math.round(state.compoundBase))) * annualNumerator * BigInt(days),
+        BigInt(ONE_MILLION * basis)
+      )
+      state.interestDue += partialInterest
+      state.compoundPending += partialInterest
+      state.compoundPeriodAccrued += partialInterest
+    }
+
+    cursor = segmentEnd
+    if (cursor === nextBoundary) {
+      if (!state.compoundPeriodChanged) {
+        const targetInterest = roundHalfUp(
+          BigInt(Math.max(0, Math.round(state.compoundPeriodBase))) * annualNumerator,
+          fullPeriodDenominator
+        )
+        const correction = targetInterest - state.compoundPeriodAccrued
+        state.interestDue += correction
+        state.compoundPending += correction
+        state.compoundPeriodAccrued = targetInterest
+      }
+      state.compoundBase += state.compoundPending
+      state.compoundPending = 0
+      state.compoundPeriodBase = state.compoundBase
+      state.compoundPeriodAccrued = 0
+      state.compoundPeriodChanged = false
+    }
+  }
 }
 
 function allocateFromState(state: MutableLedgerState, amount: number): DebtPaymentAllocation {
@@ -480,6 +599,15 @@ function allocateFromState(state: MutableLedgerState, amount: number): DebtPayme
   state.penaltyPaid += penalty
   state.interestPaid += interest
   state.principalPaid += principal
+  if (state.compoundBase > 0) {
+    const pendingInterestPaid = Math.min(state.compoundPending, interest)
+    state.compoundPending -= pendingInterestPaid
+    const capitalizedInterestPaid = interest - pendingInterestPaid
+    state.compoundBase = Math.max(0, state.compoundBase - capitalizedInterestPaid - principal)
+    if (capitalizedInterestPaid > 0 || principal > 0) {
+      state.compoundPeriodChanged = true
+    }
+  }
 
   if (state.principal === 0 && state.interestDue === 0 && state.penaltyDue === 0) {
     state.closed = true
@@ -707,6 +835,11 @@ export function allocatePayment(
     closed: result.final.closed,
     rate: interest.rate,
     rateUnit: interest.rateUnit,
+    compoundBase: result.final.principal + result.final.interest,
+    compoundPending: 0,
+    compoundPeriodAccrued: 0,
+    compoundPeriodBase: result.final.principal + result.final.interest,
+    compoundPeriodChanged: false,
   }
   return allocateFromState(state, amount)
 }
@@ -783,7 +916,9 @@ export function toAnnualEquivalentPercent(debt: Pick<Debt, 'principal' | 'dueDat
     if (interest.rateUnit !== 'percent_year' && interest.rateUnit !== 'percent_month') {
       return null
     }
-    return (interest.rate / 10_000) * annualRateFactor(interest.rateUnit)
+    const periods = periodsPerYear(interest.compoundingPeriod)
+    const nominalAnnualRate = (interest.rate / 1_000_000) * annualRateFactor(interest.rateUnit)
+    return (Math.pow(1 + nominalAnnualRate / periods, periods) - 1) * 100
   }
 
   if (interest.type === 'flat') {

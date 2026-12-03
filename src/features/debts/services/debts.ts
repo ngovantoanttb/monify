@@ -50,6 +50,12 @@ const inFlightCreateRequests = new Map<string, Promise<Debt>>()
 
 const PAYMENT_HISTORY_TYPES = new Set<DebtHistoryType>(['repay', 'collect', 'settle_repay', 'settle_collect'])
 
+function sanitizeDebtInterest(interest: DebtInterest): DebtInterest {
+  return Object.fromEntries(
+    Object.entries(interest).filter(([, value]) => value !== undefined)
+  ) as DebtInterest
+}
+
 function isPaymentHistory(val: Record<string, unknown>): boolean {
   return PAYMENT_HISTORY_TYPES.has(val.type as DebtHistoryType)
 }
@@ -335,6 +341,10 @@ export const debtsService = {
           validationError = new Error('Số tiền đã thanh toán trước đó không hợp lệ')
           return
         }
+        if (values.interest && values.interest.type !== 'none' && paidAmount > 0) {
+          validationError = new Error('Khoản nợ có lãi phải bắt đầu với số tiền đã thanh toán bằng 0')
+          return
+        }
 
         const cashFlowAmount = Math.max(0, principal - paidAmount)
         const transactionsObj = (currentData.transactions || {}) as Record<
@@ -391,7 +401,7 @@ export const debtsService = {
           newDebtData.note = cleanNote
         }
         if (values.interest) {
-          newDebtData.interest = values.interest
+          newDebtData.interest = sanitizeDebtInterest(values.interest as DebtInterest)
         }
 
         const nextTransactions = { ...transactionsObj }
@@ -467,7 +477,9 @@ export const debtsService = {
           note: cleanNote,
           createdAt: now,
           updatedAt: now,
-          interest: (values.interest as DebtInterest | undefined) ?? undefined,
+          interest: values.interest
+            ? sanitizeDebtInterest(values.interest as DebtInterest)
+            : undefined,
         }
 
         return {

@@ -93,6 +93,22 @@ describe('debtInterest - 11 vector bắt buộc', () => {
     expect(calculateAccruedInterest(endOfMonthDebt, '2026-02-28')).toBe(300_000)
   })
 
+  it('neo lãi đơn theo ngày bắt đầu khi có thanh toán xen giữa cuối tháng', () => {
+    const debt = makeDebt(
+      {
+        type: 'simple',
+        rate: 10_000,
+        rateUnit: 'percent_month',
+        startDate: '2024-01-31',
+      },
+      { principal: 100_000_000 }
+    )
+
+    const payment: DebtLedgerEvent = { type: 'payment', date: '2024-02-29', amount: 1 }
+    expect(calculateAccruedInterest(debt, '2024-03-31')).toBe(2_000_000)
+    expect(calculateInterestAccruedInPeriod(debt, [payment], '2024-01-31', '2024-03-31').interest).toBe(2_000_000)
+  })
+
   it('Vector 5: simple 10.000.000, 12%/năm, 366 ngày năm nhuận = 1.203.288', () => {
     const debt = makeDebt({ ...simpleYear, startDate: '2024-01-01' })
     expect(calculateAccruedInterest(debt, '2025-01-01')).toBe(1_203_288)
@@ -114,6 +130,31 @@ describe('debtInterest - 11 vector bắt buộc', () => {
     expect(calculateAccruedInterest(debt, '2026-03-01')).toBe(2_010_000)
     expect(calculateAccruedInterest(debt, '2026-04-01')).toBe(3_030_100)
     expect(calculateAccruedInterest(debt, '2026-04-16')).toBe(3_538_194)
+  })
+
+  it('giữ mốc chu kỳ ghép theo ngày bắt đầu khi có sự kiện xen giữa', () => {
+    const debt = makeDebt(
+      {
+        type: 'compound',
+        rate: 120_000,
+        rateUnit: 'percent_year',
+        dayCountBasis: 365,
+        compoundingPeriod: 'month',
+        startDate: '2024-01-01',
+      },
+      { principal: 100_000_000 }
+    )
+    const payment: DebtLedgerEvent = { type: 'payment', date: '2024-02-15', amount: 1 }
+    const rateChange: DebtLedgerEvent = {
+      type: 'rate_change',
+      date: '2024-03-17',
+      rate: 120_000,
+      rateUnit: 'percent_year',
+    }
+
+    expect(getDebtOutstanding(debt, '2024-06-01').total).toBe(105_101_005)
+    expect(getDebtOutstanding(debt, '2024-06-01', [payment]).total).toBe(105_101_004)
+    expect(getDebtOutstanding(debt, '2024-06-01', [payment, rateChange]).total).toBe(105_101_004)
   })
 
   it('Vector 7: compound 100.000.000, 1%/tháng ghép tháng, 12 tháng = 12.682.503', () => {
@@ -707,7 +748,7 @@ describe('debtInterest - APR và các nhánh lỗi', () => {
     expect(toAnnualEquivalentPercent(makeDebt({ ...simpleYear, rate: Number.NaN }))).toBeNull()
   })
 
-  it('compound: trả lãi suất danh nghĩa %/năm, không phải lãi suất hiệu dụng', () => {
+  it('compound: quy đổi sang lãi suất hiệu dụng theo năm', () => {
     expect(
       toAnnualEquivalentPercent(
         makeDebt({
@@ -718,7 +759,7 @@ describe('debtInterest - APR và các nhánh lỗi', () => {
           startDate: '2026-01-01',
         })
       )
-    ).toBe(12)
+    ).toBeCloseTo(12.6825, 4)
     expect(
       toAnnualEquivalentPercent(
         makeDebt({
@@ -729,7 +770,7 @@ describe('debtInterest - APR và các nhánh lỗi', () => {
           startDate: '2026-01-01',
         })
       )
-    ).toBe(12)
+    ).toBeCloseTo(12.6825, 4)
     expect(
       toAnnualEquivalentPercent(
         makeDebt({

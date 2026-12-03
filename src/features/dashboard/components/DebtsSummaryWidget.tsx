@@ -23,25 +23,26 @@ export function DebtsSummaryWidget({
   let borrowedPaid = 0
   let lentPrincipal = 0
   let lentPaid = 0
+  let borrowedRemaining = 0
+  let lentRemaining = 0
   let unsettledCount = 0
   let overdueCount = 0
 
   debts.forEach((d) => {
-    const { status } = evaluateDebtStatus(d)
+    const { status, remainingAmount } = evaluateDebtStatus(d)
     if (status !== 'settled') unsettledCount++
     if (status === 'overdue') overdueCount++
 
     if (d.kind === 'borrowed') {
       borrowedPrincipal += d.principal
       borrowedPaid += d.paidAmount
+      borrowedRemaining += remainingAmount
     } else {
       lentPrincipal += d.principal
       lentPaid += d.paidAmount
+      lentRemaining += remainingAmount
     }
   })
-
-  const borrowedRemaining = Math.max(0, borrowedPrincipal - borrowedPaid)
-  const lentRemaining = Math.max(0, lentPrincipal - lentPaid)
   const borrowedProgress =
     borrowedPrincipal > 0 ? Math.min(100, Math.round((borrowedPaid / borrowedPrincipal) * 100)) : 0
   const lentProgress =

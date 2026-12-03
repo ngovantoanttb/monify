@@ -75,10 +75,12 @@ export function DebtsPage() {
     let lentPaid = 0
     let borrowedPrincipal = 0
     let borrowedPaid = 0
+    let lentRemaining = 0
+    let borrowedRemaining = 0
     let overdueCount = 0
 
     debts.forEach((d) => {
-      const { status } = evaluateDebtStatus(d)
+      const { status, remainingAmount } = evaluateDebtStatus(d)
       if (status === 'overdue') {
         overdueCount++
       }
@@ -86,14 +88,13 @@ export function DebtsPage() {
       if (d.kind === 'lent') {
         lentPrincipal += d.principal
         lentPaid += d.paidAmount
+        lentRemaining += remainingAmount
       } else {
         borrowedPrincipal += d.principal
         borrowedPaid += d.paidAmount
+        borrowedRemaining += remainingAmount
       }
     })
-
-    const lentRemaining = Math.max(0, lentPrincipal - lentPaid)
-    const borrowedRemaining = Math.max(0, borrowedPrincipal - borrowedPaid)
 
     return {
       lentPrincipal,

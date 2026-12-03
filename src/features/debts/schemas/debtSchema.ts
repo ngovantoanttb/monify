@@ -224,6 +224,26 @@ export const debtInterestSchema = z
         }
       }
     }
+
+    for (const [effectiveFrom, change] of Object.entries(data.rateHistory ?? {})) {
+      if (data.type === 'flat' || data.type === 'fixed') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['rateHistory', effectiveFrom],
+          message: 'Lãi phẳng và lãi cố định không hỗ trợ đổi lãi suất',
+        })
+      } else if (
+        data.type === 'compound' &&
+        change.rateUnit !== 'percent_year' &&
+        change.rateUnit !== 'percent_month'
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['rateHistory', effectiveFrom, 'rateUnit'],
+          message: 'Lãi ghép chỉ hỗ trợ đổi sang %/năm hoặc %/tháng',
+        })
+      }
+    }
   })
 
 export type DebtInterestFormValues = z.infer<typeof debtInterestSchema>
@@ -271,7 +291,15 @@ export const createDebtSchema = debtSchema.and(
   z.object({
     accountId: z.string().min(1, 'Vui lòng chọn nguồn tiền để cộng/trừ'),
   })
-)
+).superRefine((data, ctx) => {
+  if (data.interest && data.interest.type !== 'none' && data.paidAmount > 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['paidAmount'],
+      message: 'Khoản nợ có lãi phải bắt đầu với số tiền đã thanh toán bằng 0',
+    })
+  }
+})
 
 export type CreateDebtFormValues = z.infer<typeof createDebtSchema>
 

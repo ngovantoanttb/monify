@@ -1,6 +1,7 @@
 import { startOfMonth, endOfMonth, isWithinInterval } from 'date-fns'
 import type { Transaction, Debt, Goal } from '@shared/types'
 import { DEFAULT_BUDGET_WARNING_THRESHOLD } from '@shared/constants'
+import { getDebtOutstanding, toVnDate } from './debtInterest'
 
 /**
  * Định dạng số tiền VND theo chuẩn tiếng Việt (vi-VN)
@@ -176,15 +177,13 @@ export type DebtStatus = 'settled' | 'no_due_date' | 'overdue' | 'active'
  * Đánh giá trạng thái công nợ
  */
 export function evaluateDebtStatus(
-  debt: Pick<Debt, 'principal' | 'paidAmount' | 'dueDate'>,
+  debt: Pick<Debt, 'principal' | 'paidAmount' | 'dueDate'> & { interest?: Debt['interest'] },
   nowMs: number = Date.now()
 ): {
   remainingAmount: number
   status: DebtStatus
 } {
-  const principal = Math.round(debt.principal)
-  const paid = Math.min(principal, Math.max(0, Math.round(debt.paidAmount)))
-  const remaining = Math.max(0, principal - paid)
+  const remaining = getDebtOutstanding(debt as Debt, toVnDate(nowMs)).total
 
   if (remaining === 0) {
     return { remainingAmount: 0, status: 'settled' }

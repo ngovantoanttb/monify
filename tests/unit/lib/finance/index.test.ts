@@ -272,6 +272,24 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
       expect(result.remainingAmount).toBe(0)
       expect(result.status).toBe('settled')
     })
+
+    it('còn phải trả bao gồm lãi phát sinh của khoản có lãi', () => {
+      const result = evaluateDebtStatus(
+        {
+          principal: 100_000_000,
+          paidAmount: 0,
+          interest: {
+            type: 'simple',
+            rate: 120_000,
+            rateUnit: 'percent_year',
+            startDate: '2026-01-01',
+          },
+        },
+        today
+      )
+
+      expect(result.remainingAmount).toBeGreaterThan(100_000_000)
+    })
   })
 
   describe('formatBudgetId & getMonthInterval', () => {

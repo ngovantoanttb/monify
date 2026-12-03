@@ -14,7 +14,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
-import { calculateAccountBalance, evaluateDebtStatus, formatCurrency } from '@/lib/finance'
+import {
+  calculateAccountBalance,
+  evaluateDebtStatus,
+  formatCurrency,
+  getDebtOutstanding,
+  toVnDate,
+} from '@/lib/finance'
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -164,6 +170,7 @@ export function DebtDetailPage() {
   }
 
   const { remainingAmount, status } = evaluateDebtStatus(debt)
+  const outstanding = getDebtOutstanding(debt, toVnDate(Date.now()))
   const isLent = debt.kind === 'lent'
   const isSettled = status === 'settled'
   const percentDisplay =
@@ -280,7 +287,7 @@ export function DebtDetailPage() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
-              <div className="text-xs text-muted-foreground">Số tiền gốc</div>
+              <div className="text-xs text-muted-foreground">Gốc ban đầu</div>
               <div className="text-base sm:text-lg font-bold text-foreground mt-0.5">
                 {formatCurrency(debt.principal)}
               </div>
@@ -307,6 +314,27 @@ export function DebtDetailPage() {
                 }`}
               >
                 {formatCurrency(remainingAmount)}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3 rounded-xl bg-muted/30 border border-border/40">
+              <div className="text-xs text-muted-foreground">Gốc còn lại</div>
+              <div className="text-base font-bold text-foreground mt-0.5">
+                {formatCurrency(outstanding.principal)}
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <div className="text-xs text-muted-foreground">Lãi phát sinh</div>
+              <div className="text-base font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                {formatCurrency(outstanding.interest)}
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-destructive/5 border border-destructive/15">
+              <div className="text-xs text-muted-foreground">Phạt phát sinh</div>
+              <div className="text-base font-bold text-destructive mt-0.5">
+                {formatCurrency(outstanding.penalty)}
               </div>
             </div>
           </div>

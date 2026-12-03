@@ -20,6 +20,7 @@ import { AdminConfigPage } from '@/pages/admin/AdminConfigPage'
 import { AdminStatsPage } from '@/pages/admin/AdminStatsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ErrorPage } from '@/pages/ErrorPage'
+import { LegalPage } from '@/pages/LegalPage'
 
 export const router = createBrowserRouter([
   {
@@ -40,6 +41,16 @@ export const router = createBrowserRouter([
   {
     path: '/register',
     element: <LoginPage initialMode="register" />,
+    errorElement: <ErrorPage />,
+  },
+  {
+    path: '/terms',
+    element: <LegalPage document="terms" />,
+    errorElement: <ErrorPage />,
+  },
+  {
+    path: '/privacy',
+    element: <LegalPage document="privacy" />,
     errorElement: <ErrorPage />,
   },
   {

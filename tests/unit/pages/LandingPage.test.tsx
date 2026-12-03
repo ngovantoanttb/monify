@@ -36,7 +36,7 @@ describe('LandingPage Component Test', () => {
 
     // Tiêu đề nổi bật trong card
     expect(
-      screen.getByText('Quản Lý Tài Chính Miễn Phí')
+      screen.getByText('Quản Lý Tài Chính Cá Nhân Miễn Phí')
     ).toBeInTheDocument()
 
     // Nút CTA Đăng nhập ngay

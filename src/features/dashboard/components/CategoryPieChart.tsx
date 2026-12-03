@@ -76,25 +76,22 @@ export function CategoryPieChart({ data }: CategoryPieChartProps) {
 
         {/* Chú thích đầy đủ tất cả danh mục */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-border/50">
-          {sortedData.map((entry) => {
-            const pct = totalExpense > 0 ? ((entry.value / totalExpense) * 100).toFixed(1) : '0.0'
-            return (
-              <div
-                key={entry.name}
-                className="flex items-center justify-between gap-2 text-xs min-w-0"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: entry.color }}
-                  />
-                  <span className="font-medium text-foreground truncate" title={entry.name}>
-                    {entry.name}
-                  </span>
-                </div>
+          {sortedData.map((entry) => (
+            <div
+              key={entry.name}
+              className="flex items-center justify-between gap-2 text-xs min-w-0"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: entry.color }}
+                />
+                <span className="font-medium text-foreground truncate" title={entry.name}>
+                  {entry.name}
+                </span>
               </div>
-            )
-          })}
+            </div>
+          ))}
         </div>
       </CardContent>
     </Card>

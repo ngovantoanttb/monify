@@ -3,7 +3,7 @@ import { ChevronDown, Loader2, PiggyBank, Settings2, Trash2 } from 'lucide-react
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { addMonthsToDate, calculateSavingsFutureValue, calculateSavingsSchedule, toVnDate } from '@/lib/finance'
+import { addMonthsToDate, calculateSavingsFutureValue, calculateSavingsSchedule } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
@@ -37,14 +37,14 @@ function payoutLabel(value: SavingsPlan['interestPayout']): string {
 export function SavingsPage() {
   const { user } = useAuthStore()
   const [plans, setPlans] = React.useState<SavingsPlan[]>([])
-  const [planName, setPlanName] = React.useState('Kế hoạch tiết kiệm')
+  const [planName, setPlanName] = React.useState('')
   const [isSaving, setIsSaving] = React.useState(false)
-  const [initialDeposit, setInitialDeposit] = React.useState('30.000.000')
-  const [monthlyDeposit, setMonthlyDeposit] = React.useState('5.000.000')
+  const [initialDeposit, setInitialDeposit] = React.useState('')
+  const [monthlyDeposit, setMonthlyDeposit] = React.useState('')
   const [annualRate, setAnnualRate] = React.useState('6')
   const [termMonths, setTermMonths] = React.useState('12')
   const [depositTiming, setDepositTiming] = React.useState<'beginning' | 'end'>('end')
-  const [startDate, setStartDate] = React.useState(() => toVnDate(Date.now()))
+  const [startDate, setStartDate] = React.useState('')
   const [dayCountBasis, setDayCountBasis] = React.useState<360 | 365>(365)
   const [interestPayout, setInterestPayout] = React.useState<'reinvest' | 'monthly_cash' | 'maturity_cash'>('reinvest')
   const [taxPercent, setTaxPercent] = React.useState('0')
@@ -61,7 +61,7 @@ export function SavingsPage() {
     savingsService.getPlans(user.uid).then(setPlans).catch(() => toast.error('Không thể tải kế hoạch tiết kiệm'))
   }, [user?.uid])
 
-  const result = calculateSavingsFutureValue({
+  const result = startDate ? calculateSavingsFutureValue({
     initialDeposit: parseMoney(initialDeposit),
     monthlyDeposit: parseMoney(monthlyDeposit),
     annualRatePercent: Number(annualRate.replace(',', '.')) || 0,
@@ -72,7 +72,13 @@ export function SavingsPage() {
     interestPayout,
     taxPercent: Number(taxPercent.replace(',', '.')) || 0,
     feeAmount: parseMoney(feeAmount),
-  })
+  }) : {
+    contributedAmount: 0,
+    interestAmount: 0,
+    taxAmount: 0,
+    feeAmount: 0,
+    finalAmount: 0,
+  }
   const firstDepositDate = startDate
     ? depositTiming === 'beginning'
       ? startDate
@@ -80,7 +86,11 @@ export function SavingsPage() {
     : ''
 
   const savePlan = async () => {
-    if (!user?.uid || !planName.trim()) return
+    if (!user?.uid) return
+    if (!planName.trim() || !startDate) {
+      toast.error('Vui lòng nhập tên kế hoạch và ngày bắt đầu gửi')
+      return
+    }
     setIsSaving(true)
     try {
       const plan = await savingsService.createPlan(user.uid, {
@@ -153,7 +163,7 @@ export function SavingsPage() {
             <Label htmlFor="savings-name">Tên kế hoạch</Label>
             <Input id="savings-name" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Ví dụ: Quỹ mua xe" />
           </div>
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5 sm:col-span-1">
             <Label htmlFor="savings-start-date">Ngày bắt đầu gửi *</Label>
             <Input id="savings-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </div>

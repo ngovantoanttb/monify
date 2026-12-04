@@ -175,6 +175,7 @@ export function DebtDetailPage() {
   const outstanding = getDebtOutstanding(debt, asOfDate, debtEvents)
   const remainingAmount = outstanding.total
   const dueDate = debt.dueDate ? toVnDate(debt.dueDate) : undefined
+  const dueOutstanding = dueDate ? getDebtOutstanding(debt, dueDate, debtEvents) : null
   const status = outstanding.total === 0
     ? 'settled'
     : !dueDate
@@ -297,7 +298,7 @@ export function DebtDetailPage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className={`grid grid-cols-1 gap-3 ${dueOutstanding ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
               <div className="text-xs text-muted-foreground">Gốc ban đầu</div>
               <div className="text-base sm:text-lg font-bold text-foreground mt-0.5">
@@ -314,7 +315,7 @@ export function DebtDetailPage() {
             </div>
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
               <div className="text-xs text-muted-foreground">
-                {isLent ? 'Còn phải thu' : 'Còn phải trả'}
+                {isLent ? 'Còn phải thu hôm nay' : 'Còn phải trả hôm nay'}
               </div>
               <div
                 className={`text-base sm:text-lg font-bold mt-0.5 ${
@@ -349,6 +350,19 @@ export function DebtDetailPage() {
                 {formatCurrency(outstanding.penalty)}
               </div>
             </div>
+            {dueOutstanding && (
+              <div className="p-3 rounded-xl bg-primary/5 border border-primary/15">
+                <div className="text-xs text-muted-foreground">
+                  {isLent ? 'Tổng phải thu đến hạn' : 'Tổng phải trả đến hạn'}
+                </div>
+                <div className="text-base font-bold text-primary mt-0.5">
+                  {formatCurrency(dueOutstanding.total)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  Ngày {dueDate?.split('-').reverse().join('/')}
+                </div>
+              </div>
+            )}
           </div>
 
           <p className="-mt-2 text-xs text-muted-foreground">

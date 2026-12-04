@@ -302,6 +302,36 @@ describe('debtInterest - vector bổ sung', () => {
     })
   })
 
+  it('lãi kép đổi giữa kỳ chỉ tính từng đoạn, không áp lãi mới ngược cho cả kỳ', () => {
+    const debt = makeDebt(
+      {
+        type: 'compound',
+        rate: 120_000,
+        rateUnit: 'percent_year',
+        dayCountBasis: 365,
+        compoundingPeriod: 'month',
+        startDate: '2026-01-01',
+      },
+      { principal: 100_000_000 }
+    )
+    const events: DebtLedgerEvent[] = [
+      {
+        type: 'rate_change',
+        date: '2026-02-15',
+        rate: 240_000,
+        rateUnit: 'percent_year',
+      },
+    ]
+
+    // 14 ngày đầu tháng 2 theo 12%/năm + 14 ngày sau đổi theo 24%/năm.
+    expect(getDebtOutstanding(debt, '2026-03-01', events)).toEqual({
+      principal: 100_000_000,
+      interest: 2_394_630,
+      penalty: 0,
+      total: 102_394_630,
+    })
+  })
+
   it('hai lần trả một phần: phân bổ lãi trước, gốc sau và tính tiếp trên gốc còn lại', () => {
     const debt = makeDebt(
       {

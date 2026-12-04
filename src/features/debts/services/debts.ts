@@ -555,6 +555,10 @@ export const debtsService = {
     const nextInterest = values.interest as DebtInterest | undefined
     const nextType = nextInterest?.type ?? 'none'
 
+    if (!isInterestDebt && nextInterest && nextInterest.type !== 'none' && nextPaid > 0) {
+      throw new Error('Không thể chuyển khoản đã trả trước đó sang khoản có lãi')
+    }
+
     const updates: Record<string, unknown> = {
       [`debts/${debtId}/kind`]: values.kind,
       [`debts/${debtId}/personName`]: values.personName.trim(),

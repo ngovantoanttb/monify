@@ -125,7 +125,7 @@ export function DebtCard({
         <div className="shrink-0">{statusBadge}</div>
       </div>
 
-      {/* Tiến độ và số tiền */}
+      {/* Tiến độ trả gốc và số tiền */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-1 text-xs">
           <span className="text-muted-foreground break-all">

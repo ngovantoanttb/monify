@@ -361,7 +361,7 @@ export function DebtDetailPage() {
 
           {monthlyPlan && (
             <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
-              <div className="text-xs text-muted-foreground">Dự kiến mỗi tháng cần {isLent ? 'thu' : 'trả'}</div>
+              <div className="text-xs text-muted-foreground">Bình quân mỗi tháng cần {isLent ? 'thu' : 'trả'}</div>
               <div className="mt-0.5 text-lg font-bold text-teal-700 dark:text-teal-300">
                 {formatCurrency(monthlyPlan.amount)}
               </div>
@@ -373,7 +373,7 @@ export function DebtDetailPage() {
 
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Tiến độ hoàn thành</span>
+              <span>Tiến độ trả gốc</span>
               <span className="font-semibold text-foreground">{percentDisplay}%</span>
             </div>
             <Progress

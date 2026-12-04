@@ -707,8 +707,19 @@ function computeLedger(debt: Debt, asOf: string, events: DebtLedgerEvent[]): Com
         allocation,
       })
     } else {
+      const rateChanged = state.rate !== event.rate || state.rateUnit !== event.rateUnit
       state.rate = event.rate
       state.rateUnit = event.rateUnit
+      // Nếu đổi lãi giữa một kỳ ghép đang chạy, không được hiệu chỉnh
+      // toàn bộ kỳ theo lãi suất mới. Phần trước ngày đổi đã được tính theo
+      // lãi suất cũ; chỉ cần chốt phần lãi thực tế đã cộng dồn trong kỳ.
+      if (
+        rateChanged &&
+        interest.type === 'compound' &&
+        (state.compoundPeriodAccrued > 0 || state.compoundPending > 0)
+      ) {
+        state.compoundPeriodChanged = true
+      }
       results.push({
         event,
         before,

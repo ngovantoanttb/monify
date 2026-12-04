@@ -16,7 +16,6 @@ import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   calculateAccountBalance,
-  formatCurrency,
   getDebtOutstanding,
   toVnDate,
 } from '@/lib/finance'
@@ -37,6 +36,10 @@ import {
 import { toast } from 'sonner'
 import type { Account, Debt, DebtHistory, Transaction } from '@shared/types'
 import type { DebtFormValues } from '@/features/debts/schemas/debtSchema'
+
+function formatDebtCurrency(amount: number): string {
+  return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(amount)} ₫`
+}
 
 export function DebtDetailPage() {
   const { debtId } = useParams<{ debtId: string }>()
@@ -302,7 +305,7 @@ export function DebtDetailPage() {
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
               <div className="text-xs text-muted-foreground">Gốc ban đầu</div>
               <div className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-                {formatCurrency(debt.principal)}
+                {formatDebtCurrency(debt.principal)}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
@@ -310,7 +313,7 @@ export function DebtDetailPage() {
                 {isLent ? 'Đã thu hồi' : 'Đã thanh toán'}
               </div>
               <div className="text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                {formatCurrency(debt.paidAmount)}
+                {formatDebtCurrency(debt.paidAmount)}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
@@ -326,7 +329,7 @@ export function DebtDetailPage() {
                       : 'text-primary'
                 }`}
               >
-                {formatCurrency(remainingAmount)}
+                {formatDebtCurrency(remainingAmount)}
               </div>
             </div>
           </div>
@@ -335,19 +338,19 @@ export function DebtDetailPage() {
             <div className="p-3 rounded-xl bg-muted/30 border border-border/40">
               <div className="text-xs text-muted-foreground">Gốc còn lại</div>
               <div className="text-base font-bold text-foreground mt-0.5">
-                {formatCurrency(outstanding.principal)}
+                {formatDebtCurrency(outstanding.principal)}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
               <div className="text-xs text-muted-foreground">Lãi phát sinh</div>
               <div className="text-base font-bold text-amber-700 dark:text-amber-300 mt-0.5">
-                {formatCurrency(outstanding.interest)}
+                {formatDebtCurrency(outstanding.interest)}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-destructive/5 border border-destructive/15">
               <div className="text-xs text-muted-foreground">Phạt phát sinh</div>
               <div className="text-base font-bold text-destructive mt-0.5">
-                {formatCurrency(outstanding.penalty)}
+                {formatDebtCurrency(outstanding.penalty)}
               </div>
             </div>
             {dueOutstanding && (
@@ -356,7 +359,7 @@ export function DebtDetailPage() {
                   {isLent ? 'Tổng phải thu đến hạn' : 'Tổng phải trả đến hạn'}
                 </div>
                 <div className="text-base font-bold text-primary mt-0.5">
-                  {formatCurrency(dueOutstanding.total)}
+                  {formatDebtCurrency(dueOutstanding.total)}
                 </div>
                 <div className="mt-0.5 text-[11px] text-muted-foreground">
                   Ngày {dueDate?.split('-').reverse().join('/')}

@@ -39,8 +39,8 @@ export function SavingsPage() {
   const [plans, setPlans] = React.useState<SavingsPlan[]>([])
   const [planName, setPlanName] = React.useState('Kế hoạch tiết kiệm')
   const [isSaving, setIsSaving] = React.useState(false)
-  const [initialDeposit, setInitialDeposit] = React.useState('')
-  const [monthlyDeposit, setMonthlyDeposit] = React.useState('')
+  const [initialDeposit, setInitialDeposit] = React.useState('30.000.000')
+  const [monthlyDeposit, setMonthlyDeposit] = React.useState('5.000.000')
   const [annualRate, setAnnualRate] = React.useState('6')
   const [termMonths, setTermMonths] = React.useState('12')
   const [depositTiming, setDepositTiming] = React.useState<'beginning' | 'end'>('end')
@@ -117,7 +117,7 @@ export function SavingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-16 md:pb-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5 pb-16 md:pb-6">
       <div>
         <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Gửi tiết kiệm</h2>
         <p className="text-xs text-muted-foreground sm:text-sm">
@@ -125,7 +125,7 @@ export function SavingsPage() {
         </p>
       </div>
 
-      <Card className="mx-auto w-full max-w-2xl">
+      <Card className="mx-auto w-full max-w-4xl">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <PiggyBank className="h-5 w-5 text-primary" />

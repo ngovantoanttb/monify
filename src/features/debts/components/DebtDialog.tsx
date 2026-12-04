@@ -61,6 +61,7 @@ function generateAttemptKey(): string {
 const INTEREST_TYPES: DebtInterestType[] = ['none', 'simple', 'compound', 'flat', 'fixed']
 const SIMPLE_RATE_UNITS: DebtRateUnit[] = ['percent_year', 'percent_month', 'percent_day', 'k_per_million_day']
 const COMPOUND_RATE_UNITS: DebtRateUnit[] = ['percent_year', 'percent_month']
+const FLAT_RATE_UNITS: DebtRateUnit[] = ['percent_year', 'percent_month']
 const COMPOUNDING_PERIODS: DebtCompoundingPeriod[] = ['month', 'quarter', 'year']
 const RATE_UNIT_LABELS: Record<DebtRateUnit, string> = {
   percent_year: '%/năm',
@@ -459,7 +460,7 @@ export function DebtDialog({
       type,
       startDate,
     }
-    if (type === 'compound' && next.rateUnit !== 'percent_year' && next.rateUnit !== 'percent_month') {
+    if ((type === 'compound' || type === 'flat') && next.rateUnit !== 'percent_year' && next.rateUnit !== 'percent_month') {
       next.rateUnit = 'percent_year'
     }
     if (type === 'flat' || type === 'fixed') {
@@ -794,7 +795,7 @@ export function DebtDialog({
                       onChange={(e) => handleRateUnitChange(e.target.value as DebtRateUnit)}
                       className="h-11 w-full rounded-xl border border-input bg-background px-3"
                     >
-                      {(watchedInterest.type === 'compound' ? COMPOUND_RATE_UNITS : SIMPLE_RATE_UNITS).map((u) => (
+                      {(watchedInterest.type === 'compound' ? COMPOUND_RATE_UNITS : watchedInterest.type === 'flat' ? FLAT_RATE_UNITS : SIMPLE_RATE_UNITS).map((u) => (
                         <option key={u} value={u}>{RATE_UNIT_LABELS[u]}</option>
                       ))}
                     </select>

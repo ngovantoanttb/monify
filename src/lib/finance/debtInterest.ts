@@ -263,6 +263,12 @@ function assertRate(rate: number, rateUnit: DebtRateUnit, label: string): void {
 }
 
 function assertInterestConfig(interest: DebtInterest): void {
+  if (interest.type === 'compound' && interest.rateUnit !== 'percent_year' && interest.rateUnit !== 'percent_month') {
+    throw new Error('Lãi kép chỉ hỗ trợ lãi suất %/năm hoặc %/tháng')
+  }
+  if (interest.type === 'flat' && interest.rateUnit !== 'percent_year' && interest.rateUnit !== 'percent_month') {
+    throw new Error('Lãi phẳng chỉ hỗ trợ lãi suất %/năm hoặc %/tháng')
+  }
   if (interest.type === 'fixed') {
     const fixedAmount = interest.fixedAmount ?? 0
     if (!Number.isInteger(fixedAmount) || fixedAmount < 0 || fixedAmount > MAX_MONEY_VND) {

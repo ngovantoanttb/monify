@@ -76,7 +76,7 @@
 
         "savingsPlans": {
           "$id": {
-            ".validate": "newData.hasChildren(['name', 'initialDeposit', 'monthlyDeposit', 'annualRatePercent', 'termMonths', 'depositTiming', 'startDate', 'createdAt', 'updatedAt'])",
+            ".validate": "newData.hasChildren(['name', 'initialDeposit', 'monthlyDeposit', 'annualRatePercent', 'termMonths', 'depositTiming', 'startDate', 'dayCountBasis', 'interestPayout', 'taxPercent', 'feeAmount', 'createdAt', 'updatedAt'])",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
             },
@@ -97,6 +97,18 @@
             },
             "startDate": {
               ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+            },
+            "dayCountBasis": {
+              ".validate": "newData.val() === 360 || newData.val() === 365"
+            },
+            "interestPayout": {
+              ".validate": "newData.val() === 'reinvest' || newData.val() === 'monthly_cash' || newData.val() === 'maturity_cash'"
+            },
+            "taxPercent": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "feeAmount": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
             },
             "createdAt": {
               ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"

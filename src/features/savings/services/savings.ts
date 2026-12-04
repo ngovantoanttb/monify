@@ -1,6 +1,6 @@
 import { auth, database } from '@/lib/firebase/client'
 import { get, push, ref, remove, set, serverTimestamp } from 'firebase/database'
-import type { SavingsPlan, SavingsDepositTiming } from '@shared/types'
+import type { SavingsPlan, SavingsDepositTiming, SavingsDayCountBasis, SavingsInterestPayout } from '@shared/types'
 
 export interface SavingsPlanInput {
   name: string
@@ -10,6 +10,10 @@ export interface SavingsPlanInput {
   termMonths: number
   depositTiming: SavingsDepositTiming
   startDate: string
+  dayCountBasis: SavingsDayCountBasis
+  interestPayout: SavingsInterestPayout
+  taxPercent: number
+  feeAmount: number
 }
 
 function assertAuthorizedUid(uid: string): void {
@@ -29,6 +33,10 @@ function mapPlan(id: string, value: Record<string, unknown>): SavingsPlan {
     termMonths: Number(value.termMonths || 0),
     depositTiming: value.depositTiming === 'beginning' ? 'beginning' : 'end',
     startDate: String(value.startDate || ''),
+    dayCountBasis: value.dayCountBasis === 360 ? 360 : 365,
+    interestPayout: value.interestPayout === 'monthly_cash' || value.interestPayout === 'maturity_cash' ? value.interestPayout : 'reinvest',
+    taxPercent: Number(value.taxPercent || 0),
+    feeAmount: Number(value.feeAmount || 0),
     createdAt: Number(value.createdAt || 0),
     updatedAt: Number(value.updatedAt || 0),
   }
@@ -58,6 +66,10 @@ export const savingsService = {
       termMonths: Math.floor(input.termMonths),
       depositTiming: input.depositTiming,
       startDate: input.startDate,
+      dayCountBasis: input.dayCountBasis,
+      interestPayout: input.interestPayout,
+      taxPercent: input.taxPercent,
+      feeAmount: Math.round(input.feeAmount),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }

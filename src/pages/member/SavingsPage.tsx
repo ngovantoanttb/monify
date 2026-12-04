@@ -30,6 +30,10 @@ export function SavingsPage() {
   const [termMonths, setTermMonths] = React.useState('12')
   const [depositTiming, setDepositTiming] = React.useState<'beginning' | 'end'>('end')
   const [startDate, setStartDate] = React.useState(() => toVnDate(Date.now()))
+  const [dayCountBasis, setDayCountBasis] = React.useState<360 | 365>(365)
+  const [interestPayout, setInterestPayout] = React.useState<'reinvest' | 'monthly_cash' | 'maturity_cash'>('reinvest')
+  const [taxPercent, setTaxPercent] = React.useState('0')
+  const [feeAmount, setFeeAmount] = React.useState('')
 
   React.useEffect(() => {
     if (!user?.uid) return
@@ -42,6 +46,11 @@ export function SavingsPage() {
     annualRatePercent: Number(annualRate.replace(',', '.')) || 0,
     termMonths: Number(termMonths) || 0,
     depositAtBeginningOfMonth: depositTiming === 'beginning',
+    startDate,
+    dayCountBasis,
+    interestPayout,
+    taxPercent: Number(taxPercent.replace(',', '.')) || 0,
+    feeAmount: parseMoney(feeAmount),
   })
   const firstDepositDate = startDate
     ? depositTiming === 'beginning'
@@ -61,6 +70,10 @@ export function SavingsPage() {
         termMonths: Number(termMonths) || 0,
         depositTiming,
         startDate,
+        dayCountBasis,
+        interestPayout,
+        taxPercent: Number(taxPercent.replace(',', '.')) || 0,
+        feeAmount: parseMoney(feeAmount),
       })
       setPlans((current) => [plan, ...current])
       toast.success('Đã lưu kế hoạch tiết kiệm')
@@ -119,6 +132,29 @@ export function SavingsPage() {
             <Label htmlFor="savings-name">Tên kế hoạch</Label>
             <Input id="savings-name" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Ví dụ: Quỹ mua xe" />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="savings-day-count">Cơ sở tính lãi</Label>
+            <select id="savings-day-count" value={dayCountBasis} onChange={(e) => setDayCountBasis(Number(e.target.value) as 360 | 365)} className="h-11 w-full rounded-xl border border-input bg-background px-3">
+              <option value={365}>365 ngày thực tế</option>
+              <option value={360}>360 ngày quy ước</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="savings-payout">Cách nhận lãi</Label>
+            <select id="savings-payout" value={interestPayout} onChange={(e) => setInterestPayout(e.target.value as typeof interestPayout)} className="h-11 w-full rounded-xl border border-input bg-background px-3">
+              <option value="reinvest">Tái tục vào gốc</option>
+              <option value="monthly_cash">Nhận tiền lãi hàng tháng</option>
+              <option value="maturity_cash">Nhận lãi cuối kỳ</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="savings-tax">Thuế trên tiền lãi (%)</Label>
+            <Input id="savings-tax" inputMode="decimal" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="savings-fee">Phí mở/tất toán (đ)</Label>
+            <Input id="savings-fee" inputMode="numeric" value={feeAmount} onChange={(e) => setFeeAmount(formatMoneyInput(e.target.value))} placeholder="0" />
+          </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="savings-start-date">Ngày bắt đầu gửi *</Label>
             <Input id="savings-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
@@ -152,7 +188,7 @@ export function SavingsPage() {
       </Card>
 
       <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-3">
+        <CardContent className="grid gap-3 p-4 sm:grid-cols-5">
           <div>
             <div className="text-xs text-muted-foreground">Tổng tiền đã gửi</div>
             <div className="mt-1 font-bold">{formatCurrency(result.contributedAmount)}</div>
@@ -162,6 +198,10 @@ export function SavingsPage() {
             <div className="mt-1 font-bold text-amber-600">{formatCurrency(result.interestAmount)}</div>
           </div>
           <div>
+            <div className="text-xs text-muted-foreground">Thuế / phí</div>
+            <div className="mt-1 font-bold text-destructive">{formatCurrency(result.taxAmount + result.feeAmount)}</div>
+          </div>
+          <div>
             <div className="text-xs text-muted-foreground">Tổng nhận cuối kỳ</div>
             <div className="mt-1 text-lg font-bold text-primary">{formatCurrency(result.finalAmount)}</div>
           </div>
@@ -169,7 +209,7 @@ export function SavingsPage() {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        Công thức giả định lãi suất cố định trong kỳ và nhập lãi hàng tháng. Số thực tế của ngân hàng có thể khác nếu có ngày gửi, thuế, phí hoặc lãi suất bậc thang.
+        Mô phỏng theo ngày thực tế của từng kỳ, cơ sở {dayCountBasis} ngày, cách nhận lãi đã chọn và các khoản thuế/phí. Số thực tế của ngân hàng có thể khác nếu sản phẩm có lãi suất bậc thang, ngày nghỉ hoặc điều kiện riêng.
       </p>
 
       {plans.length > 0 && (
@@ -185,6 +225,11 @@ export function SavingsPage() {
                 annualRatePercent: plan.annualRatePercent,
                 termMonths: plan.termMonths,
                 depositAtBeginningOfMonth: plan.depositTiming === 'beginning',
+                startDate: plan.startDate,
+                dayCountBasis: plan.dayCountBasis,
+                interestPayout: plan.interestPayout,
+                taxPercent: plan.taxPercent,
+                feeAmount: plan.feeAmount,
               })
               return (
                 <div key={plan.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3">

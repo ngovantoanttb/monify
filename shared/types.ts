@@ -159,6 +159,8 @@ export interface Debt {
 }
 
 export type SavingsDepositTiming = 'beginning' | 'end'
+export type SavingsDayCountBasis = 360 | 365
+export type SavingsInterestPayout = 'reinvest' | 'monthly_cash' | 'maturity_cash'
 
 export interface SavingsPlan {
   id: string
@@ -169,6 +171,10 @@ export interface SavingsPlan {
   termMonths: number
   depositTiming: SavingsDepositTiming
   startDate: string
+  dayCountBasis: SavingsDayCountBasis
+  interestPayout: SavingsInterestPayout
+  taxPercent: number
+  feeAmount: number
   createdAt: number
   updatedAt: number
 }

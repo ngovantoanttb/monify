@@ -3,7 +3,7 @@ import { ChevronDown, Loader2, PiggyBank, Settings2, Trash2 } from 'lucide-react
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { addMonthsToDate, formatCurrency, calculateSavingsFutureValue, calculateSavingsSchedule, toVnDate } from '@/lib/finance'
+import { addMonthsToDate, calculateSavingsFutureValue, calculateSavingsSchedule, toVnDate } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
@@ -18,6 +18,10 @@ function parseMoney(value: string): number {
 function formatMoneyInput(value: string): string {
   const amount = parseMoney(value)
   return amount > 0 ? new Intl.NumberFormat('vi-VN').format(amount) : ''
+}
+
+function formatSavingsCurrency(amount: number): string {
+  return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(amount)} ₫`
 }
 
 function formatDate(value: string): string {
@@ -182,19 +186,19 @@ export function SavingsPage() {
         <CardContent className="grid gap-3 p-4 sm:grid-cols-5">
           <div>
             <div className="text-xs text-muted-foreground">Tổng tiền đã gửi</div>
-            <div className="mt-1 font-bold">{formatCurrency(result.contributedAmount)}</div>
+            <div className="mt-1 font-bold">{formatSavingsCurrency(result.contributedAmount)}</div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Tiền lãi dự kiến</div>
-            <div className="mt-1 font-bold text-amber-600">{formatCurrency(result.interestAmount)}</div>
+            <div className="mt-1 font-bold text-amber-600">{formatSavingsCurrency(result.interestAmount)}</div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Thuế / phí</div>
-            <div className="mt-1 font-bold text-destructive">{formatCurrency(result.taxAmount + result.feeAmount)}</div>
+            <div className="mt-1 font-bold text-destructive">{formatSavingsCurrency(result.taxAmount + result.feeAmount)}</div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Tổng nhận cuối kỳ</div>
-            <div className="mt-1 text-lg font-bold text-primary">{formatCurrency(result.finalAmount)}</div>
+            <div className="mt-1 text-lg font-bold text-primary">{formatSavingsCurrency(result.finalAmount)}</div>
           </div>
         </CardContent>
       </Card>
@@ -233,29 +237,29 @@ export function SavingsPage() {
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold">{plan.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {formatDate(plan.startDate)} → {formatDate(maturityDate)} · {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
+                        {formatDate(plan.startDate)} → {formatDate(maturityDate)} · {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatSavingsCurrency(planResult.finalAmount)}
                       </div>
                     </div>
                     <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   </summary>
                   <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
                     <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                      <div><div className="text-xs text-muted-foreground">Gửi ban đầu</div><div className="font-semibold">{formatCurrency(plan.initialDeposit)}</div></div>
-                      <div><div className="text-xs text-muted-foreground">Nộp mỗi tháng</div><div className="font-semibold">{formatCurrency(plan.monthlyDeposit)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Gửi ban đầu</div><div className="font-semibold">{formatSavingsCurrency(plan.initialDeposit)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Nộp mỗi tháng</div><div className="font-semibold">{formatSavingsCurrency(plan.monthlyDeposit)}</div></div>
                       <div><div className="text-xs text-muted-foreground">Thời điểm nộp</div><div className="font-semibold">{plan.depositTiming === 'beginning' ? 'Đầu kỳ' : 'Cuối kỳ'}</div></div>
                       <div><div className="text-xs text-muted-foreground">Cơ sở tính lãi</div><div className="font-semibold">{plan.dayCountBasis} ngày</div></div>
                       <div><div className="text-xs text-muted-foreground">Cách nhận lãi</div><div className="font-semibold">{payoutLabel(plan.interestPayout)}</div></div>
-                      <div><div className="text-xs text-muted-foreground">Thuế / phí</div><div className="font-semibold">{plan.taxPercent}% · {formatCurrency(plan.feeAmount)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Thuế / phí</div><div className="font-semibold">{plan.taxPercent}% · {formatSavingsCurrency(plan.feeAmount)}</div></div>
                     </div>
                     <div className="grid gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-3">
-                      <div><span className="text-muted-foreground">Tổng đã gửi:</span> <strong>{formatCurrency(planResult.contributedAmount)}</strong></div>
-                      <div><span className="text-muted-foreground">Lãi sau thuế/phí:</span> <strong>{formatCurrency(planResult.interestAmount)}</strong></div>
-                      <div><span className="text-muted-foreground">Tổng nhận:</span> <strong className="text-primary">{formatCurrency(planResult.finalAmount)}</strong></div>
+                      <div><span className="text-muted-foreground">Tổng đã gửi:</span> <strong>{formatSavingsCurrency(planResult.contributedAmount)}</strong></div>
+                      <div><span className="text-muted-foreground">Lãi sau thuế/phí:</span> <strong>{formatSavingsCurrency(planResult.interestAmount)}</strong></div>
+                      <div><span className="text-muted-foreground">Tổng nhận:</span> <strong className="text-primary">{formatSavingsCurrency(planResult.finalAmount)}</strong></div>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[620px] text-left text-xs">
                         <thead className="border-b border-border/60 text-muted-foreground"><tr><th className="p-2">Kỳ</th><th className="p-2">Khoảng tính lãi</th><th className="p-2 text-right">Nộp thêm</th><th className="p-2 text-right">Lãi kỳ</th><th className="p-2 text-right">Số dư</th></tr></thead>
-                        <tbody>{visibleSchedule.map((row) => <tr key={row.period} className="border-b border-border/40 last:border-0"><td className="p-2">{row.period}</td><td className="p-2">{formatDate(row.startDate)}–{formatDate(row.endDate)}</td><td className="p-2 text-right">{formatCurrency(row.depositAmount)}</td><td className="p-2 text-right">{formatCurrency(row.interestAmount)}</td><td className="p-2 text-right font-semibold">{formatCurrency(row.endingBalance)}</td></tr>)}</tbody>
+                        <tbody>{visibleSchedule.map((row) => <tr key={row.period} className="border-b border-border/40 last:border-0"><td className="p-2">{row.period}</td><td className="p-2">{formatDate(row.startDate)}–{formatDate(row.endDate)}</td><td className="p-2 text-right">{formatSavingsCurrency(row.depositAmount)}</td><td className="p-2 text-right">{formatSavingsCurrency(row.interestAmount)}</td><td className="p-2 text-right font-semibold">{formatSavingsCurrency(row.endingBalance)}</td></tr>)}</tbody>
                       </table>
                     </div>
                     <Pagination

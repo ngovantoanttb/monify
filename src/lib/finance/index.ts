@@ -8,12 +8,11 @@ import { getDebtOutstanding, toVnDate } from './debtInterest'
  * @example formatCurrency(1500000) => "1.500.000 ₫"
  */
 export function formatCurrency(amount: number): string {
-  const rounded = Math.round(amount)
   return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(rounded)
+    maximumFractionDigits: 6,
+  }).format(amount)
 }
 
 /**

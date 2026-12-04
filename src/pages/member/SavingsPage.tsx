@@ -3,7 +3,7 @@ import { Loader2, PiggyBank, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatCurrency, calculateSavingsFutureValue, toVnDate } from '@/lib/finance'
+import { addMonthsToDate, formatCurrency, calculateSavingsFutureValue, toVnDate } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
@@ -43,6 +43,11 @@ export function SavingsPage() {
     termMonths: Number(termMonths) || 0,
     depositAtBeginningOfMonth: depositTiming === 'beginning',
   })
+  const firstDepositDate = startDate
+    ? depositTiming === 'beginning'
+      ? startDate
+      : addMonthsToDate(startDate, 1)
+    : ''
 
   const savePlan = async () => {
     if (!user?.uid || !planName.trim()) return
@@ -120,16 +125,19 @@ export function SavingsPage() {
             <p className="text-xs text-muted-foreground">Lãi bắt đầu được tính từ ngày này; kỳ hạn kết thúc sau số tháng đã chọn.</p>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="savings-timing">Thời điểm nộp tiền hàng tháng</Label>
+            <Label htmlFor="savings-timing">Thời điểm nộp tiền mỗi kỳ 1 tháng</Label>
             <select
               id="savings-timing"
               value={depositTiming}
               onChange={(e) => setDepositTiming(e.target.value as 'beginning' | 'end')}
               className="h-11 w-full rounded-xl border border-input bg-background px-3"
             >
-              <option value="end">Cuối tháng</option>
-              <option value="beginning">Đầu tháng</option>
+              <option value="end">Cuối mỗi kỳ (ngày tương ứng)</option>
+              <option value="beginning">Đầu mỗi kỳ (ngày bắt đầu)</option>
             </select>
+            <p className="text-xs text-muted-foreground">
+              Kỳ gửi được đếm từ ngày bắt đầu, không theo ngày cuối tháng dương lịch.{firstDepositDate ? ` Kỳ nộp đầu tiên: ${firstDepositDate.split('-').reverse().join('/')}` : ''}
+            </p>
           </div>
           <button
             type="button"

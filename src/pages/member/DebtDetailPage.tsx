@@ -301,9 +301,7 @@ export function DebtDetailPage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <div className={dueOutstanding
-            ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'
-            : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
               <div className="text-xs text-muted-foreground">Gốc ban đầu</div>
               <div className="text-base sm:text-lg font-bold text-foreground mt-0.5">
@@ -334,9 +332,6 @@ export function DebtDetailPage() {
                 {formatDebtCurrency(remainingAmount)}
               </div>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-muted/30 border border-border/40">
               <div className="text-xs text-muted-foreground">Gốc còn lại</div>
               <div className="text-base font-bold text-foreground mt-0.5">

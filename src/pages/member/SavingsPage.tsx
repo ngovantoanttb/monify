@@ -1,5 +1,5 @@
 import React from 'react'
-import { Loader2, PiggyBank, Trash2 } from 'lucide-react'
+import { ChevronDown, Loader2, PiggyBank, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -8,6 +8,7 @@ import { savingsService } from '@/features/savings/services/savings'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
 import type { SavingsPlan } from '@shared/types'
+import { Pagination } from '@/components/shared/Pagination'
 
 function parseMoney(value: string): number {
   const normalized = value.replace(/\D/g, '')
@@ -44,6 +45,12 @@ export function SavingsPage() {
   const [interestPayout, setInterestPayout] = React.useState<'reinvest' | 'monthly_cash' | 'maturity_cash'>('reinvest')
   const [taxPercent, setTaxPercent] = React.useState('0')
   const [feeAmount, setFeeAmount] = React.useState('')
+  const [plansPage, setPlansPage] = React.useState(1)
+  const [schedulePages, setSchedulePages] = React.useState<Record<string, number>>({})
+  const plansPerPage = 5
+  const scheduleRowsPerPage = 6
+  const totalPlansPages = Math.max(1, Math.ceil(plans.length / plansPerPage))
+  const visiblePlans = plans.slice((plansPage - 1) * plansPerPage, plansPage * plansPerPage)
 
   React.useEffect(() => {
     if (!user?.uid) return
@@ -228,7 +235,7 @@ export function SavingsPage() {
             <CardTitle className="text-base">Kế hoạch đã lưu</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {plans.map((plan) => {
+            {visiblePlans.map((plan) => {
               const planInput = {
                 initialDeposit: plan.initialDeposit,
                 monthlyDeposit: plan.monthlyDeposit,
@@ -244,6 +251,8 @@ export function SavingsPage() {
               const planResult = calculateSavingsFutureValue(planInput)
               const schedule = calculateSavingsSchedule(planInput)
               const maturityDate = addMonthsToDate(plan.startDate, plan.termMonths)
+              const schedulePage = Math.min(schedulePages[plan.id] || 1, Math.max(1, Math.ceil(schedule.length / scheduleRowsPerPage)))
+              const visibleSchedule = schedule.slice((schedulePage - 1) * scheduleRowsPerPage, schedulePage * scheduleRowsPerPage)
               return (
                 <details key={plan.id} className="rounded-xl border border-border/60 p-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
@@ -253,7 +262,7 @@ export function SavingsPage() {
                         {formatDate(plan.startDate)} → {formatDate(maturityDate)} · {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-lg p-2 text-muted-foreground" aria-hidden="true">⌄</span>
+                    <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   </summary>
                   <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
                     <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -272,9 +281,15 @@ export function SavingsPage() {
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[620px] text-left text-xs">
                         <thead className="border-b border-border/60 text-muted-foreground"><tr><th className="p-2">Kỳ</th><th className="p-2">Khoảng tính lãi</th><th className="p-2 text-right">Nộp thêm</th><th className="p-2 text-right">Lãi kỳ</th><th className="p-2 text-right">Số dư</th></tr></thead>
-                        <tbody>{schedule.map((row) => <tr key={row.period} className="border-b border-border/40 last:border-0"><td className="p-2">{row.period}</td><td className="p-2">{formatDate(row.startDate)}–{formatDate(row.endDate)}</td><td className="p-2 text-right">{formatCurrency(row.depositAmount)}</td><td className="p-2 text-right">{formatCurrency(row.interestAmount)}</td><td className="p-2 text-right font-semibold">{formatCurrency(row.endingBalance)}</td></tr>)}</tbody>
+                        <tbody>{visibleSchedule.map((row) => <tr key={row.period} className="border-b border-border/40 last:border-0"><td className="p-2">{row.period}</td><td className="p-2">{formatDate(row.startDate)}–{formatDate(row.endDate)}</td><td className="p-2 text-right">{formatCurrency(row.depositAmount)}</td><td className="p-2 text-right">{formatCurrency(row.interestAmount)}</td><td className="p-2 text-right font-semibold">{formatCurrency(row.endingBalance)}</td></tr>)}</tbody>
                       </table>
                     </div>
+                    <Pagination
+                      currentPage={schedulePage}
+                      totalPages={Math.ceil(schedule.length / scheduleRowsPerPage)}
+                      onPageChange={(page) => setSchedulePages((current) => ({ ...current, [plan.id]: page }))}
+                      hideOnSinglePage
+                    />
                     <div className="flex justify-end">
                       <button type="button" onClick={() => deletePlan(plan.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                         <Trash2 className="h-4 w-4" /> Xóa kế hoạch
@@ -284,6 +299,12 @@ export function SavingsPage() {
                 </details>
               )
             })}
+            <Pagination
+              currentPage={Math.min(plansPage, totalPlansPages)}
+              totalPages={totalPlansPages}
+              onPageChange={setPlansPage}
+              hideOnSinglePage
+            />
           </CardContent>
         </Card>
       )}

@@ -182,7 +182,6 @@ export function SavingsPage() {
               </div>
             </div>
           </details>
-          </div>
           <button
             type="button"
             onClick={savePlan}

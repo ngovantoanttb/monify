@@ -1,9 +1,13 @@
 import React from 'react'
-import { PiggyBank } from 'lucide-react'
+import { Loader2, PiggyBank, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency, calculateSavingsFutureValue } from '@/lib/finance'
+import { savingsService } from '@/features/savings/services/savings'
+import { useAuthStore } from '@/stores/auth'
+import { toast } from 'sonner'
+import type { SavingsPlan } from '@shared/types'
 
 function parseMoney(value: string): number {
   const normalized = value.replace(/\D/g, '')
@@ -11,11 +15,20 @@ function parseMoney(value: string): number {
 }
 
 export function SavingsPage() {
+  const { user } = useAuthStore()
+  const [plans, setPlans] = React.useState<SavingsPlan[]>([])
+  const [planName, setPlanName] = React.useState('Kế hoạch tiết kiệm')
+  const [isSaving, setIsSaving] = React.useState(false)
   const [initialDeposit, setInitialDeposit] = React.useState('')
   const [monthlyDeposit, setMonthlyDeposit] = React.useState('')
   const [annualRate, setAnnualRate] = React.useState('6')
   const [termMonths, setTermMonths] = React.useState('12')
   const [depositTiming, setDepositTiming] = React.useState<'beginning' | 'end'>('end')
+
+  React.useEffect(() => {
+    if (!user?.uid) return
+    savingsService.getPlans(user.uid).then(setPlans).catch(() => toast.error('Không thể tải kế hoạch tiết kiệm'))
+  }, [user?.uid])
 
   const result = calculateSavingsFutureValue({
     initialDeposit: parseMoney(initialDeposit),
@@ -24,6 +37,39 @@ export function SavingsPage() {
     termMonths: Number(termMonths) || 0,
     depositAtBeginningOfMonth: depositTiming === 'beginning',
   })
+
+  const savePlan = async () => {
+    if (!user?.uid || !planName.trim()) return
+    setIsSaving(true)
+    try {
+      const plan = await savingsService.createPlan(user.uid, {
+        name: planName,
+        initialDeposit: parseMoney(initialDeposit),
+        monthlyDeposit: parseMoney(monthlyDeposit),
+        annualRatePercent: Number(annualRate.replace(',', '.')) || 0,
+        termMonths: Number(termMonths) || 0,
+        depositTiming,
+        startDate: new Date().toISOString().slice(0, 10),
+      })
+      setPlans((current) => [plan, ...current])
+      toast.success('Đã lưu kế hoạch tiết kiệm')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể lưu kế hoạch')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const deletePlan = async (planId: string) => {
+    if (!user?.uid) return
+    try {
+      await savingsService.deletePlan(user.uid, planId)
+      setPlans((current) => current.filter((plan) => plan.id !== planId))
+      toast.success('Đã xóa kế hoạch')
+    } catch {
+      toast.error('Không thể xóa kế hoạch')
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-16 md:pb-6">
@@ -59,6 +105,10 @@ export function SavingsPage() {
             <Input id="savings-term" type="number" min={1} value={termMonths} onChange={(e) => setTermMonths(e.target.value)} />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="savings-name">Tên kế hoạch</Label>
+            <Input id="savings-name" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Ví dụ: Quỹ mua xe" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="savings-timing">Thời điểm nộp tiền hàng tháng</Label>
             <select
               id="savings-timing"
@@ -70,6 +120,15 @@ export function SavingsPage() {
               <option value="beginning">Đầu tháng</option>
             </select>
           </div>
+          <button
+            type="button"
+            onClick={savePlan}
+            disabled={isSaving || !user?.uid}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground sm:col-span-2"
+          >
+            {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+            Lưu kế hoạch
+          </button>
         </CardContent>
       </Card>
 
@@ -93,6 +152,38 @@ export function SavingsPage() {
       <p className="text-xs text-muted-foreground">
         Công thức giả định lãi suất cố định trong kỳ và nhập lãi hàng tháng. Số thực tế của ngân hàng có thể khác nếu có ngày gửi, thuế, phí hoặc lãi suất bậc thang.
       </p>
+
+      {plans.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Kế hoạch đã lưu</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {plans.map((plan) => {
+              const planResult = calculateSavingsFutureValue({
+                initialDeposit: plan.initialDeposit,
+                monthlyDeposit: plan.monthlyDeposit,
+                annualRatePercent: plan.annualRatePercent,
+                termMonths: plan.termMonths,
+                depositAtBeginningOfMonth: plan.depositTiming === 'beginning',
+              })
+              return (
+                <div key={plan.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold">{plan.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => deletePlan(plan.id)} className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Xóa ${plan.name}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              )
+            })}
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

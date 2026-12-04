@@ -158,6 +158,21 @@ export interface Debt {
   updatedAt: number
 }
 
+export type SavingsDepositTiming = 'beginning' | 'end'
+
+export interface SavingsPlan {
+  id: string
+  name: string
+  initialDeposit: number
+  monthlyDeposit: number
+  annualRatePercent: number
+  termMonths: number
+  depositTiming: SavingsDepositTiming
+  startDate: string
+  createdAt: number
+  updatedAt: number
+}
+
 export interface DebtHistory {
   id: string
   debtId: string

@@ -74,6 +74,42 @@
           }
         },
 
+        "savingsPlans": {
+          "$id": {
+            ".validate": "newData.hasChildren(['name', 'initialDeposit', 'monthlyDeposit', 'annualRatePercent', 'termMonths', 'depositTiming', 'startDate', 'createdAt', 'updatedAt'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+            },
+            "initialDeposit": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+            },
+            "monthlyDeposit": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+            },
+            "annualRatePercent": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+            },
+            "termMonths": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 600 && newData.val() % 1 === 0"
+            },
+            "depositTiming": {
+              ".validate": "newData.val() === 'beginning' || newData.val() === 'end'"
+            },
+            "startDate": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+            },
+            "createdAt": {
+              ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"
+            },
+            "updatedAt": {
+              ".validate": "newData.val() === now || (newData.isNumber() && newData.val() > 0)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+
         "settings": {
           "defaultAccountId": {
             ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"

@@ -40,26 +40,30 @@ export function BudgetSummaryCard({
 
   return (
     <Card className="border-border/60 shadow-xs bg-gradient-to-br from-card to-card/50">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-semibold">Tổng quan ngân sách tháng</CardTitle>
-              <p className="text-xs text-muted-foreground">Theo dõi tổng hạn mức và mức chi tiêu</p>
-            </div>
+      <CardHeader className="flex flex-col gap-3 space-y-0 pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="p-2 rounded-xl bg-primary/10 text-primary">
+            <Wallet className="w-5 h-5" />
           </div>
-          {totalBudget > 0 && (
+          <div className="min-w-0">
+            <CardTitle className="text-base font-semibold">Tổng quan ngân sách tháng</CardTitle>
+            <p className="text-xs text-muted-foreground">Theo dõi tổng hạn mức và mức chi tiêu</p>
+          </div>
+        </div>
+        {totalBudget > 0 && (
+          <div className="flex shrink-0 justify-start sm:justify-end">
             <Badge
               variant={isOverBudget ? 'destructive' : overallPercentage >= 0.8 ? 'warning' : 'outline'}
               className="text-xs font-medium"
             >
-              {isOverBudget ? 'Vượt ngân sách' : isReachedBudget ? 'Đã chạm ngưỡng' : `${(overallPercentage * 100).toFixed(0)}%`}
+              {isOverBudget
+                ? 'Vượt ngân sách'
+                : isReachedBudget
+                  ? 'Đã chạm ngưỡng'
+                  : `${(overallPercentage * 100).toFixed(0)}%`}
             </Badge>
-          )}
-        </div>
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-4">
@@ -82,9 +86,7 @@ export function BudgetSummaryCard({
             </p>
           </div>
           <div className="space-y-0.5 min-w-0">
-            <span className="text-xs text-muted-foreground">
-              {totalRemaining >= 0 ? 'Còn lại' : 'Vượt quá'}
-            </span>
+            <span className="text-xs text-muted-foreground">{totalRemaining >= 0 ? 'Còn lại' : 'Vượt quá'}</span>
             <p
               className={`text-sm sm:text-base font-bold truncate ${
                 totalRemaining >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
@@ -100,9 +102,7 @@ export function BudgetSummaryCard({
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>Tiến độ chi tiêu tổng thể</span>
-              <span className="font-medium text-foreground">
-                {(overallPercentage * 100).toFixed(1)}%
-              </span>
+              <span className="font-medium text-foreground">{(overallPercentage * 100).toFixed(1)}%</span>
             </div>
             <Progress value={progressPercent} indicatorClassName={indicatorColor} className="h-3" />
           </div>
@@ -147,4 +147,3 @@ export function BudgetSummaryCard({
     </Card>
   )
 }
-

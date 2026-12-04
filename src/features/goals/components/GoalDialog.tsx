@@ -5,6 +5,7 @@ import { goalSchema, type GoalFormValues } from '../schemas/goalSchema'
 import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DateInput } from '@/components/ui/date-input'
 import { Label } from '@/components/ui/label'
 import type { Goal } from '@shared/types'
 
@@ -49,9 +50,7 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
         })
         setFormattedTarget(new Intl.NumberFormat('vi-VN').format(initialData.targetAmount))
         setFormattedSaved(
-          initialData.savedAmount > 0
-            ? new Intl.NumberFormat('vi-VN').format(initialData.savedAmount)
-            : ''
+          initialData.savedAmount > 0 ? new Intl.NumberFormat('vi-VN').format(initialData.savedAmount) : ''
         )
         if (initialData.deadline) {
           const d = new Date(initialData.deadline)
@@ -149,9 +148,7 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
               VND
             </span>
           </div>
-          {errors.targetAmount && (
-            <p className="text-xs text-destructive">{errors.targetAmount.message}</p>
-          )}
+          {errors.targetAmount && <p className="text-xs text-destructive">{errors.targetAmount.message}</p>}
         </div>
 
         {/* Đã tích lũy ban đầu */}
@@ -171,20 +168,17 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
               VND
             </span>
           </div>
-          {errors.savedAmount && (
-            <p className="text-xs text-destructive">{errors.savedAmount.message}</p>
-          )}
+          {errors.savedAmount && <p className="text-xs text-destructive">{errors.savedAmount.message}</p>}
         </div>
 
         {/* Hạn chót (Deadline) */}
         <div className="space-y-1.5">
           <Label htmlFor="deadline">Hạn hoàn thành (không bắt buộc)</Label>
-          <Input
+          <DateInput
             id="deadline"
-            type="date"
             value={dateInputVal}
             onChange={handleDateChange}
-            className="h-11 rounded-xl text-base"
+            onClear={() => handleDateChange({ target: { value: '' } } as React.ChangeEvent<HTMLInputElement>)}
           />
         </div>
 
@@ -202,19 +196,10 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
 
         {/* Action buttons */}
         <div className="pt-2 flex items-center justify-end gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            className="h-11 px-4 touch-target"
-          >
+          <Button type="button" variant="outline" onClick={onClose} className="h-11 px-4 touch-target">
             Hủy
           </Button>
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="h-11 px-6 font-semibold touch-target"
-          >
+          <Button type="submit" disabled={isSubmitting} className="h-11 px-6 font-semibold touch-target">
             {isSubmitting ? 'Đang lưu...' : initialData ? 'Lưu cập nhật' : 'Tạo mục tiêu'}
           </Button>
         </div>
@@ -222,4 +207,3 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
     </BottomSheet>
   )
 }
-

@@ -289,7 +289,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 pb-16 md:pb-6 max-w-2xl">
+    <div className="w-full max-w-5xl mx-auto space-y-6 pb-16 md:pb-6">
       {/* Header */}
       <div>
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">

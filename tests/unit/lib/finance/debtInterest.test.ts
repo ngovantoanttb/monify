@@ -196,6 +196,7 @@ describe('debtInterest - 11 vector bắt buộc', () => {
         rateUnit: 'percent_year',
         dayCountBasis: 365,
         compoundingPeriod: 'month',
+        repaymentMethod: 'amortized',
         startDate: '2026-01-01',
       },
       {

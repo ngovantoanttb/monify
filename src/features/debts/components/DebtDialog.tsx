@@ -28,6 +28,7 @@ import type {
   DebtKind,
   DebtInterest,
   DebtInterestType,
+  DebtPenaltyRateUnit,
   DebtRateUnit,
   DebtCompoundingPeriod,
 } from '@shared/types'
@@ -101,7 +102,11 @@ function defaultInterest(type: DebtInterestType, startDate: string): DebtInteres
     startDate,
   }
   if (type === 'compound') {
-    return { ...base, compoundingPeriod: 'month' as DebtCompoundingPeriod }
+    return {
+      ...base,
+      compoundingPeriod: 'month' as DebtCompoundingPeriod,
+      repaymentMethod: 'lump_sum',
+    }
   }
   if (type === 'flat') {
     return { ...base, rate: 10_000, rateUnit: 'percent_month', termMonths: 12 }
@@ -798,23 +803,89 @@ export function DebtDialog({
               )}
 
               {watchedInterest.type === 'compound' && (
-                <div className="space-y-1.5 rounded-xl bg-muted/30 p-3">
-                  <Label htmlFor="compounding-period">Chu kỳ ghép lãi</Label>
-                  <select
-                    id="compounding-period"
-                    value={watchedInterest.compoundingPeriod ?? 'month'}
-                    disabled={!canEditInterestCore}
-                    onChange={(e) => updateInterest({ compoundingPeriod: e.target.value as DebtCompoundingPeriod })}
-                    className="block h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3"
-                  >
-                    {COMPOUNDING_PERIODS.map((p) => (
-                      <option key={p} value={p}>
-                        {p === 'month' ? 'Tháng' : p === 'quarter' ? 'Quý' : 'Năm'}
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-1 gap-3 rounded-xl bg-muted/30 p-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="compounding-period">Chu kỳ ghép lãi</Label>
+                    <select
+                      id="compounding-period"
+                      value={watchedInterest.compoundingPeriod ?? 'month'}
+                      disabled={!canEditInterestCore}
+                      onChange={(e) => updateInterest({ compoundingPeriod: e.target.value as DebtCompoundingPeriod })}
+                      className="block h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3"
+                    >
+                      {COMPOUNDING_PERIODS.map((p) => (
+                        <option key={p} value={p}>
+                          {p === 'month' ? 'Tháng' : p === 'quarter' ? 'Quý' : 'Năm'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="repayment-method">Hình thức trả</Label>
+                    <select
+                      id="repayment-method"
+                      value={watchedInterest.repaymentMethod ?? 'lump_sum'}
+                      disabled={!canEditInterestCore}
+                      onChange={(e) => updateInterest({ repaymentMethod: e.target.value as 'lump_sum' | 'amortized' })}
+                      className="block h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3"
+                    >
+                      <option value="lump_sum">Cuối kỳ</option>
+                      <option value="amortized">Trả góp đều (PMT)</option>
+                    </select>
+                  </div>
                 </div>
               )}
+
+              <div className="space-y-2 rounded-xl bg-destructive/5 p-3">
+                <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(watchedInterest.penalty)}
+                    disabled={!canEditInterestCore}
+                    onChange={(e) => updateInterest({
+                      penalty: e.target.checked
+                        ? { rate: 500, rateUnit: 'percent_day' as DebtPenaltyRateUnit }
+                        : undefined,
+                    })}
+                  />
+                  Có phạt quá hạn
+                </label>
+                {watchedInterest.penalty && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="penalty-rate">Mức phạt</Label>
+                      <DecimalRateInput
+                        id="penalty-rate"
+                        value={storedRateToDisplay(watchedInterest.penalty.rate)}
+                        onChange={(display) => updateInterest({
+                          penalty: {
+                            ...watchedInterest.penalty!,
+                            rate: displayToStoredRate(display, watchedInterest.penalty!.rateUnit),
+                          },
+                        })}
+                        label="Mức phạt quá hạn"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="penalty-unit">Đơn vị phạt</Label>
+                      <select
+                        id="penalty-unit"
+                        value={watchedInterest.penalty.rateUnit}
+                        onChange={(e) => updateInterest({
+                          penalty: {
+                            ...watchedInterest.penalty!,
+                            rateUnit: e.target.value as DebtPenaltyRateUnit,
+                          },
+                        })}
+                        className="h-11 w-full rounded-xl border border-input bg-background px-3"
+                      >
+                        <option value="percent_day">%/ngày</option>
+                        <option value="percent_year">%/năm</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {watchedInterest.type === 'flat' && (
                 <div className="space-y-1.5">

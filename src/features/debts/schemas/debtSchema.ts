@@ -8,6 +8,7 @@ export const DEBT_RATE_UNITS = [
   'k_per_million_day',
 ] as const
 export const DEBT_COMPOUNDING_PERIODS = ['day', 'month', 'quarter', 'year'] as const
+export const DEBT_REPAYMENT_METHODS = ['lump_sum', 'amortized'] as const
 export const DEBT_PENALTY_RATE_UNITS = ['percent_year', 'percent_day'] as const
 
 const MAX_DEBT_MONEY = 1_000_000_000_000
@@ -78,6 +79,7 @@ export const debtInterestSchema = z
     rateUnit: rateUnitSchema.optional(),
     dayCountBasis: z.union([z.literal(360), z.literal(365)]).optional(),
     compoundingPeriod: z.enum(DEBT_COMPOUNDING_PERIODS).optional(),
+    repaymentMethod: z.enum(DEBT_REPAYMENT_METHODS).optional(),
     termMonths: z
       .number({ invalid_type_error: 'Vui lòng nhập số tháng' })
       .int('Số tháng phải là số nguyên')

@@ -825,7 +825,13 @@ export function calculateCompoundMonthlyPayment(
   events: DebtLedgerEvent[] = []
 ): number | null {
   const interest = debt.interest
-  if (!interest || interest.type !== 'compound' || interest.compoundingPeriod !== 'month' || !debt.dueDate) {
+  if (
+    !interest ||
+    interest.type !== 'compound' ||
+    interest.repaymentMethod !== 'amortized' ||
+    interest.compoundingPeriod !== 'month' ||
+    !debt.dueDate
+  ) {
     return null
   }
   if (interest.rateUnit !== 'percent_year' && interest.rateUnit !== 'percent_month') {

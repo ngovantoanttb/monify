@@ -260,6 +260,9 @@
               "compoundingPeriod": {
                 ".validate": "newData.val() === 'day' || newData.val() === 'month' || newData.val() === 'quarter' || newData.val() === 'year'"
               },
+              "repaymentMethod": {
+                ".validate": "newData.val() === 'lump_sum' || newData.val() === 'amortized'"
+              },
               "termMonths": {
                 ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() % 1 === 0"
               },

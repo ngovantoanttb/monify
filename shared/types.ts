@@ -93,6 +93,9 @@ export type DebtHistoryType =
 
 export type DebtInterestType = 'none' | 'simple' | 'compound' | 'flat' | 'fixed'
 
+/** Cách hoàn trả khoản vay có lãi kép. */
+export type DebtRepaymentMethod = 'lump_sum' | 'amortized'
+
 export type DebtRateUnit =
   | 'percent_year'
   | 'percent_month'
@@ -124,6 +127,8 @@ export interface DebtInterest {
   rateUnit: DebtRateUnit
   dayCountBasis?: DebtDayCountBasis
   compoundingPeriod?: DebtCompoundingPeriod
+  /** Cuối kỳ hoặc trả góp đều theo công thức PMT. */
+  repaymentMethod?: DebtRepaymentMethod
   termMonths?: number
   fixedAmount?: number
   /** Ngày bắt đầu tính lãi, định dạng YYYY-MM-DD theo giờ Việt Nam. */

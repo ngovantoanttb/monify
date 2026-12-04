@@ -12,6 +12,7 @@ import { GoalsPage } from '@/pages/member/GoalsPage'
 import { DebtsPage } from '@/pages/member/DebtsPage'
 import { DebtDetailPage } from '@/pages/member/DebtDetailPage'
 import { ReportsPage } from '@/pages/member/ReportsPage'
+import { SavingsPage } from '@/pages/member/SavingsPage'
 import { SettingsPage } from '@/pages/member/SettingsPage'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
@@ -87,6 +88,10 @@ export const router = createBrowserRouter([
           {
             path: 'debts',
             element: <DebtsPage />,
+          },
+          {
+            path: 'savings',
+            element: <SavingsPage />,
           },
           {
             path: 'debts/:debtId',

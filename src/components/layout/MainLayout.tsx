@@ -188,7 +188,7 @@ export function MainLayout() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsMoreOpen(true)}
-              className="p-2 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground touch-target"
+              className="flex items-center justify-center p-2 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground touch-target"
               aria-label="Menu mở rộng"
             >
               <Menu className="w-6 h-6" />

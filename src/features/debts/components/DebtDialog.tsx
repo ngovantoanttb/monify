@@ -1,24 +1,17 @@
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import {
-  debtSchema,
-  createDebtSchema,
-  type DebtFormValues,
-} from '../schemas/debtSchema'
+import { debtSchema, createDebtSchema, type DebtFormValues } from '../schemas/debtSchema'
 import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DateInput } from '@/components/ui/date-input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/finance'
 import { AlertCircle, Wallet } from 'lucide-react'
 import type { Account, Debt, DebtKind } from '@shared/types'
 import { useAuthStore } from '@/stores/auth'
-import {
-  useUserSettingsStore,
-  resolveDefaultAccountId,
-  sortAccountsWithDefault,
-} from '@/stores/userSettings'
+import { useUserSettingsStore, resolveDefaultAccountId, sortAccountsWithDefault } from '@/stores/userSettings'
 
 export type DebtDialogSubmitValues = DebtFormValues & {
   accountId?: string
@@ -121,9 +114,7 @@ export function DebtDialog({
         })
         setFormattedPrincipal(new Intl.NumberFormat('vi-VN').format(initialData.principal))
         setFormattedPaid(
-          initialData.paidAmount > 0
-            ? new Intl.NumberFormat('vi-VN').format(initialData.paidAmount)
-            : ''
+          initialData.paidAmount > 0 ? new Intl.NumberFormat('vi-VN').format(initialData.paidAmount) : ''
         )
         if (initialData.dueDate) {
           const d = new Date(initialData.dueDate)
@@ -153,7 +144,7 @@ export function DebtDialog({
   const selectedAccountBalance =
     selectedAccountId && accountBalances[selectedAccountId] !== undefined
       ? accountBalances[selectedAccountId]!
-      : selectedAccount?.openingBalance ?? 0
+      : (selectedAccount?.openingBalance ?? 0)
 
   const initialCashFlowAmount = Math.max(0, Math.round(principalVal) - Math.round(paidVal))
   const isBorrowed = selectedKind === 'borrowed'
@@ -267,9 +258,7 @@ export function DebtDialog({
             {...register('personName')}
             className="h-11 rounded-xl text-base focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
-          {errors.personName && (
-            <p className="text-xs text-destructive">{errors.personName.message}</p>
-          )}
+          {errors.personName && <p className="text-xs text-destructive">{errors.personName.message}</p>}
         </div>
 
         {/* Nội dung khoản nợ */}
@@ -281,9 +270,7 @@ export function DebtDialog({
             {...register('content')}
             className="h-11 rounded-xl text-base focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
-          {errors.content && (
-            <p className="text-xs text-destructive">{errors.content.message}</p>
-          )}
+          {errors.content && <p className="text-xs text-destructive">{errors.content.message}</p>}
         </div>
 
         {/* Số tiền gốc */}
@@ -303,18 +290,14 @@ export function DebtDialog({
               VND
             </span>
           </div>
-          {errors.principal && (
-            <p className="text-xs text-destructive">{errors.principal.message}</p>
-          )}
+          {errors.principal && <p className="text-xs text-destructive">{errors.principal.message}</p>}
         </div>
 
         {/* Nguồn tiền cộng/trừ khi tạo mới */}
         {!isEditing && (
           <div className="space-y-1.5">
             <Label htmlFor="debt-account">
-              {isBorrowed
-                ? 'Nguồn tiền nhận khoản vay (cộng vào ví) *'
-                : 'Nguồn tiền cho vay (trừ khỏi ví) *'}
+              {isBorrowed ? 'Nguồn tiền nhận khoản vay (cộng vào ví) *' : 'Nguồn tiền cho vay (trừ khỏi ví) *'}
             </Label>
             {accounts.length === 0 ? (
               <div className="p-3 rounded-xl border border-destructive/30 bg-destructive/10 text-xs text-destructive">
@@ -330,21 +313,15 @@ export function DebtDialog({
                 >
                   <option value="">-- Chọn nguồn tiền --</option>
                   {orderedAccounts.map((acc) => {
-                    const bal =
-                      accountBalances[acc.id] !== undefined
-                        ? accountBalances[acc.id]!
-                        : acc.openingBalance
+                    const bal = accountBalances[acc.id] !== undefined ? accountBalances[acc.id]! : acc.openingBalance
                     return (
                       <option key={acc.id} value={acc.id}>
-                        {acc.name} ({formatCurrency(bal)})
-                        {acc.id === defaultAccountId ? ' (Mặc định)' : ''}
+                        {acc.name} ({formatCurrency(bal)}){acc.id === defaultAccountId ? ' (Mặc định)' : ''}
                       </option>
                     )
                   })}
                 </select>
-                {errors.accountId && (
-                  <p className="text-xs text-destructive">{errors.accountId.message}</p>
-                )}
+                {errors.accountId && <p className="text-xs text-destructive">{errors.accountId.message}</p>}
 
                 {selectedAccount && (
                   <div
@@ -358,9 +335,7 @@ export function DebtDialog({
                       <Wallet className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">
                         Số dư hiện tại:{' '}
-                        <strong className="text-foreground">
-                          {formatCurrency(selectedAccountBalance)}
-                        </strong>
+                        <strong className="text-foreground">{formatCurrency(selectedAccountBalance)}</strong>
                       </span>
                     </div>
                     {initialCashFlowAmount > 0 && (
@@ -390,8 +365,7 @@ export function DebtDialog({
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
                       Số dư nguồn tiền "{selectedAccount?.name}" không đủ để cho vay{' '}
-                      {formatCurrency(initialCashFlowAmount)} (hiện có{' '}
-                      {formatCurrency(selectedAccountBalance)}).
+                      {formatCurrency(initialCashFlowAmount)} (hiện có {formatCurrency(selectedAccountBalance)}).
                     </span>
                   </div>
                 )}
@@ -419,20 +393,17 @@ export function DebtDialog({
               VND
             </span>
           </div>
-          {errors.paidAmount && (
-            <p className="text-xs text-destructive">{errors.paidAmount.message}</p>
-          )}
+          {errors.paidAmount && <p className="text-xs text-destructive">{errors.paidAmount.message}</p>}
         </div>
 
         {/* Ngày đến hạn */}
         <div className="space-y-1.5">
           <Label htmlFor="due-date">Ngày đến hạn (không bắt buộc)</Label>
-          <Input
+          <DateInput
             id="due-date"
-            type="date"
             value={dateInputVal}
             onChange={handleDateChange}
-            className="h-11 rounded-xl text-base focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            onClear={() => handleDateChange({ target: { value: '' } } as React.ChangeEvent<HTMLInputElement>)}
           />
         </div>
 
@@ -450,7 +421,8 @@ export function DebtDialog({
 
         {initialData && (
           <div className="p-2.5 rounded-xl bg-muted/50 border border-border/60 text-xs text-muted-foreground">
-            Lưu ý: Chỉnh sửa tại đây là điều chỉnh thông tin công nợ và không làm thay đổi số dư nguồn tiền. Để trả nợ hoặc thu hồi nợ có phát sinh dòng tiền, hãy dùng chức năng Ghi nhận trả/thu nợ hoặc Tất toán.
+            Lưu ý: Chỉnh sửa tại đây là điều chỉnh thông tin công nợ và không làm thay đổi số dư nguồn tiền. Để trả nợ
+            hoặc thu hồi nợ có phát sinh dòng tiền, hãy dùng chức năng Ghi nhận trả/thu nợ hoặc Tất toán.
           </div>
         )}
 
@@ -467,10 +439,7 @@ export function DebtDialog({
           </Button>
           <Button
             type="submit"
-            disabled={
-              isSubmitting ||
-              (!isEditing && (accounts.length === 0 || isInsufficientBalance))
-            }
+            disabled={isSubmitting || (!isEditing && (accounts.length === 0 || isInsufficientBalance))}
             className="h-11 px-6 font-semibold touch-target"
           >
             {isSubmitting ? 'Đang lưu...' : initialData ? 'Lưu cập nhật' : 'Thêm khoản nợ'}

@@ -3,7 +3,7 @@ import { Loader2, PiggyBank, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatCurrency, calculateSavingsFutureValue } from '@/lib/finance'
+import { formatCurrency, calculateSavingsFutureValue, toVnDate } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
@@ -12,6 +12,11 @@ import type { SavingsPlan } from '@shared/types'
 function parseMoney(value: string): number {
   const normalized = value.replace(/\D/g, '')
   return normalized ? Number(normalized) : 0
+}
+
+function formatMoneyInput(value: string): string {
+  const amount = parseMoney(value)
+  return amount > 0 ? new Intl.NumberFormat('vi-VN').format(amount) : ''
 }
 
 export function SavingsPage() {
@@ -24,6 +29,7 @@ export function SavingsPage() {
   const [annualRate, setAnnualRate] = React.useState('6')
   const [termMonths, setTermMonths] = React.useState('12')
   const [depositTiming, setDepositTiming] = React.useState<'beginning' | 'end'>('end')
+  const [startDate, setStartDate] = React.useState(() => toVnDate(Date.now()))
 
   React.useEffect(() => {
     if (!user?.uid) return
@@ -49,7 +55,7 @@ export function SavingsPage() {
         annualRatePercent: Number(annualRate.replace(',', '.')) || 0,
         termMonths: Number(termMonths) || 0,
         depositTiming,
-        startDate: new Date().toISOString().slice(0, 10),
+        startDate,
       })
       setPlans((current) => [plan, ...current])
       toast.success('Đã lưu kế hoạch tiết kiệm')
@@ -90,11 +96,11 @@ export function SavingsPage() {
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="savings-initial">Số tiền gửi ban đầu (đ)</Label>
-            <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => setInitialDeposit(e.target.value)} placeholder="30.000.000" />
+            <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => setInitialDeposit(formatMoneyInput(e.target.value))} placeholder="30.000.000" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="savings-monthly">Số tiền gửi mỗi tháng (đ)</Label>
-            <Input id="savings-monthly" inputMode="numeric" value={monthlyDeposit} onChange={(e) => setMonthlyDeposit(e.target.value)} placeholder="5.000.000" />
+            <Input id="savings-monthly" inputMode="numeric" value={monthlyDeposit} onChange={(e) => setMonthlyDeposit(formatMoneyInput(e.target.value))} placeholder="5.000.000" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="savings-rate">Lãi suất (%/năm)</Label>
@@ -107,6 +113,11 @@ export function SavingsPage() {
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="savings-name">Tên kế hoạch</Label>
             <Input id="savings-name" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Ví dụ: Quỹ mua xe" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="savings-start-date">Ngày bắt đầu gửi *</Label>
+            <Input id="savings-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Lãi bắt đầu được tính từ ngày này; kỳ hạn kết thúc sau số tháng đã chọn.</p>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="savings-timing">Thời điểm nộp tiền hàng tháng</Label>
@@ -172,7 +183,7 @@ export function SavingsPage() {
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{plan.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
+                      Bắt đầu {plan.startDate} · {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
                     </div>
                   </div>
                   <button type="button" onClick={() => deletePlan(plan.id)} className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Xóa ${plan.name}`}>

@@ -145,11 +145,11 @@ export function SavingsPage() {
             <Label htmlFor="savings-term">Thời gian gửi (tháng)</Label>
             <Input id="savings-term" type="number" min={1} value={termMonths} onChange={(e) => setTermMonths(e.target.value)} />
           </div>
-          <div className="space-y-1 sm:col-span-2">
+          <div className="space-y-1 sm:col-span-1">
             <Label htmlFor="savings-name">Tên kế hoạch</Label>
             <Input id="savings-name" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Ví dụ: Quỹ mua xe" />
           </div>
-          <div className="space-y-1 sm:col-span-2">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="savings-start-date">Ngày bắt đầu gửi *</Label>
             <Input id="savings-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </div>
@@ -159,27 +159,11 @@ export function SavingsPage() {
               <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
             <div className="mt-2 grid gap-3 rounded-xl border border-border/50 bg-muted/20 p-2.5 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="savings-day-count">Cơ sở tính lãi</Label>
-                <select id="savings-day-count" value={dayCountBasis} onChange={(e) => setDayCountBasis(Number(e.target.value) as 360 | 365)} className="h-10 w-full rounded-xl border border-input bg-background px-3">
-                  <option value={365}>365 ngày thực tế</option><option value={360}>360 ngày quy ước</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="savings-payout">Cách nhận lãi</Label>
-                <select id="savings-payout" value={interestPayout} onChange={(e) => setInterestPayout(e.target.value as typeof interestPayout)} className="h-10 w-full rounded-xl border border-input bg-background px-3">
-                  <option value="reinvest">Tái tục vào gốc</option><option value="monthly_cash">Nhận lãi hàng tháng</option><option value="maturity_cash">Nhận lãi cuối kỳ</option>
-                </select>
-              </div>
+              <div className="space-y-1"><Label htmlFor="savings-day-count">Cơ sở tính lãi</Label><select id="savings-day-count" value={dayCountBasis} onChange={(e) => setDayCountBasis(Number(e.target.value) as 360 | 365)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value={365}>365 ngày thực tế</option><option value={360}>360 ngày quy ước</option></select></div>
+              <div className="space-y-1"><Label htmlFor="savings-payout">Cách nhận lãi</Label><select id="savings-payout" value={interestPayout} onChange={(e) => setInterestPayout(e.target.value as typeof interestPayout)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value="reinvest">Tái tục vào gốc</option><option value="monthly_cash">Nhận lãi hàng tháng</option><option value="maturity_cash">Nhận lãi cuối kỳ</option></select></div>
               <div className="space-y-1"><Label htmlFor="savings-tax">Thuế trên tiền lãi (%)</Label><Input id="savings-tax" inputMode="decimal" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} /></div>
               <div className="space-y-1"><Label htmlFor="savings-fee">Phí mở/tất toán (đ)</Label><Input id="savings-fee" inputMode="numeric" value={feeAmount} onChange={(e) => setFeeAmount(formatMoneyInput(e.target.value))} placeholder="0" /></div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="savings-timing">Thời điểm nộp tiền mỗi kỳ</Label>
-                <select id="savings-timing" value={depositTiming} onChange={(e) => setDepositTiming(e.target.value as 'beginning' | 'end')} className="h-10 w-full rounded-xl border border-input bg-background px-3">
-                  <option value="end">Cuối mỗi kỳ (ngày tương ứng)</option><option value="beginning">Đầu mỗi kỳ (ngày bắt đầu)</option>
-                </select>
-                <p className="text-xs text-muted-foreground">Lãi bắt đầu từ ngày gửi; kỳ nộp đầu tiên: {firstDepositDate ? firstDepositDate.split('-').reverse().join('/') : '—'}</p>
-              </div>
+              <div className="space-y-1 sm:col-span-2"><Label htmlFor="savings-timing">Thời điểm nộp tiền mỗi kỳ</Label><select id="savings-timing" value={depositTiming} onChange={(e) => setDepositTiming(e.target.value as 'beginning' | 'end')} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value="end">Cuối mỗi kỳ (ngày tương ứng)</option><option value="beginning">Đầu mỗi kỳ (ngày bắt đầu)</option></select><p className="text-xs text-muted-foreground">Kỳ nộp đầu tiên: {firstDepositDate ? firstDepositDate.split('-').reverse().join('/') : '—'}</p></div>
             </div>
           </details>
           <button

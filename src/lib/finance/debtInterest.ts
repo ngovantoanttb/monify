@@ -815,6 +815,44 @@ export function getDebtOutstanding(debt: Debt, asOf: string, events: DebtLedgerE
 }
 
 /**
+ * Khoản trả đều theo công thức PMT cho khoản lãi kép ghép theo tháng.
+ * Tính trên dư nợ hiện tại và số kỳ còn lại đến hạn; kỳ cuối có thể cần
+ * điều chỉnh phần lẻ do tiền VND chỉ lưu số nguyên.
+ */
+export function calculateCompoundMonthlyPayment(
+  debt: Debt,
+  asOf: string,
+  events: DebtLedgerEvent[] = []
+): number | null {
+  const interest = debt.interest
+  if (!interest || interest.type !== 'compound' || interest.compoundingPeriod !== 'month' || !debt.dueDate) {
+    return null
+  }
+  if (interest.rateUnit !== 'percent_year' && interest.rateUnit !== 'percent_month') {
+    return null
+  }
+
+  const dueDate = toVnDate(debt.dueDate)
+  const scheduleStart = asOf < interest.startDate ? interest.startDate : asOf
+  if (scheduleStart >= dueDate) return null
+
+  const split = splitCalendarMonths(scheduleStart, dueDate, 1)
+  const periods = Math.max(1, split.periods + (split.remainderDays > 0 ? 1 : 0))
+  const balance = asOf < interest.startDate
+    ? Math.round(debt.principal)
+    : getDebtOutstanding(debt, asOf, events).total
+  if (balance <= 0) return 0
+
+  const monthlyRate = interest.rateUnit === 'percent_month'
+    ? interest.rate / ONE_MILLION
+    : interest.rate / (ONE_MILLION * 12)
+  if (monthlyRate <= 0) return Math.ceil(balance / periods)
+
+  const payment = (balance * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -periods))
+  return Math.ceil(payment)
+}
+
+/**
  * Phân bổ một khoản thanh toán tại asOf: phạt → lãi → gốc.
  * Ném lỗi nếu số tiền vượt quá tổng dư nợ.
  */

@@ -3,6 +3,7 @@ import type { Debt, DebtInterest } from '@shared/types'
 import {
   addMonthsToDate,
   allocatePayment,
+  calculateCompoundMonthlyPayment,
   calculateAccruedInterest,
   calculateInterestAccruedInPeriod,
   calculatePenalty,
@@ -185,6 +186,24 @@ describe('debtInterest - 11 vector bắt buộc', () => {
         '2027-01-01'
       )
     ).toBe(12_000_000)
+  })
+
+  it('PMT lãi kép ghép tháng: 10.000.000, 12%/năm, 12 kỳ', () => {
+    const debt = makeDebt(
+      {
+        type: 'compound',
+        rate: 120_000,
+        rateUnit: 'percent_year',
+        dayCountBasis: 365,
+        compoundingPeriod: 'month',
+        startDate: '2026-01-01',
+      },
+      {
+        dueDate: vnDateToTimestampNoon('2027-01-01'),
+      }
+    )
+
+    expect(calculateCompoundMonthlyPayment(debt, '2026-01-01')).toBe(888_488)
   })
 
   it('Vector 8: flat 10.000.000, 1%/tháng, 12 tháng, tích lũy 90/365 ngày = 295.890', () => {

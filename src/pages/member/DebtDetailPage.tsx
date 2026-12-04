@@ -16,7 +16,7 @@ import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   calculateAccountBalance,
-  evaluateDebtStatus,
+  calculateCompoundMonthlyPayment,
   formatCurrency,
   getDebtOutstanding,
   toVnDate,
@@ -53,6 +53,7 @@ export function DebtDetailPage() {
 
   const [debt, setDebt] = React.useState<Debt | null>(null)
   const [histories, setHistories] = React.useState<DebtHistory[]>([])
+  const [debtEvents, setDebtEvents] = React.useState<import('@/lib/finance').DebtLedgerEvent[]>([])
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -65,14 +66,16 @@ export function DebtDetailPage() {
     if (!user?.uid || !debtId) return
     setIsLoading(true)
     try {
-      const [debtData, historyData, accsData, txsData] = await Promise.all([
+      const [debtData, historyData, debtEventData, accsData, txsData] = await Promise.all([
         debtsService.getDebtById(user.uid, debtId),
         debtsService.getDebtHistories(user.uid, debtId),
+        debtsService.getDebtEvents(user.uid, debtId),
         accountsService.getAccounts(user.uid),
         transactionsService.getAllTransactions(user.uid),
       ])
       setDebt(debtData)
       setHistories(historyData)
+      setDebtEvents(debtEventData)
       setAccounts(accsData)
       setTransactions(txsData)
     } catch {
@@ -176,16 +179,25 @@ export function DebtDetailPage() {
     )
   }
 
-  const { remainingAmount, status } = evaluateDebtStatus(debt)
   const asOfDate = toVnDate(Date.now())
-  const outstanding = getDebtOutstanding(debt, asOfDate)
+  const outstanding = getDebtOutstanding(debt, asOfDate, debtEvents)
+  const remainingAmount = outstanding.total
+  const dueDate = debt.dueDate ? toVnDate(debt.dueDate) : undefined
+  const status = outstanding.total === 0
+    ? 'settled'
+    : !dueDate
+      ? 'no_due_date'
+      : asOfDate > dueDate
+        ? 'overdue'
+        : 'active'
   const asOfDateLabel = asOfDate.split('-').reverse().join('/')
   const monthlyPlan = (() => {
     if (!debt.dueDate || !debt.interest?.startDate) return null
     const dueDate = toVnDate(debt.dueDate)
     const months = monthsBetween(debt.interest.startDate, dueDate)
-    const dueTotal = getDebtOutstanding(debt, dueDate).total
-    return { months, amount: Math.ceil(dueTotal / months) }
+    const dueTotal = getDebtOutstanding(debt, dueDate, debtEvents).total
+    const pmt = calculateCompoundMonthlyPayment(debt, asOfDate, debtEvents)
+    return { months, amount: pmt ?? Math.ceil(dueTotal / months), isPmt: pmt !== null }
   })()
   const isLent = debt.kind === 'lent'
   const isSettled = status === 'settled'
@@ -361,12 +373,16 @@ export function DebtDetailPage() {
 
           {monthlyPlan && (
             <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
-              <div className="text-xs text-muted-foreground">Bình quân mỗi tháng cần {isLent ? 'thu' : 'trả'}</div>
+              <div className="text-xs text-muted-foreground">
+                {monthlyPlan.isPmt ? 'Khoản cố định mỗi tháng cần' : 'Bình quân mỗi tháng cần'} {isLent ? 'thu' : 'trả'}
+              </div>
               <div className="mt-0.5 text-lg font-bold text-teal-700 dark:text-teal-300">
                 {formatCurrency(monthlyPlan.amount)}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                Bình quân trong {monthlyPlan.months} tháng đến hạn; kỳ cuối có thể chênh lệch phần lẻ.
+                {monthlyPlan.isPmt
+                  ? 'Tính theo công thức PMT với lãi suất hiện tại; kỳ cuối điều chỉnh phần lẻ nếu cần.'
+                  : `Bình quân trong ${monthlyPlan.months} tháng đến hạn; kỳ cuối có thể chênh lệch phần lẻ.`}
               </div>
             </div>
           )}

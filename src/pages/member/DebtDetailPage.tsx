@@ -301,7 +301,9 @@ export function DebtDetailPage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <div className={`grid grid-cols-1 gap-3 ${dueOutstanding ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+          <div className={dueOutstanding
+            ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'
+            : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'}>
             <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
               <div className="text-xs text-muted-foreground">Gốc ban đầu</div>
               <div className="text-base sm:text-lg font-bold text-foreground mt-0.5">

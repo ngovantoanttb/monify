@@ -744,18 +744,20 @@ export function DebtDialog({
                     className="h-11 rounded-xl"
                   />
                 </div>
-                <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="day-count-basis">Căn cứ ngày</Label>
-                  <select
-                    id="day-count-basis"
-                    value={watchedInterest.dayCountBasis ?? 365}
-                    onChange={(e) => updateInterest({ dayCountBasis: Number(e.target.value) as 360 | 365 })}
-                    className="block h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3"
-                  >
-                    <option value={365}>365</option>
-                    <option value={360}>360</option>
-                  </select>
-                </div>
+                {(watchedInterest.type === 'simple' || watchedInterest.type === 'compound') && (
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="day-count-basis">Căn cứ ngày</Label>
+                    <select
+                      id="day-count-basis"
+                      value={watchedInterest.dayCountBasis ?? 365}
+                      onChange={(e) => updateInterest({ dayCountBasis: Number(e.target.value) as 360 | 365 })}
+                      className="block h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3"
+                    >
+                      <option value={365}>365</option>
+                      <option value={360}>360</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
               {watchedInterest.type === 'fixed' ? (

@@ -3,7 +3,7 @@ import { Loader2, PiggyBank, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { addMonthsToDate, formatCurrency, calculateSavingsFutureValue, toVnDate } from '@/lib/finance'
+import { addMonthsToDate, formatCurrency, calculateSavingsFutureValue, calculateSavingsSchedule, toVnDate } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
@@ -17,6 +17,16 @@ function parseMoney(value: string): number {
 function formatMoneyInput(value: string): string {
   const amount = parseMoney(value)
   return amount > 0 ? new Intl.NumberFormat('vi-VN').format(amount) : ''
+}
+
+function formatDate(value: string): string {
+  return value ? value.split('-').reverse().join('/') : '—'
+}
+
+function payoutLabel(value: SavingsPlan['interestPayout']): string {
+  if (value === 'monthly_cash') return 'Nhận lãi hàng tháng'
+  if (value === 'maturity_cash') return 'Nhận lãi cuối kỳ'
+  return 'Tái tục vào gốc'
 }
 
 export function SavingsPage() {
@@ -219,7 +229,7 @@ export function SavingsPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             {plans.map((plan) => {
-              const planResult = calculateSavingsFutureValue({
+              const planInput = {
                 initialDeposit: plan.initialDeposit,
                 monthlyDeposit: plan.monthlyDeposit,
                 annualRatePercent: plan.annualRatePercent,
@@ -230,19 +240,48 @@ export function SavingsPage() {
                 interestPayout: plan.interestPayout,
                 taxPercent: plan.taxPercent,
                 feeAmount: plan.feeAmount,
-              })
+              }
+              const planResult = calculateSavingsFutureValue(planInput)
+              const schedule = calculateSavingsSchedule(planInput)
+              const maturityDate = addMonthsToDate(plan.startDate, plan.termMonths)
               return (
-                <div key={plan.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{plan.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      Bắt đầu {plan.startDate} · {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
+                <details key={plan.id} className="rounded-xl border border-border/60 p-3">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold">{plan.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {formatDate(plan.startDate)} → {formatDate(maturityDate)} · {plan.termMonths} tháng · {plan.annualRatePercent}%/năm · nhận {formatCurrency(planResult.finalAmount)}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-lg p-2 text-muted-foreground" aria-hidden="true">⌄</span>
+                  </summary>
+                  <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
+                    <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                      <div><div className="text-xs text-muted-foreground">Gửi ban đầu</div><div className="font-semibold">{formatCurrency(plan.initialDeposit)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Nộp mỗi tháng</div><div className="font-semibold">{formatCurrency(plan.monthlyDeposit)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Thời điểm nộp</div><div className="font-semibold">{plan.depositTiming === 'beginning' ? 'Đầu kỳ' : 'Cuối kỳ'}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Cơ sở tính lãi</div><div className="font-semibold">{plan.dayCountBasis} ngày</div></div>
+                      <div><div className="text-xs text-muted-foreground">Cách nhận lãi</div><div className="font-semibold">{payoutLabel(plan.interestPayout)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Thuế / phí</div><div className="font-semibold">{plan.taxPercent}% · {formatCurrency(plan.feeAmount)}</div></div>
+                    </div>
+                    <div className="grid gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-3">
+                      <div><span className="text-muted-foreground">Tổng đã gửi:</span> <strong>{formatCurrency(planResult.contributedAmount)}</strong></div>
+                      <div><span className="text-muted-foreground">Lãi sau thuế/phí:</span> <strong>{formatCurrency(planResult.interestAmount)}</strong></div>
+                      <div><span className="text-muted-foreground">Tổng nhận:</span> <strong className="text-primary">{formatCurrency(planResult.finalAmount)}</strong></div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[620px] text-left text-xs">
+                        <thead className="border-b border-border/60 text-muted-foreground"><tr><th className="p-2">Kỳ</th><th className="p-2">Khoảng tính lãi</th><th className="p-2 text-right">Nộp thêm</th><th className="p-2 text-right">Lãi kỳ</th><th className="p-2 text-right">Số dư</th></tr></thead>
+                        <tbody>{schedule.map((row) => <tr key={row.period} className="border-b border-border/40 last:border-0"><td className="p-2">{row.period}</td><td className="p-2">{formatDate(row.startDate)}–{formatDate(row.endDate)}</td><td className="p-2 text-right">{formatCurrency(row.depositAmount)}</td><td className="p-2 text-right">{formatCurrency(row.interestAmount)}</td><td className="p-2 text-right font-semibold">{formatCurrency(row.endingBalance)}</td></tr>)}</tbody>
+                      </table>
+                    </div>
+                    <div className="flex justify-end">
+                      <button type="button" onClick={() => deletePlan(plan.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                        <Trash2 className="h-4 w-4" /> Xóa kế hoạch
+                      </button>
                     </div>
                   </div>
-                  <button type="button" onClick={() => deletePlan(plan.id)} className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Xóa ${plan.name}`}>
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                </details>
               )
             })}
           </CardContent>

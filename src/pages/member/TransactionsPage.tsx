@@ -308,10 +308,10 @@ export function TransactionsPage() {
               key={pill.key}
               type="button"
               onClick={pill.onClick}
-              className={`px-3 py-1.5 rounded-full font-medium whitespace-nowrap border transition-all shrink-0 ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 pill.isActive
-                  ? 'bg-primary text-primary-foreground border-primary shadow-sm font-semibold'
-                  : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-accent'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               {pill.label}

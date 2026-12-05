@@ -1,6 +1,5 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/finance'
 import { Target, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -43,11 +42,9 @@ export function GoalsSummaryWidget({ goals }: GoalsSummaryWidgetProps) {
           </div>
         </div>
 
-        <Button variant="ghost" size="sm" asChild className="h-8 text-xs text-primary hover:text-primary">
-          <Link to="/goals" className="flex items-center gap-1">
-            Chi tiết <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </Button>
+        <Link to="/goals" className="inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/80 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm">
+            Xem tất cả <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
       </CardHeader>
 
       <CardContent className="space-y-3">

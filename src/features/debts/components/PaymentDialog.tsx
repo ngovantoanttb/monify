@@ -86,6 +86,8 @@ export function PaymentDialog({
 
   const isSubmittingRef = React.useRef<boolean>(false)
   const idempotencyKeyRef = React.useRef<string>(generateAttemptKey())
+  const amountTouchedRef = React.useRef(false)
+  const activeModeRef = React.useRef<'payment' | 'settle'>(initialMode)
 
   const todayVn = toVnDate(Date.now())
   const currentRemaining = debt ? getDebtOutstanding(debt, paymentDate, events).total : 0
@@ -93,6 +95,8 @@ export function PaymentDialog({
   React.useEffect(() => {
     if (isOpen && debt) {
       const nextMode = initialMode
+      amountTouchedRef.current = false
+      activeModeRef.current = nextMode
       setMode(nextMode)
       setStep('form')
       setErrorMessage('')
@@ -113,7 +117,7 @@ export function PaymentDialog({
           .getDebtEvents(userId, debt.id)
           .then((loaded) => {
             setEvents(loaded)
-            if (nextMode === 'settle') {
+            if (nextMode === 'settle' && activeModeRef.current === 'settle' && !amountTouchedRef.current) {
               const amount = getDebtOutstanding(debt, settlementDate, loaded).total
               setPayAmount(amount)
               setFormattedPay(amount > 0 ? formatVndInput(amount) : '')
@@ -167,6 +171,8 @@ export function PaymentDialog({
   }
 
   const handleModeSwitch = (nextMode: 'payment' | 'settle') => {
+    activeModeRef.current = nextMode
+    amountTouchedRef.current = false
     setMode(nextMode)
     setErrorMessage('')
     if (nextMode === 'settle') {
@@ -181,6 +187,7 @@ export function PaymentDialog({
   }
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    amountTouchedRef.current = true
     setErrorMessage('')
     const num = parseVndInput(e.target.value)
     if (!num) {

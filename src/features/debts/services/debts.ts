@@ -851,6 +851,7 @@ export const debtsService = {
         const principalAmount = allocation.principal
         const interestAmount = allocation.interest + allocation.penalty
         const transactionDate = vnDateToTimestampNoon(effectivePaymentDate)
+        const now = Date.now()
 
         const newTransactions: Record<string, unknown> = {}
         if (principalAmount > 0) {

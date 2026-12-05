@@ -9,15 +9,16 @@ import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
 import type { SavingsPlan } from '@shared/types'
 import { Pagination } from '@/components/shared/Pagination'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
 
 function parseMoney(value: string): number {
-  const normalized = value.replace(/\D/g, '')
-  return normalized ? Number(normalized) : 0
+  return parseVndInput(value)
 }
 
 function formatMoneyInput(value: string): string {
   const amount = parseMoney(value)
-  return amount > 0 ? new Intl.NumberFormat('vi-VN').format(amount) : ''
+  return amount > 0 ? formatVndInput(amount) : ''
 }
 
 function formatSavingsCurrency(amount: number): string {
@@ -145,11 +146,15 @@ export function SavingsPage() {
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
           <div className="space-y-1.5">
             <Label htmlFor="savings-initial">Số tiền gửi ban đầu (đ)</Label>
-            <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => setInitialDeposit(formatMoneyInput(e.target.value))} placeholder="30.000.000" />
+            <MoneyInputFrame>
+              <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => setInitialDeposit(formatMoneyInput(e.target.value))} placeholder="30.000.000" className="h-11 py-2" />
+            </MoneyInputFrame>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="savings-monthly">Số tiền gửi mỗi tháng (đ)</Label>
-            <Input id="savings-monthly" inputMode="numeric" value={monthlyDeposit} onChange={(e) => setMonthlyDeposit(formatMoneyInput(e.target.value))} placeholder="5.000.000" />
+            <MoneyInputFrame>
+              <Input id="savings-monthly" inputMode="numeric" value={monthlyDeposit} onChange={(e) => setMonthlyDeposit(formatMoneyInput(e.target.value))} placeholder="5.000.000" className="h-11 py-2" />
+            </MoneyInputFrame>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="savings-rate">Lãi suất (%/năm)</Label>
@@ -176,7 +181,7 @@ export function SavingsPage() {
               <div className="space-y-1"><Label htmlFor="savings-day-count">Cơ sở tính lãi</Label><select id="savings-day-count" value={dayCountBasis} onChange={(e) => setDayCountBasis(Number(e.target.value) as 360 | 365)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value={365}>365 ngày thực tế</option><option value={360}>360 ngày quy ước</option></select></div>
               <div className="space-y-1"><Label htmlFor="savings-payout">Cách nhận lãi</Label><select id="savings-payout" value={interestPayout} onChange={(e) => setInterestPayout(e.target.value as typeof interestPayout)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value="reinvest">Tái tục vào gốc</option><option value="monthly_cash">Nhận lãi hàng tháng</option><option value="maturity_cash">Nhận lãi cuối kỳ</option></select></div>
               <div className="space-y-1"><Label htmlFor="savings-tax">Thuế trên tiền lãi (%)</Label><Input id="savings-tax" inputMode="decimal" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} /></div>
-              <div className="space-y-1"><Label htmlFor="savings-fee">Phí mở/tất toán (đ)</Label><Input id="savings-fee" inputMode="numeric" value={feeAmount} onChange={(e) => setFeeAmount(formatMoneyInput(e.target.value))} placeholder="0" /></div>
+              <div className="space-y-1"><Label htmlFor="savings-fee">Phí mở/tất toán (đ)</Label><MoneyInputFrame><Input id="savings-fee" inputMode="numeric" value={feeAmount} onChange={(e) => setFeeAmount(formatMoneyInput(e.target.value))} placeholder="0" className="h-11 py-2" /></MoneyInputFrame></div>
               <div className="space-y-1 sm:col-span-2"><Label htmlFor="savings-timing">Thời điểm nộp tiền mỗi kỳ</Label><select id="savings-timing" value={depositTiming} onChange={(e) => setDepositTiming(e.target.value as 'beginning' | 'end')} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value="end">Cuối mỗi kỳ (ngày tương ứng)</option><option value="beginning">Đầu mỗi kỳ (ngày bắt đầu)</option></select><p className="text-xs text-muted-foreground">Kỳ nộp đầu tiên: {firstDepositDate ? firstDepositDate.split('-').reverse().join('/') : '—'}</p></div>
             </div>
           </details>

@@ -7,6 +7,7 @@ import { GoalDepositDialog } from '@/features/goals/components/GoalDepositDialog
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Pagination } from '@/components/shared/Pagination'
+import { FilterPills } from '@/components/shared/FilterPills'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
@@ -239,42 +240,15 @@ export function GoalsPage() {
           )}
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Tất cả ({goals.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('active')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'active'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <span className="sm:hidden">Đang tiết kiệm ({goals.length - stats.completedCount})</span>
-              <span className="hidden sm:inline">Đang tiết kiệm ({goals.length - stats.completedCount})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('completed')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'completed'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Đã hoàn thành ({stats.completedCount})
-            </button>
-          </div>
+          <FilterPills
+            selected={activeTab}
+            onSelect={setActiveTab}
+            options={[
+              { value: 'all', label: `Tất cả (${goals.length})` },
+              { value: 'active', label: `Đang tiết kiệm (${goals.length - stats.completedCount})` },
+              { value: 'completed', label: `Đã hoàn thành (${stats.completedCount})` },
+            ]}
+          />
 
           {/* Danh sách mục tiêu */}
           {filteredGoals.length === 0 ? (

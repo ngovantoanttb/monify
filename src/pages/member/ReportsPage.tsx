@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterPills } from '@/components/shared/FilterPills'
 import {
   Download,
   Calendar,
@@ -252,29 +253,17 @@ export function ReportsPage() {
 
       {/* Bộ chọn kỳ báo cáo */}
       <div className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: 'this-month', label: 'Tháng này' },
-              { id: 'last-month', label: 'Tháng trước' },
-              { id: 'this-quarter', label: 'Quý này' },
-              { id: 'this-year', label: 'Năm nay' },
-              { id: 'custom', label: 'Tùy chọn' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setPeriod(item.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target ${
-                period === item.id
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <FilterPills
+          selected={period}
+          onSelect={setPeriod}
+          options={[
+            { value: 'this-month', label: 'Tháng này' },
+            { value: 'last-month', label: 'Tháng trước' },
+            { value: 'this-quarter', label: 'Quý này' },
+            { value: 'this-year', label: 'Năm nay' },
+            { value: 'custom', label: 'Tùy chọn' },
+          ]}
+        />
 
         {/* Ô chọn ngày tùy chọn */}
         {period === 'custom' && (

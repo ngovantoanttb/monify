@@ -9,6 +9,7 @@ import { BudgetSummaryCard } from '@/features/budgets/components/BudgetSummaryCa
 import { BudgetCard } from '@/features/budgets/components/BudgetCard'
 import { BudgetDialog } from '@/features/budgets/components/BudgetDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { FilterPills } from '@/components/shared/FilterPills'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { getMonthInterval, evaluateBudgetStatus } from '@/lib/finance'
@@ -243,53 +244,16 @@ export function BudgetsPage() {
           <BudgetSummaryCard {...summaryStats} />
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Tất cả ({expenseCategories.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('budgeted')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'budgeted'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <span className="sm:hidden">Đã đặt ({expenseCategories.length - summaryStats.unbudgetedCount})</span>
-              <span className="hidden sm:inline">Đã đặt hạn mức ({expenseCategories.length - summaryStats.unbudgetedCount})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('attention')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'attention'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Cần chú ý ({summaryStats.exceededCount + summaryStats.reachedCount + summaryStats.warningCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('unbudgeted')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'unbudgeted'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Chưa đặt ({summaryStats.unbudgetedCount})
-            </button>
-          </div>
+          <FilterPills
+            selected={activeTab}
+            onSelect={setActiveTab}
+            options={[
+              { value: 'all', label: `Tất cả (${expenseCategories.length})` },
+              { value: 'budgeted', label: <><span className="sm:hidden">Đã đặt ({expenseCategories.length - summaryStats.unbudgetedCount})</span><span className="hidden sm:inline">Đã đặt hạn mức ({expenseCategories.length - summaryStats.unbudgetedCount})</span></> },
+              { value: 'attention', label: `Cần chú ý (${summaryStats.exceededCount + summaryStats.reachedCount + summaryStats.warningCount})` },
+              { value: 'unbudgeted', label: `Chưa đặt (${summaryStats.unbudgetedCount})` },
+            ]}
+          />
 
           {/* Danh sách thẻ ngân sách */}
           {displayedCategories.length === 0 ? (

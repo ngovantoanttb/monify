@@ -10,6 +10,7 @@ import { PaymentDialog, type PaymentSubmitPayload } from '@/features/debts/compo
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Pagination } from '@/components/shared/Pagination'
+import { FilterPills } from '@/components/shared/FilterPills'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -319,79 +320,18 @@ export function DebtsPage() {
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Tất cả ({debts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('unsettled')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'unsettled'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Chưa tất toán
-            </button>
-            {summaryStats.overdueCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('overdue')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                  activeTab === 'overdue'
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                <AlertCircle className="w-3.5 h-3.5" />
-                Quá hạn ({summaryStats.overdueCount})
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setActiveTab('lent')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'lent'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <span className="sm:hidden">Cho vay</span>
-              <span className="hidden sm:inline">Tôi cho vay</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('borrowed')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'borrowed'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <span className="sm:hidden">Đi vay</span>
-              <span className="hidden sm:inline">Tôi vay</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('settled')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                activeTab === 'settled'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              Đã tất toán
-            </button>
-          </div>
+          <FilterPills
+            selected={activeTab}
+            onSelect={setActiveTab}
+            options={[
+              { value: 'all', label: `Tất cả (${debts.length})` },
+              { value: 'unsettled', label: 'Chưa tất toán' },
+              ...(summaryStats.overdueCount > 0 ? [{ value: 'overdue' as const, label: <><AlertCircle className="inline h-3.5 w-3.5 mr-1" />Quá hạn ({summaryStats.overdueCount})</> }] : []),
+              { value: 'lent', label: <><span className="sm:hidden">Cho vay</span><span className="hidden sm:inline">Tôi cho vay</span></> },
+              { value: 'borrowed', label: <><span className="sm:hidden">Đi vay</span><span className="hidden sm:inline">Tôi vay</span></> },
+              { value: 'settled', label: 'Đã tất toán' },
+            ]}
+          />
 
           {/* Danh sách khoản nợ */}
           {filteredDebts.length === 0 ? (

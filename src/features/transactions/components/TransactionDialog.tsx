@@ -24,7 +24,7 @@ interface TransactionDialogProps {
   initialData?: Transaction | null
   accounts: Account[]
   categories: Category[]
-  transactions: Transaction[]
+  transactions?: Transaction[]
   isLoading?: boolean
 }
 
@@ -35,7 +35,7 @@ export function TransactionDialog({
   initialData,
   accounts,
   categories,
-  transactions,
+  transactions = [],
   isLoading = false,
 }: TransactionDialogProps) {
   const user = useAuthStore((s) => s.user)

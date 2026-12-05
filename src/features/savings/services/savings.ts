@@ -60,7 +60,7 @@ export const savingsService = {
   async recordDailyWalletInterest(uid: string, walletId: string, accountId: string, date: string, amount: number): Promise<void> {
     assertAuthorizedUid(uid)
     if (!Number.isSafeInteger(amount) || amount <= 0) return
-    const [year, month, day] = date.split('-').map(Number)
+    const [year = 1970, month = 1, day = 1] = date.split('-').map(Number)
     const txDate = new Date(Date.UTC(year, month - 1, day, 17)).getTime()
     const id = `dailyWalletInterest_${walletId}_${date}`
     const txRef = ref(database, `financial/${uid}/transactions/${id}`)

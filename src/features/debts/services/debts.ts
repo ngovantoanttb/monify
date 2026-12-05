@@ -14,7 +14,6 @@ import {
   type DebtLedgerEvent,
   type DebtPaymentAllocation,
 } from '@/lib/finance'
-import { DEBT_INTEREST_CATEGORIES, DEBT_INTEREST_CATEGORY_IDS } from '@shared/constants'
 
 export interface DebtCashflowParams {
   uid: string
@@ -819,25 +818,7 @@ export const debtsService = {
             categoryId = matched[0]
           }
         }
-        const interestCategoryId = isBorrowed
-          ? DEBT_INTEREST_CATEGORY_IDS.expense
-          : DEBT_INTEREST_CATEGORY_IDS.income
-
-        const nextCategories: Record<string, unknown> = { ...categoriesObj }
-        const now = Date.now()
-        for (const cat of DEBT_INTEREST_CATEGORIES) {
-          if (!nextCategories[cat.id]) {
-            nextCategories[cat.id] = {
-              name: cat.name,
-              type: cat.type,
-              icon: cat.icon,
-              color: cat.color,
-              isDefault: true,
-              createdAt: now,
-              updatedAt: now,
-            }
-          }
-        }
+        const interestCategoryId = categoryId
 
         const principalAfter = before.principal - allocation.principal
         const interestDueAfter = before.interest - allocation.interest
@@ -964,7 +945,6 @@ export const debtsService = {
             ...historiesObj,
             [historyId]: newHistoryData,
           },
-          categories: nextCategories,
         }
 
         committedResult = {

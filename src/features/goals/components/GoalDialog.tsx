@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { DateInput } from '@/components/ui/date-input'
 import { Label } from '@/components/ui/label'
 import type { Goal } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 
 interface GoalDialogProps {
   isOpen: boolean
@@ -48,9 +50,9 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
           deadline: initialData.deadline,
           note: initialData.note || '',
         })
-        setFormattedTarget(new Intl.NumberFormat('vi-VN').format(initialData.targetAmount))
+        setFormattedTarget(formatVndInput(initialData.targetAmount))
         setFormattedSaved(
-          initialData.savedAmount > 0 ? new Intl.NumberFormat('vi-VN').format(initialData.savedAmount) : ''
+          initialData.savedAmount > 0 ? formatVndInput(initialData.savedAmount) : ''
         )
         if (initialData.deadline) {
           const d = new Date(initialData.deadline)
@@ -74,27 +76,25 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
   }, [isOpen, initialData, reset])
 
   const handleTargetChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setValue('targetAmount', 0)
       setFormattedTarget('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setValue('targetAmount', num)
-    setFormattedTarget(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedTarget(formatVndInput(num))
   }
 
   const handleSavedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setValue('savedAmount', 0)
       setFormattedSaved('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setValue('savedAmount', num)
-    setFormattedSaved(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedSaved(formatVndInput(num))
   }
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -134,7 +134,7 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
         {/* Số tiền mục tiêu */}
         <div className="space-y-1.5">
           <Label htmlFor="target-amount">Số tiền cần tiết kiệm (đ) *</Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="target-amount"
               type="text"
@@ -142,19 +142,16 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
               placeholder="0"
               value={formattedTarget}
               onChange={handleTargetChange}
-              className="flex h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+              className="h-12 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground"
             />
-            <span className="absolute right-3.5 top-3 text-sm font-semibold text-muted-foreground pointer-events-none">
-              VND
-            </span>
-          </div>
+          </MoneyInputFrame>
           {errors.targetAmount && <p className="text-xs text-destructive">{errors.targetAmount.message}</p>}
         </div>
 
         {/* Đã tích lũy ban đầu */}
         <div className="space-y-1.5">
           <Label htmlFor="saved-amount">Đã tích lũy được (đ)</Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="saved-amount"
               type="text"
@@ -162,12 +159,9 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
               placeholder="0"
               value={formattedSaved}
               onChange={handleSavedChange}
-              className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-base font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+              className="h-11 py-2 text-base font-semibold text-foreground placeholder:text-muted-foreground"
             />
-            <span className="absolute right-3.5 top-2.5 text-sm font-semibold text-muted-foreground pointer-events-none">
-              VND
-            </span>
-          </div>
+          </MoneyInputFrame>
           {errors.savedAmount && <p className="text-xs text-destructive">{errors.savedAmount.message}</p>}
         </div>
 

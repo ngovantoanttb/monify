@@ -245,6 +245,7 @@ export function BudgetsPage() {
 
           {/* Filter Tabs */}
           <FilterPills
+            scrollable
             selected={activeTab}
             onSelect={setActiveTab}
             options={[

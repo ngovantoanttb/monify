@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Account, Category, Transaction, TransactionType } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { useAuthStore } from '@/stores/auth'
 import {
   useUserSettingsStore,
@@ -88,7 +90,7 @@ export function TransactionDialog({
         toAccountId: initialData.toAccountId || '',
         note: initialData.note || '',
       })
-      setFormattedAmount(new Intl.NumberFormat('vi-VN').format(initialData.amount))
+      setFormattedAmount(formatVndInput(initialData.amount))
     } else {
       const fallbackToAccount = accounts.find((a) => a.id !== resolvedDefaultAccountId)?.id || ''
       reset({
@@ -105,10 +107,9 @@ export function TransactionDialog({
   }, [initialData, accounts, categories, resolvedDefaultAccountId, reset, isOpen])
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/[^0-9]/g, '')
-    const num = rawVal ? parseInt(rawVal, 10) : 0
+    const num = parseVndInput(e.target.value)
     setValue('amount', num)
-    setFormattedAmount(num ? new Intl.NumberFormat('vi-VN').format(num) : '')
+    setFormattedAmount(num ? formatVndInput(num) : '')
   }
 
   const handleTypeSelect = (type: TransactionType) => {
@@ -169,7 +170,7 @@ export function TransactionDialog({
         {/* Ô số tiền lớn ở đầu form (Mobile first UX) */}
         <div className="space-y-1">
           <Label htmlFor="amount-display">Số tiền (₫) *</Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="amount-display"
               type="text"
@@ -177,10 +178,9 @@ export function TransactionDialog({
               placeholder="0"
               value={formattedAmount}
               onChange={handleAmountChange}
-              className="flex h-14 w-full rounded-xl border-2 border-primary/40 bg-background px-4 py-2 text-2xl font-bold tracking-tight text-foreground focus:border-primary focus:outline-none"
+              className="h-14 py-2 text-2xl font-bold tracking-tight text-foreground"
             />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold">₫</span>
-          </div>
+          </MoneyInputFrame>
           {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
         </div>
 

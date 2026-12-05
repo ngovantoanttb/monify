@@ -19,7 +19,7 @@ export function FilterPills<T extends string>({
   options,
   selected,
   onSelect,
-  scrollable = false,
+  scrollable = true,
   className,
 }: FilterPillsProps<T>) {
   return (
@@ -28,7 +28,7 @@ export function FilterPills<T extends string>({
       className={cn(
         'gap-2',
         scrollable
-          ? 'flex items-center overflow-x-auto no-scrollbar pb-0.5'
+          ? 'relative z-0 -ml-4 flex w-screen max-w-[100vw] min-w-0 flex-nowrap items-center overflow-x-auto overscroll-x-contain touch-pan-x no-scrollbar py-0 pb-0.5 pl-4 pr-4 sm:static sm:ml-0 sm:w-full sm:max-w-full sm:px-0'
           : 'flex flex-wrap',
         className
       )}
@@ -42,7 +42,7 @@ export function FilterPills<T extends string>({
             aria-pressed={isSelected}
             onClick={() => onSelect(option.value)}
             className={cn(
-              'px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap',
+              'px-3.5 py-1 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap',
               scrollable && 'shrink-0',
               isSelected
                 ? 'bg-primary text-primary-foreground shadow-sm'

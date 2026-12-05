@@ -305,7 +305,6 @@ export function TransactionsPage() {
         {/* Thanh chọn ngày nhanh (Quick Date Filter Pills) */}
         <FilterPills
           scrollable
-          className="-mx-4 px-4 sm:mx-0 sm:px-0"
           selected={quickDatePills.find((pill) => pill.isActive)?.key}
           onSelect={(key) => quickDatePills.find((pill) => pill.key === key)?.onClick()}
           options={quickDatePills.map((pill) => ({ value: pill.key, label: pill.label }))}

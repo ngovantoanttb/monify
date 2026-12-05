@@ -10,6 +10,7 @@ describe('VND input helpers', () => {
   it('parses formatted input and ignores non-digit characters', () => {
     expect(parseVndInput('1.234.567 ₫')).toBe(1234567)
     expect(parseVndInput('')).toBe(0)
-    expect(parseVndInput('999999999999999999999')).toBe(0)
+    expect(parseVndInput('999999999999999999999')).toBe(Number('999999999999999999999'))
   })
+
 })

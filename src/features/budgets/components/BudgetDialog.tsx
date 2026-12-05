@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Trash2 } from 'lucide-react'
 import type { Category, Budget } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 
 interface BudgetDialogProps {
   isOpen: boolean
@@ -65,7 +67,7 @@ export function BudgetDialog({
       })
 
       if (defaultAmount > 0) {
-        setFormattedAmount(new Intl.NumberFormat('vi-VN').format(defaultAmount))
+        setFormattedAmount(formatVndInput(defaultAmount))
       } else {
         setFormattedAmount('')
       }
@@ -73,22 +75,21 @@ export function BudgetDialog({
   }, [isOpen, month, category, initialBudget, reset, categories])
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setValue('amount', 0)
       setFormattedAmount('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setValue('amount', num)
-    setFormattedAmount(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedAmount(formatVndInput(num))
   }
 
   const handleAddAmount = (addValue: number) => {
     const current = watch('amount') || 0
     const next = current + addValue
     setValue('amount', next)
-    setFormattedAmount(new Intl.NumberFormat('vi-VN').format(next))
+    setFormattedAmount(formatVndInput(next))
   }
 
   const handleFormSubmit = async (data: BudgetFormValues) => {
@@ -157,7 +158,7 @@ export function BudgetDialog({
         {/* Số tiền hạn mức */}
         <div className="space-y-1.5">
           <Label htmlFor="amount">Hạn mức chi tối đa (đ)</Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="amount"
               type="text"
@@ -165,12 +166,9 @@ export function BudgetDialog({
               placeholder="0"
               value={formattedAmount}
               onChange={handleAmountChange}
-              className="flex h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+              className="h-12 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground"
             />
-            <span className="absolute right-3.5 top-3 text-sm font-semibold text-muted-foreground pointer-events-none">
-              VND
-            </span>
-          </div>
+          </MoneyInputFrame>
 
           {/* Quick chips */}
           <div className="flex flex-wrap gap-1.5 pt-1">

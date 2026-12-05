@@ -105,7 +105,7 @@ export function MonthlyTrendChart({ data, year }: MonthlyTrendChartProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-64 w-full">
+        <div className="h-80 w-full sm:h-96">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid
@@ -115,14 +115,16 @@ export function MonthlyTrendChart({ data, year }: MonthlyTrendChartProps) {
               />
               <XAxis
                 dataKey="month"
-                tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                interval={0}
+                minTickGap={0}
+                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
                 axisLine={{ stroke: 'hsl(var(--border))' }}
                 tickLine={{ stroke: 'hsl(var(--border))' }}
               />
               <YAxis
                 width={54}
                 tickFormatter={(val) => formatCompactCurrency(val)}
-                tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
                 axisLine={{ stroke: 'hsl(var(--border))' }}
                 tickLine={{ stroke: 'hsl(var(--border))' }}
               />

@@ -16,6 +16,7 @@ import { savingsService, type DailyWallet } from '@/features/savings/services/sa
 import type { Account, Transaction } from '@shared/types'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
+import { useSearchParams } from 'react-router-dom'
 
 type FlowType = 'deposit' | 'withdrawal'
 
@@ -45,13 +46,14 @@ export function DailyWalletsPage() {
   const [wallets, setWallets] = React.useState<DailyWallet[]>([])
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
+  const [searchParams, setSearchParams] = useSearchParams()
   const [selectedWalletId, setSelectedWalletId] = React.useState('')
   const [walletName, setWalletName] = React.useState('')
   const [rate, setRate] = React.useState('4')
   const [initialAmount, setInitialAmount] = React.useState('')
   const [sourceAccountId, setSourceAccountId] = React.useState('')
   const [startDate, setStartDate] = React.useState(today)
-  const [endDate, setEndDate] = React.useState(today)
+  const [endDate, setEndDate] = React.useState('')
   const [flowType, setFlowType] = React.useState<FlowType>('deposit')
   const [flowWalletId, setFlowWalletId] = React.useState('')
   const [flowDate, setFlowDate] = React.useState(today)
@@ -60,11 +62,25 @@ export function DailyWalletsPage() {
   const [isCreating, setIsCreating] = React.useState(false)
   const [isSavingFlow, setIsSavingFlow] = React.useState(false)
   const [historyPages, setHistoryPages] = React.useState<Record<string, number>>({})
-  const [walletsPage, setWalletsPage] = React.useState(1)
   const historyPageSize = 8
   const walletsPageSize = 5
-  const walletsTotalPages = Math.max(1, Math.ceil(wallets.length / walletsPageSize))
-  const visibleWallets = wallets.slice((walletsPage - 1) * walletsPageSize, walletsPage * walletsPageSize)
+  const searchQuery = searchParams.get('q') || ''
+  const walletsPage = Math.max(1, Number(searchParams.get('page')) || 1)
+  const filteredWallets = wallets.filter((wallet) => {
+    const accountName = accounts.find((account) => account.id === wallet.accountId)?.name || ''
+    const query = searchQuery.trim().toLocaleLowerCase('vi')
+    return !query || `${wallet.name} ${accountName}`.toLocaleLowerCase('vi').includes(query)
+  })
+  const walletsTotalPages = Math.max(1, Math.ceil(filteredWallets.length / walletsPageSize))
+  const visibleWallets = filteredWallets.slice((walletsPage - 1) * walletsPageSize, walletsPage * walletsPageSize)
+  const updateWalletQuery = (query: string, page = 1) => {
+    const next = new URLSearchParams(searchParams)
+    if (query.trim()) next.set('q', query.trim())
+    else next.delete('q')
+    if (page > 1) next.set('page', String(page))
+    else next.delete('page')
+    setSearchParams(next)
+  }
 
   const loadData = React.useCallback(async () => {
     if (!user?.uid) return
@@ -145,6 +161,7 @@ export function DailyWalletsPage() {
       setWalletName('')
       setInitialAmount('')
       setRate('4')
+      setEndDate('')
       setSelectedWalletId(created.wallet.id)
       await loadData()
       toast.success(`Đã tạo mục “${created.wallet.name}”.`)
@@ -321,7 +338,18 @@ export function DailyWalletsPage() {
         <Card><CardContent className="flex flex-col items-center gap-2 py-12 text-center"><CircleDollarSign className="h-10 w-10 text-primary" /><p className="font-semibold">Chưa có mục theo dõi nào</p><p className="text-sm text-muted-foreground">Tạo mục ở trên, sau đó ghi từng lần nạp/rút kèm ví và ngày giao dịch.</p></CardContent></Card>
       ) : (
         <section className="space-y-3" aria-label="Các mục Túi Thần Tài">
-          <h2 className="text-lg font-semibold">Các mục đã lưu</h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-lg font-semibold">Các mục đã lưu ({filteredWallets.length})</h2>
+            <Input
+              type="search"
+              aria-label="Tìm Túi Thần Tài"
+              placeholder="Tìm theo tên túi hoặc ví liên kết…"
+              value={searchQuery}
+              onChange={(event) => updateWalletQuery(event.target.value)}
+              className="sm:max-w-xs"
+            />
+          </div>
+          {filteredWallets.length === 0 && <p className="rounded-lg border border-border/60 p-4 text-sm text-muted-foreground">Không tìm thấy túi phù hợp với “{searchQuery}”.</p>}
           {visibleWallets.map((wallet) => {
             const account = accounts.find((item) => item.id === wallet.accountId)
             const history = transactions
@@ -407,7 +435,7 @@ export function DailyWalletsPage() {
           <Pagination
             currentPage={Math.min(walletsPage, walletsTotalPages)}
             totalPages={walletsTotalPages}
-            onPageChange={setWalletsPage}
+            onPageChange={(page) => updateWalletQuery(searchQuery, page)}
             hideOnSinglePage
           />
         </section>

@@ -16,6 +16,7 @@ import { transactionsService } from '@/features/transactions/services/transactio
 import { goalsService } from '@/features/goals/services/goals'
 import { budgetsService } from '@/features/budgets/services/budgets'
 import { debtsService } from '@/features/debts/services/debts'
+import { savingsService } from '@/features/savings/services/savings'
 import {
   calculateTotalIncome,
   calculateTotalExpense,
@@ -38,6 +39,7 @@ export function DashboardPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [excludeDebts, setExcludeDebts] = React.useState(false)
   const [accounts, setAccounts] = React.useState<Account[]>([])
+  const [activeDailyWalletAccountIds, setActiveDailyWalletAccountIds] = React.useState<string[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [budgets, setBudgets] = React.useState<Budget[]>([])
@@ -51,7 +53,7 @@ export function DashboardPage() {
     setIsLoading(true)
     try {
       // 1. Tải danh sách ví, danh mục, toàn bộ giao dịch, mục tiêu, ngân sách, công nợ và lịch sử công nợ của user
-      const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList] = await Promise.all([
+      const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList, dailyWallets] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
         transactionsService.getAllTransactions(user.uid),
@@ -59,6 +61,7 @@ export function DashboardPage() {
         budgetsService.getBudgets(user.uid),
         debtsService.getDebts(user.uid).catch(() => []),
         debtsService.getDebtHistories(user.uid).catch(() => []),
+        savingsService.getDailyWallets(user.uid).catch(() => []),
       ])
 
       const linkedTxIds = new Set<string>()
@@ -69,6 +72,11 @@ export function DashboardPage() {
       })
 
       setAccounts(accs)
+      setActiveDailyWalletAccountIds(dailyWallets.filter((wallet) => {
+        if (!wallet.archived) return true
+        const account = accs.find((item) => item.id === wallet.accountId)
+        return Boolean(account && calculateAccountBalance(account.openingBalance, account.id, allTxs) > 0)
+      }).map((wallet) => wallet.accountId))
       setCategories(cats)
       setTransactions(allTxs)
       setGoals(goalList)
@@ -303,7 +311,7 @@ export function DashboardPage() {
 
       {/* Accounts & Net Worth Overview + Goals Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <AccountsSummaryWidget accounts={accounts} balances={accountBalances} />
+        <AccountsSummaryWidget accounts={accounts} balances={accountBalances} activeDailyWalletAccountIds={activeDailyWalletAccountIds} />
         {goals.length > 0 && <GoalsSummaryWidget goals={goals} />}
       </div>
 

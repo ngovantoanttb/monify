@@ -7,6 +7,7 @@ import type { Account } from '@shared/types'
 interface AccountsSummaryWidgetProps {
   accounts: Account[]
   balances: Record<string, number>
+  activeDailyWalletAccountIds?: string[]
 }
 
 const iconMap: Record<string, any> = {
@@ -16,8 +17,10 @@ const iconMap: Record<string, any> = {
   savings: PiggyBank,
 }
 
-export function AccountsSummaryWidget({ accounts, balances }: AccountsSummaryWidgetProps) {
+export function AccountsSummaryWidget({ accounts, balances, activeDailyWalletAccountIds = [] }: AccountsSummaryWidgetProps) {
   const totalBalance = Object.values(balances).reduce((sum, b) => sum + b, 0)
+  const activeWalletIds = new Set(activeDailyWalletAccountIds)
+  const visibleAccounts = accounts.filter((account) => !account.managedBy || activeWalletIds.has(account.id))
 
   return (
     <Card>
@@ -35,7 +38,7 @@ export function AccountsSummaryWidget({ accounts, balances }: AccountsSummaryWid
         </div>
 
         <div className="space-y-2">
-          {accounts.map((acc) => {
+          {visibleAccounts.map((acc) => {
             const Icon = iconMap[acc.type] || Wallet
             const balance = balances[acc.id] ?? acc.openingBalance ?? 0
             return (

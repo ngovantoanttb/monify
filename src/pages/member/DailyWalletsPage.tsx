@@ -60,7 +60,11 @@ export function DailyWalletsPage() {
   const [isCreating, setIsCreating] = React.useState(false)
   const [isSavingFlow, setIsSavingFlow] = React.useState(false)
   const [historyPages, setHistoryPages] = React.useState<Record<string, number>>({})
+  const [walletsPage, setWalletsPage] = React.useState(1)
   const historyPageSize = 8
+  const walletsPageSize = 5
+  const walletsTotalPages = Math.max(1, Math.ceil(wallets.length / walletsPageSize))
+  const visibleWallets = wallets.slice((walletsPage - 1) * walletsPageSize, walletsPage * walletsPageSize)
 
   const loadData = React.useCallback(async () => {
     if (!user?.uid) return
@@ -318,7 +322,7 @@ export function DailyWalletsPage() {
       ) : (
         <section className="space-y-3" aria-label="Các mục Túi Thần Tài">
           <h2 className="text-lg font-semibold">Các mục đã lưu</h2>
-          {wallets.map((wallet) => {
+          {visibleWallets.map((wallet) => {
             const account = accounts.find((item) => item.id === wallet.accountId)
             const history = transactions
               .filter((transaction) => transaction.type === 'transfer' && (transaction.accountId === wallet.accountId || transaction.toAccountId === wallet.accountId))
@@ -375,7 +379,7 @@ export function DailyWalletsPage() {
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Gốc</p><strong className="text-base">{formatCurrency(Math.max(0, principal))}</strong></div>
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Lãi ước tính mỗi ngày</p><strong className="text-base text-amber-600">{formatCurrency(dailyInterestAmount)}</strong></div>
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Tổng nạp / rút</p><strong className="text-base">{formatCurrency(result.deposits)} / {formatCurrency(result.withdrawals)}</strong></div>
-                      <div className="space-y-1"><p className="text-xs text-muted-foreground">Số dư ước tính đến hôm nay</p><strong className="text-base text-primary">{formatCurrency(result.endingBalance)}</strong></div>
+                      <div className="space-y-1"><p className="text-xs text-muted-foreground">Số dư ước tính hết hôm nay</p><strong className="text-base text-primary">{formatCurrency(result.endingBalance)}</strong></div>
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Số dư ước tính cuối kỳ ({dateLabel(wallet.endDate)})</p><strong className="text-base text-primary">{formatCurrency(periodResult.endingBalance)}</strong></div>
                     </div>
                   )}
@@ -400,6 +404,12 @@ export function DailyWalletsPage() {
               </Card>
             )
           })}
+          <Pagination
+            currentPage={Math.min(walletsPage, walletsTotalPages)}
+            totalPages={walletsTotalPages}
+            onPageChange={setWalletsPage}
+            hideOnSinglePage
+          />
         </section>
       )}
     </div>

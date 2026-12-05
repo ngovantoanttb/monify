@@ -239,14 +239,14 @@ export function GoalsPage() {
           )}
 
           {/* Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               Tất cả ({goals.length})
@@ -254,10 +254,10 @@ export function GoalsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('active')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'active'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               <span className="sm:hidden">Đang tiết kiệm ({goals.length - stats.completedCount})</span>
@@ -266,10 +266,10 @@ export function GoalsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('completed')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'completed'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               Đã hoàn thành ({stats.completedCount})

@@ -319,14 +319,14 @@ export function DebtsPage() {
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               Tất cả ({debts.length})
@@ -334,10 +334,10 @@ export function DebtsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('unsettled')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'unsettled'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               Chưa tất toán
@@ -346,10 +346,10 @@ export function DebtsPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('overdue')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                   activeTab === 'overdue'
-                    ? 'bg-destructive text-destructive-foreground shadow-xs'
-                    : 'bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/20'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 <AlertCircle className="w-3.5 h-3.5" />
@@ -359,10 +359,10 @@ export function DebtsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('lent')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'lent'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               <span className="sm:hidden">Cho vay</span>
@@ -371,10 +371,10 @@ export function DebtsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('borrowed')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'borrowed'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               <span className="sm:hidden">Đi vay</span>
@@ -383,10 +383,10 @@ export function DebtsPage() {
             <button
               type="button"
               onClick={() => setActiveTab('settled')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
                 activeTab === 'settled'
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               Đã tất toán

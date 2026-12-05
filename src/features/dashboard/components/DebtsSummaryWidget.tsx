@@ -97,9 +97,9 @@ export function DebtsSummaryWidget({
 
         <Link
           to="/debts"
-          className="text-xs text-primary hover:underline flex items-center gap-1 font-medium shrink-0"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/80 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm shrink-0"
         >
-          <span>Chi tiết</span>
+          <span>Xem tất cả</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </CardHeader>

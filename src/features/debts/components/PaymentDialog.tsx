@@ -100,7 +100,8 @@ export function PaymentDialog({
       isSubmittingRef.current = false
       idempotencyKeyRef.current = generateAttemptKey()
       setSelectedAccountId(resolvedDefaultAccountId)
-      setPaymentDate(toVnDate(Date.now()))
+      const settlementDate = toVnDate(Date.now())
+      setPaymentDate(settlementDate)
       setPayAmount(0)
       setFormattedPay('')
       setNote('')
@@ -110,13 +111,21 @@ export function PaymentDialog({
       if (userId) {
         debtsService
           .getDebtEvents(userId, debt.id)
-          .then((loaded) => setEvents(loaded))
+          .then((loaded) => {
+            setEvents(loaded)
+            if (nextMode === 'settle') {
+              const amount = getDebtOutstanding(debt, settlementDate, loaded).total
+              setPayAmount(amount)
+              setFormattedPay(amount > 0 ? formatVndInput(amount) : '')
+            }
+          })
           .catch(() => setEvents([]))
       }
 
       if (nextMode === 'settle') {
-        setPayAmount(remaining)
-        setFormattedPay(remaining > 0 ? formatVndInput(remaining) : '')
+        const amount = getDebtOutstanding(debt, settlementDate, []).total
+        setPayAmount(amount)
+        setFormattedPay(amount > 0 ? formatVndInput(amount) : '')
         setNote('')
       } else {
         setPayAmount(0)

@@ -454,6 +454,7 @@ export function TransactionsPage() {
         initialData={editingTx}
         accounts={accounts}
         categories={categories}
+        transactions={transactions}
       />
 
       {/* Filter Bottom Sheet */}

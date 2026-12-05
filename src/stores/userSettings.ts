@@ -28,18 +28,22 @@ function setCachedDefaultAccountId(uid: string, accountId: string | null): void 
   }
 }
 
-export function resolveDefaultAccountId(accounts: Account[], defaultAccountId?: string | null): string {
-  if (defaultAccountId && accounts.some((acc) => acc.id === defaultAccountId)) {
+export function resolveDefaultAccountId(accounts: Account[], defaultAccountId?: string | null, allowManagedIds: string[] = []): string {
+  const managedIds = new Set(allowManagedIds)
+  const selectableAccounts = accounts.filter((account) => !account.managedBy || managedIds.has(account.id))
+  if (defaultAccountId && selectableAccounts.some((acc) => acc.id === defaultAccountId)) {
     return defaultAccountId
   }
-  return accounts[0]?.id || ''
+  return selectableAccounts[0]?.id || ''
 }
 
-export function sortAccountsWithDefault(accounts: Account[], defaultAccountId?: string | null): Account[] {
-  if (!defaultAccountId) return accounts
-  const defaultAcc = accounts.find((acc) => acc.id === defaultAccountId)
-  if (!defaultAcc) return accounts
-  return [defaultAcc, ...accounts.filter((acc) => acc.id !== defaultAccountId)]
+export function sortAccountsWithDefault(accounts: Account[], defaultAccountId?: string | null, allowManagedIds: string[] = []): Account[] {
+  const managedIds = new Set(allowManagedIds)
+  const selectableAccounts = accounts.filter((account) => !account.managedBy || managedIds.has(account.id))
+  if (!defaultAccountId) return selectableAccounts
+  const defaultAcc = selectableAccounts.find((acc) => acc.id === defaultAccountId)
+  if (!defaultAcc) return selectableAccounts
+  return [defaultAcc, ...selectableAccounts.filter((acc) => acc.id !== defaultAccountId)]
 }
 
 interface UserSettingsState {

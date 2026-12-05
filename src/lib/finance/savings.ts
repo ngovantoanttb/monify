@@ -1,5 +1,88 @@
 import { addMonthsToDate, daysBetweenVnDates } from './debtInterest'
 
+export interface DailyWalletTransaction {
+  id: string
+  date: string
+  type: 'deposit' | 'withdrawal'
+  amount: number
+}
+
+export interface DailyWalletYieldInput {
+  openingBalance: number
+  startDate: string
+  endDate: string
+  annualRatePercent: number
+  transactions: DailyWalletTransaction[]
+}
+
+export interface DailyWalletYieldResult {
+  days: number
+  deposits: number
+  withdrawals: number
+  interest: number
+  endingBalance: number
+  dailyInterestEntries?: Array<{ date: string; amount: number }>
+  error?: string
+}
+
+/** Simulates daily-compounded wallet yield; dated cash flows apply at the start of that day. */
+export function calculateDailyWalletYield(input: DailyWalletYieldInput): DailyWalletYieldResult {
+  const daysBetween = daysBetweenVnDates(input.startDate, input.endDate)
+  if (!Number.isFinite(daysBetween) || daysBetween < 0) {
+    return { days: 0, deposits: 0, withdrawals: 0, interest: 0, endingBalance: 0, error: 'Ngày kết thúc phải từ ngày bắt đầu trở đi.' }
+  }
+
+  if (!Number.isFinite(input.openingBalance) || input.openingBalance < 0 || !Number.isFinite(input.annualRatePercent) || input.annualRatePercent < 0) {
+    return { days: 0, deposits: 0, withdrawals: 0, interest: 0, endingBalance: 0, error: 'Số dư và lãi suất phải là số không âm hợp lệ.' }
+  }
+
+  const entriesByDate = new Map<string, DailyWalletTransaction[]>()
+  for (const transaction of input.transactions) {
+    if (!Number.isFinite(transaction.amount) || transaction.amount < 0) {
+      return { days: 0, deposits: 0, withdrawals: 0, interest: 0, endingBalance: 0, error: 'Số tiền nạp/rút không hợp lệ.' }
+    }
+    if (transaction.date < input.startDate || transaction.date > input.endDate) continue
+    const entries = entriesByDate.get(transaction.date) ?? []
+    entries.push(transaction)
+    entriesByDate.set(transaction.date, entries)
+  }
+
+  let balance = Math.round(input.openingBalance)
+  let deposits = 0
+  let withdrawals = 0
+  let interest = 0
+  const dailyInterestEntries: Array<{ date: string; amount: number }> = []
+  const days = daysBetween + 1
+  const dailyRate = input.annualRatePercent / 100 / 365
+
+  for (let dayOffset = 0; dayOffset < days; dayOffset += 1) {
+    const date = new Date(`${input.startDate}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + dayOffset)
+    const dateKey = date.toISOString().slice(0, 10)
+
+    for (const transaction of entriesByDate.get(dateKey) ?? []) {
+      const amount = Math.round(transaction.amount)
+      if (transaction.type === 'withdrawal') {
+        if (amount > balance) {
+          return { days, deposits, withdrawals, interest, endingBalance: balance, error: `Số dư không đủ để rút ngày ${dateKey}.` }
+        }
+        balance -= amount
+        withdrawals += amount
+      } else {
+        balance += amount
+        deposits += amount
+      }
+    }
+
+    const dailyInterest = Math.round(balance * dailyRate)
+    balance += dailyInterest
+    interest += dailyInterest
+    if (dailyInterest > 0) dailyInterestEntries.push({ date: dateKey, amount: dailyInterest })
+  }
+
+  return { days, deposits, withdrawals, interest, endingBalance: balance, dailyInterestEntries }
+}
+
 export type SavingsDayCountBasis = 360 | 365
 export type SavingsInterestPayout = 'reinvest' | 'monthly_cash' | 'maturity_cash'
 

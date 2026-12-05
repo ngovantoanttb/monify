@@ -10,6 +10,7 @@ import type { Account, Category, Transaction, TransactionType } from '@shared/ty
 import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
 import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { useAuthStore } from '@/stores/auth'
+import { calculateAccountBalance, formatCurrency } from '@/lib/finance'
 import {
   useUserSettingsStore,
   resolveDefaultAccountId,
@@ -23,6 +24,7 @@ interface TransactionDialogProps {
   initialData?: Transaction | null
   accounts: Account[]
   categories: Category[]
+  transactions: Transaction[]
   isLoading?: boolean
 }
 
@@ -33,6 +35,7 @@ export function TransactionDialog({
   initialData,
   accounts,
   categories,
+  transactions,
   isLoading = false,
 }: TransactionDialogProps) {
   const user = useAuthStore((s) => s.user)
@@ -47,12 +50,12 @@ export function TransactionDialog({
   }, [isOpen, user?.uid, loadedUid, loadSettings])
 
   const resolvedDefaultAccountId = React.useMemo(
-    () => resolveDefaultAccountId(accounts, defaultAccountId),
-    [accounts, defaultAccountId]
+    () => resolveDefaultAccountId(accounts, defaultAccountId, [initialData?.accountId || '', initialData?.toAccountId || '']),
+    [accounts, defaultAccountId, initialData?.accountId, initialData?.toAccountId]
   )
   const orderedAccounts = React.useMemo(
-    () => sortAccountsWithDefault(accounts, defaultAccountId),
-    [accounts, defaultAccountId]
+    () => sortAccountsWithDefault(accounts, defaultAccountId, [initialData?.accountId || '', initialData?.toAccountId || '']),
+    [accounts, defaultAccountId, initialData?.accountId, initialData?.toAccountId]
   )
 
   const {
@@ -215,7 +218,7 @@ export function TransactionDialog({
             <option value="">-- Chọn ví --</option>
             {orderedAccounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
-                {acc.name}
+                {acc.name} ({formatCurrency(calculateAccountBalance(acc.openingBalance, acc.id, transactions))})
                 {acc.id === defaultAccountId ? ' (Mặc định)' : ''}
               </option>
             ))}
@@ -233,9 +236,9 @@ export function TransactionDialog({
               {...register('toAccountId')}
             >
               <option value="">-- Chọn ví nhận --</option>
-              {accounts.map((acc) => (
+              {orderedAccounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name}
+                  {acc.name} ({formatCurrency(calculateAccountBalance(acc.openingBalance, acc.id, transactions))})
                 </option>
               ))}
             </select>

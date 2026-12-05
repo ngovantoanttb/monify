@@ -136,7 +136,7 @@ export function SavingsPage() {
         </p>
       </div>
 
-      <Card className="mx-auto w-full max-w-4xl">
+      <Card className="mx-auto w-full">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <PiggyBank className="h-5 w-5 text-primary" />
@@ -200,7 +200,7 @@ export function SavingsPage() {
       <Card className="border-primary/20 bg-primary/5">
         <CardContent className="grid gap-3 p-4 sm:grid-cols-5">
           <div>
-            <div className="text-xs text-muted-foreground">Tổng tiền đã gửi</div>
+            <div className="text-xs text-muted-foreground">Tổng vốn dự kiến đã/ sẽ gửi</div>
             <div className="mt-1 font-bold">{formatSavingsCurrency(result.contributedAmount)}</div>
           </div>
           <div>
@@ -212,7 +212,7 @@ export function SavingsPage() {
             <div className="mt-1 font-bold text-destructive">{formatSavingsCurrency(result.taxAmount + result.feeAmount)}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground">Tổng nhận cuối kỳ</div>
+            <div className="text-xs text-muted-foreground">Số dư ước tính cuối kỳ</div>
             <div className="mt-1 text-lg font-bold text-primary">{formatSavingsCurrency(result.finalAmount)}</div>
           </div>
         </CardContent>

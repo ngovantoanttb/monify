@@ -4,6 +4,24 @@ import type { Transaction } from '@shared/types'
 import type { TransactionFormValues } from '../schemas/transactionSchema'
 import type { TransactionFilter } from '@/types'
 import { withTimeout } from '@/lib/firebase/timeout'
+import { calculateAccountBalance } from '@/lib/finance'
+
+async function assertSufficientSourceBalance(uid: string, accountId: string, amount: number, excludeTxId?: string): Promise<void> {
+  const [accountsSnap, transactionsSnap] = await Promise.all([
+    get(ref(database, `financial/${uid}/accounts`)),
+    get(ref(database, `financial/${uid}/transactions`)),
+  ])
+  const accountValue = accountsSnap.child(accountId).val() as Record<string, unknown> | null
+  if (!accountValue) throw new Error('Không tìm thấy ví nguồn thanh toán')
+  const list: Transaction[] = []
+  transactionsSnap.forEach((child) => {
+    if (child.key === excludeTxId) return
+    const value = child.val()
+    list.push({ id: child.key!, type: value.type, amount: Number(value.amount || 0), date: Number(value.date || 0), accountId: String(value.accountId || ''), toAccountId: value.toAccountId, categoryId: value.categoryId, createdAt: Number(value.createdAt || 0), updatedAt: Number(value.updatedAt || 0), kind: value.kind })
+  })
+  const balance = calculateAccountBalance(Number(accountValue.openingBalance || 0), accountId, list)
+  if (amount > balance) throw new Error(`Số dư ví nguồn chỉ còn ${new Intl.NumberFormat('vi-VN').format(Math.max(0, balance))} ₫, không đủ cho khoản trừ này`)
+}
 
 export const transactionsService = {
   /**
@@ -28,6 +46,7 @@ export const transactionsService = {
         note: val.note || '',
         createdAt: val.createdAt,
         updatedAt: val.updatedAt,
+        kind: val.kind,
       }
       if (startDate !== undefined && tx.date < startDate) return
       if (endDate !== undefined && tx.date > endDate) return
@@ -96,6 +115,7 @@ export const transactionsService = {
         note: val.note || '',
         createdAt: val.createdAt,
         updatedAt: val.updatedAt,
+      kind: val.kind,
       })
     })
 
@@ -139,6 +159,9 @@ export const transactionsService = {
    * Thêm giao dịch mới
    */
   async createTransaction(uid: string, values: TransactionFormValues): Promise<Transaction> {
+    if (values.type === 'expense' || values.type === 'transfer') {
+      await assertSufficientSourceBalance(uid, values.accountId, Math.round(values.amount))
+    }
     const txRef = ref(database, `financial/${uid}/transactions`)
     const newTxRef = push(txRef)
     const now = Date.now()
@@ -171,6 +194,9 @@ export const transactionsService = {
    * Cập nhật giao dịch
    */
   async updateTransaction(uid: string, txId: string, values: TransactionFormValues): Promise<void> {
+    if (values.type === 'expense' || values.type === 'transfer') {
+      await assertSufficientSourceBalance(uid, values.accountId, Math.round(values.amount), txId)
+    }
     const txRef = ref(database, `financial/${uid}/transactions/${txId}`)
     const now = Date.now()
 

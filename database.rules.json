@@ -62,6 +62,9 @@
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
             },
+            "managedBy": {
+              ".validate": "!newData.exists() || newData.val() === 'dailyWallet'"
+            },
             "createdAt": {
               ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"
             },
@@ -122,6 +125,61 @@
           }
         },
 
+        "dailyWallets": {
+          "$id": {
+            ".validate": "newData.hasChildren(['name', 'accountId', 'annualRatePercent', 'startDate', 'createdAt', 'updatedAt'])",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+            "accountId": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100" },
+            "annualRatePercent": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+            "startDate": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)" },
+            "endDate": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/))" },
+            "archived": { ".validate": "!newData.exists() || newData.isBoolean()" },
+            "closedDate": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/))" },
+            "createdAt": { ".validate": "(!data.exists() && newData.isNumber() && newData.val() > 0) || newData.val() === data.val()" },
+            "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "dailyWalletSimulation": {
+          ".validate": "newData.hasChildren(['openingBalance', 'annualRatePercent', 'startDate', 'endDate', 'updatedAt'])",
+          "openingBalance": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+          },
+          "annualRatePercent": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+          },
+          "startDate": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+          },
+          "endDate": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+          },
+          "transactions": {
+            "$id": {
+              ".validate": "newData.hasChildren(['date', 'type', 'amount'])",
+              "date": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+              },
+              "type": {
+                ".validate": "newData.val() === 'deposit' || newData.val() === 'withdrawal'"
+              },
+              "amount": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "updatedAt": {
+            ".validate": "newData.val() === now || (newData.isNumber() && newData.val() > 0)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+
         "settings": {
           "defaultAccountId": {
             ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
@@ -164,7 +222,7 @@
         "transactions": {
           ".indexOn": ["date"],
           "$id": {
-            ".validate": "newData.hasChildren(['type', 'amount', 'date', 'accountId', 'createdAt', 'updatedAt']) && ((newData.child('type').val() === 'transfer' && newData.hasChild('toAccountId') && !newData.hasChild('categoryId')) || (newData.child('type').val() !== 'transfer' && newData.hasChild('categoryId') && !newData.hasChild('toAccountId')))",
+            ".validate": "newData.hasChildren(['type', 'amount', 'date', 'accountId', 'createdAt', 'updatedAt']) && ((newData.child('type').val() === 'transfer' && newData.hasChild('toAccountId') && !newData.hasChild('categoryId')) || (newData.child('type').val() !== 'transfer' && ((newData.child('kind').val() === 'daily_wallet_interest' && !newData.hasChild('categoryId')) || newData.hasChild('categoryId')) && !newData.hasChild('toAccountId')))",
             "type": {
               ".validate": "newData.val() === 'income' || newData.val() === 'expense' || newData.val() === 'transfer'"
             },
@@ -190,7 +248,7 @@
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
             },
             "kind": {
-              ".validate": "!newData.exists() || newData.val() === 'principal' || newData.val() === 'interest'"
+              ".validate": "!newData.exists() || newData.val() === 'principal' || newData.val() === 'interest' || newData.val() === 'daily_wallet_interest'"
             },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500)"

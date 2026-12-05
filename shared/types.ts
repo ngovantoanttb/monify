@@ -23,6 +23,7 @@ export interface Account {
   type: AccountType
   openingBalance: number
   note?: string
+  managedBy?: 'dailyWallet'
   createdAt: number
   updatedAt: number
 }
@@ -42,7 +43,7 @@ export interface Category {
 
 export type TransactionType = 'income' | 'expense' | 'transfer'
 
-export type DebtTransactionKind = 'principal' | 'interest'
+export type DebtTransactionKind = 'principal' | 'interest' | 'daily_wallet_interest'
 
 export interface Transaction {
   id: string

@@ -66,6 +66,7 @@ export function SettingsPage() {
   const [activePackId, setActivePackId] = React.useState('pack1')
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [isSavingDefaultAccount, setIsSavingDefaultAccount] = React.useState(false)
+  const selectableAccounts = accounts.filter((account) => !account.managedBy)
 
   // Xóa dữ liệu 2 bước
   const [showDeleteStep1, setShowDeleteStep1] = React.useState(false)
@@ -564,19 +565,19 @@ export function SettingsPage() {
             <select
               id="default-account-select"
               value={defaultAccountId || ''}
-              disabled={isSavingDefaultAccount || accounts.length === 0}
+              disabled={isSavingDefaultAccount || selectableAccounts.length === 0}
               onChange={(e) => handleDefaultAccountChange(e.target.value)}
               className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-sm touch-target disabled:opacity-60"
             >
               <option value="">-- Tự động (ví đầu tiên) --</option>
-              {accounts.map((acc) => (
+              {selectableAccounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
                   {acc.name}
                 </option>
               ))}
             </select>
             <p className="text-[11px] text-muted-foreground">
-              {accounts.length === 0
+              {selectableAccounts.length === 0
                 ? 'Bạn chưa có ví nào. Hãy tạo ví trong mục Tài khoản & Ví.'
                 : 'Bạn vẫn có thể đổi sang ví khác ngay trên màn hình tạo giao dịch bất cứ lúc nào.'}
             </p>

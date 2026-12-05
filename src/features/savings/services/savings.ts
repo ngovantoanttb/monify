@@ -1,6 +1,20 @@
 import { auth, database } from '@/lib/firebase/client'
-import { get, push, ref, remove, set, serverTimestamp } from 'firebase/database'
-import type { SavingsPlan, SavingsDepositTiming, SavingsDayCountBasis, SavingsInterestPayout } from '@shared/types'
+import { get, push, ref, remove, set, update, serverTimestamp, runTransaction } from 'firebase/database'
+import type { Account, SavingsPlan, SavingsDepositTiming, SavingsDayCountBasis, SavingsInterestPayout } from '@shared/types'
+import { calculateAccountBalance } from '@/lib/finance'
+
+export interface DailyWallet {
+  id: string
+  name: string
+  accountId: string
+  annualRatePercent: number
+  startDate: string
+  endDate: string
+  archived?: boolean
+  closedDate?: string
+  createdAt: number
+  updatedAt: number
+}
 
 export interface SavingsPlanInput {
   name: string
@@ -43,6 +57,87 @@ function mapPlan(id: string, value: Record<string, unknown>): SavingsPlan {
 }
 
 export const savingsService = {
+  async recordDailyWalletInterest(uid: string, walletId: string, accountId: string, date: string, amount: number): Promise<void> {
+    assertAuthorizedUid(uid)
+    if (!Number.isSafeInteger(amount) || amount <= 0) return
+    const [year, month, day] = date.split('-').map(Number)
+    const txDate = new Date(Date.UTC(year, month - 1, day, 17)).getTime()
+    const id = `dailyWalletInterest_${walletId}_${date}`
+    const txRef = ref(database, `financial/${uid}/transactions/${id}`)
+    await runTransaction(txRef, (current) => current ?? {
+      type: 'income', amount, date: txDate, accountId, kind: 'daily_wallet_interest',
+      note: `Lãi Túi Thần Tài · ${date}`, createdAt: Date.now(), updatedAt: Date.now(),
+    })
+  },
+  async getDailyWallets(uid: string): Promise<DailyWallet[]> {
+    assertAuthorizedUid(uid)
+    const snapshot = await get(ref(database, `financial/${uid}/dailyWallets`))
+    if (!snapshot.exists()) return []
+    const wallets: DailyWallet[] = []
+    snapshot.forEach((child) => {
+      const value = child.val() as Record<string, unknown>
+      wallets.push({
+        id: child.key!,
+        name: String(value.name || ''),
+        accountId: String(value.accountId || ''),
+        annualRatePercent: Number(value.annualRatePercent ?? 4),
+        startDate: String(value.startDate || ''),
+        endDate: String(value.endDate || value.startDate || ''),
+        archived: value.archived === true,
+        closedDate: typeof value.closedDate === 'string' ? value.closedDate : undefined,
+        createdAt: Number(value.createdAt || 0),
+        updatedAt: Number(value.updatedAt || 0),
+      })
+    })
+    return wallets.sort((a, b) => b.createdAt - a.createdAt)
+  },
+
+  async createDailyWallet(uid: string, input: { name: string; annualRatePercent: number; startDate: string; endDate: string; initialAmount: number; sourceAccountId: string }): Promise<{ wallet: DailyWallet; account: Account; initialTransactionId: string }> {
+    assertAuthorizedUid(uid)
+    const [accountsSnapshot, transactionsSnapshot] = await Promise.all([
+      get(ref(database, `financial/${uid}/accounts`)),
+      get(ref(database, `financial/${uid}/transactions`)),
+    ])
+    const source = accountsSnapshot.child(input.sourceAccountId).val() as Record<string, unknown> | null
+    if (!source) throw new Error('Không tìm thấy ví nguồn')
+    const currentTransactions: import('@shared/types').Transaction[] = []
+    transactionsSnapshot.forEach((child) => {
+      const value = child.val()
+      currentTransactions.push({ id: child.key!, type: value.type, amount: Number(value.amount || 0), date: Number(value.date || 0), accountId: String(value.accountId || ''), toAccountId: value.toAccountId, categoryId: value.categoryId, createdAt: Number(value.createdAt || 0), updatedAt: Number(value.updatedAt || 0), kind: value.kind })
+    })
+    const sourceBalance = calculateAccountBalance(Number(source.openingBalance || 0), input.sourceAccountId, currentTransactions)
+    if (input.initialAmount > sourceBalance) throw new Error(`Số dư ví nguồn chỉ còn ${new Intl.NumberFormat('vi-VN').format(Math.max(0, sourceBalance))} ₫`)
+    const walletRef = push(ref(database, `financial/${uid}/dailyWallets`))
+    const accountRef = push(ref(database, `financial/${uid}/accounts`))
+    const transactionRef = push(ref(database, `financial/${uid}/transactions`))
+    const walletId = walletRef.key!
+    const accountId = accountRef.key!
+    const now = Date.now()
+    const name = input.name.trim()
+    const wallet: DailyWallet = { id: walletId, name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, endDate: input.endDate, createdAt: now, updatedAt: now }
+    const account: Account = {
+      id: accountId,
+      name: `${name} · Túi Thần Tài`.slice(0, 60),
+      type: 'savings',
+      openingBalance: 0,
+      note: 'Ví được quản lý bởi tính năng Túi Thần Tài',
+      managedBy: 'dailyWallet',
+      createdAt: now,
+      updatedAt: now,
+    }
+    await update(ref(database, `financial/${uid}`), {
+      [`dailyWallets/${walletId}`]: { name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, endDate: input.endDate, createdAt: now, updatedAt: now },
+      [`accounts/${accountId}`]: { name: account.name, type: account.type, openingBalance: 0, note: account.note, managedBy: 'dailyWallet', createdAt: now, updatedAt: now },
+      [`transactions/${transactionRef.key}`]: { type: 'transfer', amount: Math.round(input.initialAmount), date: new Date(`${input.startDate}T${new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })}:00+07:00`).getTime(), accountId: input.sourceAccountId, toAccountId: accountId, note: `Nạp ban đầu vào ${name} · Túi Thần Tài`, createdAt: now, updatedAt: now },
+    })
+    return { wallet, account, initialTransactionId: transactionRef.key! }
+  },
+
+  async setDailyWalletArchived(uid: string, walletId: string, archived: boolean, closedDate?: string): Promise<void> {
+    assertAuthorizedUid(uid)
+    await update(ref(database, `financial/${uid}/dailyWallets/${walletId}`), { archived, closedDate: archived ? closedDate : null, updatedAt: Date.now() })
+  },
+
   async getPlans(uid: string): Promise<SavingsPlan[]> {
     assertAuthorizedUid(uid)
     const snapshot = await get(ref(database, `financial/${uid}/savingsPlans`))

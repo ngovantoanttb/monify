@@ -108,6 +108,7 @@ export function AccountsPage() {
   const totalBalance = React.useMemo(() => {
     return Object.values(accountBalances).reduce((sum, b) => sum + b, 0)
   }, [accountBalances])
+  const userManagedAccounts = accounts.filter((account) => !account.managedBy)
 
   return (
     <div className="space-y-6">
@@ -140,7 +141,7 @@ export function AccountsPage() {
           <Skeleton className="h-36 rounded-xl" />
           <Skeleton className="h-36 rounded-xl" />
         </div>
-      ) : accounts.length === 0 ? (
+      ) : userManagedAccounts.length === 0 ? (
         <EmptyState
           icon={Wallet}
           title="Chưa có tài khoản hoặc ví nào"
@@ -153,7 +154,7 @@ export function AccountsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {accounts.map((acc) => (
+          {userManagedAccounts.map((acc) => (
             <AccountCard
               key={acc.id}
               account={acc}

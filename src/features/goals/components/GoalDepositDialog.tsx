@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/finance'
 import type { Goal } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 
 interface GoalDepositDialogProps {
   isOpen: boolean
@@ -33,21 +35,20 @@ export function GoalDepositDialog({
   if (!goal) return null
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setAddAmount(0)
       setFormattedAdd('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setAddAmount(num)
-    setFormattedAdd(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedAdd(formatVndInput(num))
   }
 
   const handleQuickAdd = (val: number) => {
     const next = addAmount + val
     setAddAmount(next)
-    setFormattedAdd(new Intl.NumberFormat('vi-VN').format(next))
+    setFormattedAdd(formatVndInput(next))
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -87,7 +88,7 @@ export function GoalDepositDialog({
         {/* Ô nhập số tiền nạp */}
         <div className="space-y-1.5">
           <Label htmlFor="deposit-amount">Số tiền muốn nạp thêm (đ)</Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="deposit-amount"
               type="text"
@@ -96,12 +97,9 @@ export function GoalDepositDialog({
               value={formattedAdd}
               onChange={handleAmountChange}
               autoFocus
-              className="flex h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+              className="h-12 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground"
             />
-            <span className="absolute right-3.5 top-3 text-sm font-semibold text-muted-foreground pointer-events-none">
-              VND
-            </span>
-          </div>
+          </MoneyInputFrame>
 
           {/* Quick chips */}
           <div className="flex flex-wrap gap-1.5 pt-1">

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Account } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 
 interface AccountDialogProps {
   isOpen: boolean
@@ -21,6 +23,7 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<AccountFormValues>({
     resolver: zodResolver(accountSchema),
@@ -31,6 +34,7 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
       note: '',
     },
   })
+  const [formattedBalance, setFormattedBalance] = React.useState('')
 
   React.useEffect(() => {
     if (initialData) {
@@ -40,6 +44,7 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
         openingBalance: initialData.openingBalance,
         note: initialData.note || '',
       })
+      setFormattedBalance(initialData.openingBalance > 0 ? formatVndInput(initialData.openingBalance) : '')
     } else {
       reset({
         name: '',
@@ -47,8 +52,15 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
         openingBalance: 0,
         note: '',
       })
+      setFormattedBalance('')
     }
   }, [initialData, reset, isOpen])
+
+  const handleBalanceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const amount = parseVndInput(event.target.value)
+    setValue('openingBalance', amount, { shouldValidate: true })
+    setFormattedBalance(amount ? formatVndInput(amount) : '')
+  }
 
   const handleFormSubmit = async (data: AccountFormValues) => {
     await onSubmit(data)
@@ -84,13 +96,17 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
         {/* Số dư ban đầu */}
         <div className="space-y-1.5">
           <Label htmlFor="account-balance">Số dư ban đầu (₫)</Label>
-          <Input
-            id="account-balance"
-            type="number"
-            inputMode="numeric"
-            placeholder="0"
-            {...register('openingBalance', { valueAsNumber: true })}
-          />
+          <MoneyInputFrame>
+            <Input
+              id="account-balance"
+              type="text"
+              inputMode="numeric"
+              placeholder="0"
+              value={formattedBalance}
+              onChange={handleBalanceChange}
+              className="h-11 py-2"
+            />
+          </MoneyInputFrame>
           {errors.openingBalance && <p className="text-xs text-destructive">{errors.openingBalance.message}</p>}
         </div>
 

@@ -9,6 +9,7 @@ import { TransactionFiltersSheet } from '@/features/transactions/components/Tran
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Pagination } from '@/components/shared/Pagination'
+import { FilterPills } from '@/components/shared/FilterPills'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -302,22 +303,12 @@ export function TransactionsPage() {
         </div>
 
         {/* Thanh chọn ngày nhanh (Quick Date Filter Pills) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs -mx-4 px-4 sm:mx-0 sm:px-0">
-          {quickDatePills.map((pill) => (
-            <button
-              key={pill.key}
-              type="button"
-              onClick={pill.onClick}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap shrink-0 ${
-                pill.isActive
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </div>
+        <FilterPills
+          scrollable
+          selected={quickDatePills.find((pill) => pill.isActive)?.key}
+          onSelect={(key) => quickDatePills.find((pill) => pill.key === key)?.onClick()}
+          options={quickDatePills.map((pill) => ({ value: pill.key, label: pill.label }))}
+        />
       </div>
 
       {/* Active Filter Chips */}

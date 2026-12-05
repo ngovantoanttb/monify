@@ -32,6 +32,8 @@ import type {
   DebtRateUnit,
   DebtCompoundingPeriod,
 } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { useAuthStore } from '@/stores/auth'
 import { useUserSettingsStore, resolveDefaultAccountId, sortAccountsWithDefault } from '@/stores/userSettings'
 
@@ -285,9 +287,9 @@ export function DebtDialog({
           accountId: '',
           interest: initialData.interest ? { ...initialData.interest } : undefined,
         })
-        setFormattedPrincipal(new Intl.NumberFormat('vi-VN').format(initialData.principal))
+        setFormattedPrincipal(formatVndInput(initialData.principal))
         setFormattedPaid(
-          initialData.paidAmount > 0 ? new Intl.NumberFormat('vi-VN').format(initialData.paidAmount) : ''
+          initialData.paidAmount > 0 ? formatVndInput(initialData.paidAmount) : ''
         )
         if (initialData.dueDate) {
           const d = new Date(initialData.dueDate)
@@ -398,27 +400,25 @@ export function DebtDialog({
   }, [isInterestDebt, watchedInterest, watchedDueDate, principalVal])
 
   const handlePrincipalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setValue('principal', 0)
       setFormattedPrincipal('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setValue('principal', num)
-    setFormattedPrincipal(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedPrincipal(formatVndInput(num))
   }
 
   const handlePaidChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setValue('paidAmount', 0)
       setFormattedPaid('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setValue('paidAmount', num)
-    setFormattedPaid(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedPaid(formatVndInput(num))
   }
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -580,7 +580,7 @@ export function DebtDialog({
         {/* Số tiền gốc */}
         <div className="space-y-1.5">
           <Label htmlFor="principal-amount">Số tiền gốc (đ) *</Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="principal-amount"
               type="text"
@@ -589,12 +589,9 @@ export function DebtDialog({
               value={formattedPrincipal}
               onChange={handlePrincipalChange}
               disabled={isInterestDebt && hasPaymentsEffective}
-              className="flex h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+              className="h-12 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground"
             />
-            <span className="absolute right-3.5 top-3 text-sm font-semibold text-muted-foreground pointer-events-none">
-              VND
-            </span>
-          </div>
+          </MoneyInputFrame>
           {errors.principal && <p className="text-xs text-destructive">{errors.principal.message}</p>}
         </div>
 
@@ -630,29 +627,28 @@ export function DebtDialog({
 
                 {selectedAccount && (
                   <div
-                    className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                    className={`grid min-w-0 grid-cols-1 gap-2 p-2.5 rounded-xl border text-xs sm:grid-cols-2 sm:items-center ${
                       isInsufficientBalance
                         ? 'bg-destructive/10 border-destructive/30 text-destructive'
                         : 'bg-muted/40 border-border/60 text-muted-foreground'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex w-full min-w-0 items-start gap-1.5">
                       <Wallet className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">
-                        Số dư hiện tại:{' '}
-                        <strong className="text-foreground">{formatCurrency(selectedAccountBalance)}</strong>
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        Số dư hiện tại: <strong className="text-foreground [overflow-wrap:anywhere]">{formatCurrency(selectedAccountBalance)}</strong>
                       </span>
                     </div>
                     {initialCashFlowAmount > 0 && (
-                      <span className="shrink-0 font-medium">
+                      <span className="min-w-0 max-w-full [overflow-wrap:anywhere] font-medium sm:text-right">
                         Sau tạo:{' '}
                         <strong
                           className={
-                            isInsufficientBalance
+                            `${isInsufficientBalance
                               ? 'text-destructive'
                               : isBorrowed
                                 ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-amber-600 dark:text-amber-400'
+                                : 'text-amber-600 dark:text-amber-400'} break-all`
                           }
                         >
                           {formatCurrency(projectedBalance)}
@@ -665,10 +661,10 @@ export function DebtDialog({
                 {isInsufficientBalance && (
                   <div
                     role="alert"
-                    className="p-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-start gap-2"
+                    className="min-w-0 p-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-start gap-2"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                       Số dư nguồn tiền "{selectedAccount?.name}" không đủ để cho vay{' '}
                       {formatCurrency(initialCashFlowAmount)} (hiện có {formatCurrency(selectedAccountBalance)}).
                     </span>
@@ -684,7 +680,7 @@ export function DebtDialog({
           <Label htmlFor="paid-amount">
             {selectedKind === 'borrowed' ? 'Đã trả trước đó (đ)' : 'Đã thu trước đó (đ)'}
           </Label>
-          <div className="relative">
+          <MoneyInputFrame>
             <input
               id="paid-amount"
               type="text"
@@ -693,12 +689,9 @@ export function DebtDialog({
               value={formattedPaid}
               onChange={handlePaidChange}
               disabled={isInterestDebt}
-              className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-base font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+              className="h-11 py-2 text-base font-semibold text-foreground placeholder:text-muted-foreground"
             />
-            <span className="absolute right-3.5 top-2.5 text-sm font-semibold text-muted-foreground pointer-events-none">
-              VND
-            </span>
-          </div>
+            </MoneyInputFrame>
           {errors.paidAmount && <p className="text-xs text-destructive">{errors.paidAmount.message}</p>}
         </div>
 

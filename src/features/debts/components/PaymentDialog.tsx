@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Account, Debt } from '@shared/types'
+import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { useAuthStore } from '@/stores/auth'
 import { debtsService } from '../services/debts'
 import { allocatePayment, formatCurrency, getDebtOutstanding, isValidVnDate, toVnDate, type DebtLedgerEvent, type DebtPaymentAllocation } from '@/lib/finance'
@@ -111,6 +113,16 @@ export function PaymentDialog({
           .then((loaded) => setEvents(loaded))
           .catch(() => setEvents([]))
       }
+
+      if (nextMode === 'settle') {
+        setPayAmount(remaining)
+        setFormattedPay(remaining > 0 ? formatVndInput(remaining) : '')
+        setNote('')
+      } else {
+        setPayAmount(0)
+        setFormattedPay('')
+        setNote('')
+      }
     }
   }, [isOpen, debt, initialMode, resolvedDefaultAccountId, user?.uid])
 
@@ -151,7 +163,7 @@ export function PaymentDialog({
     if (nextMode === 'settle') {
       setPayAmount(currentRemaining)
       setFormattedPay(
-        currentRemaining > 0 ? new Intl.NumberFormat('vi-VN').format(currentRemaining) : ''
+        currentRemaining > 0 ? formatVndInput(currentRemaining) : ''
       )
     } else {
       setPayAmount(0)
@@ -160,23 +172,22 @@ export function PaymentDialog({
   }
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value.replace(/\D/g, '')
     setErrorMessage('')
-    if (!rawVal) {
+    const num = parseVndInput(e.target.value)
+    if (!num) {
       setPayAmount(0)
       setFormattedPay('')
       return
     }
-    const num = parseInt(rawVal, 10)
     setPayAmount(num)
-    setFormattedPay(new Intl.NumberFormat('vi-VN').format(num))
+    setFormattedPay(formatVndInput(num))
   }
 
   const handleQuickPay = (val: number) => {
     setErrorMessage('')
     const next = Math.min(currentRemaining, payAmount + val)
     setPayAmount(next)
-    setFormattedPay(new Intl.NumberFormat('vi-VN').format(next))
+    setFormattedPay(formatVndInput(next))
   }
 
   const validateForm = (): string | null => {
@@ -455,7 +466,7 @@ export function PaymentDialog({
                   Tất toán ({formatCurrency(currentRemaining)})
                 </button>
               </div>
-              <div className="relative">
+                <MoneyInputFrame>
                 <input
                   id="pay-amount"
                   type="text"
@@ -464,12 +475,9 @@ export function PaymentDialog({
                   value={formattedPay}
                   onChange={handleAmountChange}
                   autoFocus
-                  className="flex h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+                    className="h-12 py-2 text-lg font-bold text-foreground placeholder:text-muted-foreground"
                 />
-                <span className="absolute right-3.5 top-3 text-sm font-semibold text-muted-foreground pointer-events-none">
-                  VND
-                </span>
-              </div>
+                </MoneyInputFrame>
 
               {/* Quick chips */}
               <div className="flex flex-wrap gap-1.5 pt-1">

@@ -18,12 +18,16 @@ import { formatCurrency, evaluateDebtStatus, calculateAccountBalance } from '@/l
 import { HandCoins, Plus, ArrowUpRight, ArrowDownLeft, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Account, Debt, Transaction } from '@shared/types'
+import { useSearchParams } from 'react-router-dom'
+import { Input } from '@/components/ui/input'
 
 type DebtFilterTab = 'all' | 'lent' | 'borrowed' | 'overdue' | 'unsettled' | 'settled'
 
 const DEBTS_PAGE_SIZE = 10
 
 export function DebtsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const navigate = useNavigate()
   const [debts, setDebts] = React.useState<Debt[]>([])
@@ -173,6 +177,8 @@ export function DebtsPage() {
   const filteredDebts = React.useMemo(
     () =>
       debts.filter((d) => {
+        const query = searchQuery.trim().toLocaleLowerCase('vi')
+        if (query && !`${d.personName} ${d.content}`.toLocaleLowerCase('vi').includes(query)) return false
         const { status } = evaluateDebtStatus(d)
         const isSettled = status === 'settled'
 
@@ -183,8 +189,16 @@ export function DebtsPage() {
         if (activeTab === 'settled') return isSettled
         return true
       }),
-    [debts, activeTab]
+    [debts, activeTab, searchQuery]
   )
+
+  const updateSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value.trim()) next.set('q', value.trim())
+    else next.delete('q')
+    setSearchParams(next)
+    setCurrentPage(1)
+  }
 
   React.useEffect(() => {
     setCurrentPage(1)
@@ -322,6 +336,7 @@ export function DebtsPage() {
           </div>
 
           {/* Filter Tabs */}
+          <Input type="search" aria-label="Tìm khoản nợ" placeholder="Tìm theo người hoặc nội dung khoản nợ…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
           <FilterPills
             selected={activeTab}
             onSelect={setActiveTab}

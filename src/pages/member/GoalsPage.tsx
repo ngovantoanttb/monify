@@ -17,12 +17,16 @@ import { Target, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Goal } from '@shared/types'
 import type { GoalFormValues } from '@/features/goals/schemas/goalSchema'
+import { useSearchParams } from 'react-router-dom'
+import { Input } from '@/components/ui/input'
 
 type GoalFilterTab = 'all' | 'active' | 'completed'
 
 const GOALS_PAGE_SIZE = 10
 
 export function GoalsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const [goals, setGoals] = React.useState<Goal[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -120,13 +124,22 @@ export function GoalsPage() {
   const filteredGoals = React.useMemo(
     () =>
       goals.filter((g) => {
+        if (!g.name.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi'))) return false
         const isCompleted = g.savedAmount >= g.targetAmount
         if (activeTab === 'active') return !isCompleted
         if (activeTab === 'completed') return isCompleted
         return true
       }),
-    [goals, activeTab]
+    [goals, activeTab, searchQuery]
   )
+
+  const updateSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value.trim()) next.set('q', value.trim())
+    else next.delete('q')
+    setSearchParams(next)
+    setCurrentPage(1)
+  }
 
   React.useEffect(() => {
     setCurrentPage(1)
@@ -240,6 +253,7 @@ export function GoalsPage() {
           )}
 
           {/* Filter Tabs */}
+          <Input type="search" aria-label="Tìm mục tiêu" placeholder="Tìm theo tên mục tiêu…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
           <FilterPills
             selected={activeTab}
             onSelect={setActiveTab}

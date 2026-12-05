@@ -11,8 +11,12 @@ import { Plus, Tags } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Category, CategoryType } from '@shared/types'
 import type { CategoryFormValues } from '@/features/categories/schemas/categorySchema'
+import { useSearchParams } from 'react-router-dom'
+import { Input } from '@/components/ui/input'
 
 export function CategoriesPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const [categories, setCategories] = React.useState<Category[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -38,7 +42,13 @@ export function CategoriesPage() {
     loadCategories()
   }, [loadCategories])
 
-  const filteredCategories = categories.filter((c) => c.type === activeTab)
+  const filteredCategories = categories.filter((c) => c.type === activeTab && c.name.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi')))
+  const updateSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value.trim()) next.set('q', value.trim())
+    else next.delete('q')
+    setSearchParams(next)
+  }
 
   const handleCreateOrUpdate = async (values: CategoryFormValues) => {
     if (!user?.uid) return
@@ -114,6 +124,7 @@ export function CategoriesPage() {
       </div>
 
       {/* Category List */}
+      <Input type="search" aria-label="Tìm danh mục" placeholder="Tìm theo tên danh mục…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-3.5">
           <Skeleton className="h-16 rounded-xl" />

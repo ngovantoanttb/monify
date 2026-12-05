@@ -11,6 +11,7 @@ import type { SavingsPlan } from '@shared/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
+import { useSearchParams } from 'react-router-dom'
 
 function parseMoney(value: string): number {
   return parseVndInput(value)
@@ -36,6 +37,8 @@ function payoutLabel(value: SavingsPlan['interestPayout']): string {
 }
 
 export function SavingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const [plans, setPlans] = React.useState<SavingsPlan[]>([])
   const [planName, setPlanName] = React.useState('')
@@ -54,8 +57,16 @@ export function SavingsPage() {
   const [schedulePages, setSchedulePages] = React.useState<Record<string, number>>({})
   const plansPerPage = 5
   const scheduleRowsPerPage = 6
-  const totalPlansPages = Math.max(1, Math.ceil(plans.length / plansPerPage))
-  const visiblePlans = plans.slice((plansPage - 1) * plansPerPage, plansPage * plansPerPage)
+  const filteredPlans = plans.filter((plan) => plan.name.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi')))
+  const totalPlansPages = Math.max(1, Math.ceil(filteredPlans.length / plansPerPage))
+  const visiblePlans = filteredPlans.slice((plansPage - 1) * plansPerPage, plansPage * plansPerPage)
+  const updateSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value.trim()) next.set('q', value.trim())
+    else next.delete('q')
+    setSearchParams(next)
+    setPlansPage(1)
+  }
 
   React.useEffect(() => {
     if (!user?.uid) return
@@ -228,6 +239,7 @@ export function SavingsPage() {
             <CardTitle className="text-base">Kế hoạch đã lưu</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
+            <Input type="search" aria-label="Tìm kế hoạch tiết kiệm" placeholder="Tìm theo tên kế hoạch…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
             {visiblePlans.map((plan) => {
               const planInput = {
                 initialDeposit: plan.initialDeposit,

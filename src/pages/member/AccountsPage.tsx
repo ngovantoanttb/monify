@@ -14,8 +14,12 @@ import { Plus, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Account, Transaction } from '@shared/types'
 import type { AccountFormValues } from '@/features/accounts/schemas/accountSchema'
+import { useSearchParams } from 'react-router-dom'
+import { Input } from '@/components/ui/input'
 
 export function AccountsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const { defaultAccountId, loadSettings, setDefaultAccountId } = useUserSettingsStore()
   const [accounts, setAccounts] = React.useState<Account[]>([])
@@ -109,6 +113,13 @@ export function AccountsPage() {
     return Object.values(accountBalances).reduce((sum, b) => sum + b, 0)
   }, [accountBalances])
   const userManagedAccounts = accounts.filter((account) => !account.managedBy)
+  const visibleAccounts = userManagedAccounts.filter((account) => `${account.name} ${account.type}`.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi')))
+  const updateSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value.trim()) next.set('q', value.trim())
+    else next.delete('q')
+    setSearchParams(next)
+  }
 
   return (
     <div className="space-y-6">
@@ -135,6 +146,7 @@ export function AccountsPage() {
       </div>
 
       {/* Account List */}
+      <Input type="search" aria-label="Tìm tài khoản và ví" placeholder="Tìm theo tên tài khoản hoặc ví…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <Skeleton className="h-36 rounded-xl" />
@@ -154,7 +166,7 @@ export function AccountsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {userManagedAccounts.map((acc) => (
+          {visibleAccounts.map((acc) => (
             <AccountCard
               key={acc.id}
               account={acc}

@@ -17,10 +17,14 @@ import { Plus, WalletCards } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Category, Budget, Transaction } from '@shared/types'
 import type { BudgetFormValues } from '@/features/budgets/schemas/budgetSchema'
+import { useSearchParams } from 'react-router-dom'
+import { Input } from '@/components/ui/input'
 
 type BudgetFilterTab = 'all' | 'budgeted' | 'attention' | 'unbudgeted'
 
 export function BudgetsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const { year, month } = useViewPeriodStore()
 
@@ -180,6 +184,7 @@ export function BudgetsPage() {
 
   // Lọc danh mục theo tab hiện tại
   const displayedCategories = expenseCategories.filter((cat) => {
+    if (!cat.name.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi'))) return false
     const b = budgetByCategoryId[cat.id]
     const spent = spentByCategory[cat.id] || 0
     const limit = b?.amount || 0
@@ -197,6 +202,12 @@ export function BudgetsPage() {
     }
     return true
   })
+  const updateSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value.trim()) next.set('q', value.trim())
+    else next.delete('q')
+    setSearchParams(next)
+  }
 
   return (
     <div className="space-y-5 pb-16 md:pb-6">
@@ -244,6 +255,7 @@ export function BudgetsPage() {
           <BudgetSummaryCard {...summaryStats} />
 
           {/* Filter Tabs */}
+          <Input type="search" aria-label="Tìm ngân sách" placeholder="Tìm theo tên danh mục…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
           <FilterPills
             scrollable
             selected={activeTab}

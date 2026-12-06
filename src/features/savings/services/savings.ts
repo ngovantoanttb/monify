@@ -2,6 +2,8 @@ import { auth, database } from '@/lib/firebase/client'
 import { get, push, ref, remove, set, update, serverTimestamp, runTransaction } from 'firebase/database'
 import type { Account, SavingsPlan, SavingsDepositTiming, SavingsDayCountBasis, SavingsInterestPayout } from '@shared/types'
 import { calculateAccountBalance } from '@/lib/finance'
+import { calculateDailyWalletYield, type DailyWalletTransaction } from '@/lib/finance/savings'
+import { toVnDate } from '@/lib/finance/debtInterest'
 
 export interface DailyWallet {
   id: string
@@ -57,6 +59,70 @@ function mapPlan(id: string, value: Record<string, unknown>): SavingsPlan {
 }
 
 export const savingsService = {
+  /** Persist completed-day interest before balances are read by report or wallet pages. */
+  async ensureDailyWalletInterestRecorded(uid: string, today: string = toVnDate(Date.now())): Promise<void> {
+    assertAuthorizedUid(uid)
+    const wallets = await savingsService.getDailyWallets(uid)
+    if (wallets.length === 0) return
+
+    const transactionsSnapshot = await get(ref(database, `financial/${uid}/transactions`))
+    const yesterday = new Date(`${today}T00:00:00+07:00`)
+    yesterday.setDate(yesterday.getDate() - 1)
+    const completedThrough = toVnDate(yesterday.getTime())
+
+    for (const wallet of wallets) {
+      const flows: DailyWalletTransaction[] = []
+      const existingInterestIds = new Set<string>()
+      transactionsSnapshot.forEach((child) => {
+        const value = child.val() as Record<string, unknown> | null
+        if (child.key?.startsWith(`dailyWalletInterest_${wallet.id}_`)) {
+          existingInterestIds.add(child.key)
+        }
+        if (!value || value.type !== 'transfer') return
+        const accountId = String(value.accountId || '')
+        const toAccountId = typeof value.toAccountId === 'string' ? value.toAccountId : ''
+        if (accountId !== wallet.accountId && toAccountId !== wallet.accountId) return
+        flows.push({
+          id: child.key!,
+          date: toVnDate(Number(value.date || 0)),
+          type: toAccountId === wallet.accountId ? 'deposit' : 'withdrawal',
+          amount: Number(value.amount || 0),
+        })
+      })
+
+      const through = wallet.archived && wallet.closedDate && wallet.closedDate < completedThrough
+        ? wallet.closedDate
+        : wallet.endDate < completedThrough ? wallet.endDate : completedThrough
+      if (through < wallet.startDate) continue
+
+      const accrued = calculateDailyWalletYield({
+        openingBalance: 0,
+        annualRatePercent: wallet.annualRatePercent,
+        startDate: wallet.startDate,
+        endDate: through,
+        transactions: flows,
+      })
+      if (accrued.error) {
+        throw new Error(`Không thể tính lãi cho túi "${wallet.name}": ${accrued.error}`)
+      }
+      for (const entry of accrued.dailyInterestEntries || []) {
+        const transactionId = `dailyWalletInterest_${wallet.id}_${entry.date}`
+        if (existingInterestIds.has(transactionId)) continue
+        try {
+          await savingsService.recordDailyWalletInterest(uid, wallet.id, wallet.accountId, entry.date, entry.amount)
+          existingInterestIds.add(transactionId)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : ''
+          throw new Error(
+            message
+              ? `Không thể ghi nhận lãi cho túi "${wallet.name}" ngày ${entry.date}: ${message}`
+              : `Không thể ghi nhận lãi cho túi "${wallet.name}" ngày ${entry.date}.`
+          )
+        }
+      }
+    }
+  },
+
   async recordDailyWalletInterest(uid: string, walletId: string, accountId: string, date: string, amount: number): Promise<void> {
     assertAuthorizedUid(uid)
     if (!Number.isSafeInteger(amount) || amount <= 0) return
@@ -128,7 +194,7 @@ export const savingsService = {
     await update(ref(database, `financial/${uid}`), {
       [`dailyWallets/${walletId}`]: { name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, endDate: input.endDate, createdAt: now, updatedAt: now },
       [`accounts/${accountId}`]: { name: account.name, type: account.type, openingBalance: 0, note: account.note, managedBy: 'dailyWallet', createdAt: now, updatedAt: now },
-      [`transactions/${transactionRef.key}`]: { type: 'transfer', amount: Math.round(input.initialAmount), date: new Date(`${input.startDate}T${new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })}:00+07:00`).getTime(), accountId: input.sourceAccountId, toAccountId: accountId, note: `Nạp ban đầu vào ${name} · Túi Thần Tài`, createdAt: now, updatedAt: now },
+      [`transactions/${transactionRef.key}`]: { type: 'transfer', amount: Math.round(input.initialAmount), date: new Date(`${input.startDate}T${new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}:00+07:00`).getTime(), accountId: input.sourceAccountId, toAccountId: accountId, note: `Nạp ban đầu vào ${name} · Túi Thần Tài`, createdAt: now, updatedAt: now },
     })
     return { wallet, account, initialTransactionId: transactionRef.key! }
   },

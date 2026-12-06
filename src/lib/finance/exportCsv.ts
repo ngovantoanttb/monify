@@ -5,10 +5,14 @@ import {
   calculateSavingsRate,
   calculateTotalExpense,
   calculateTotalIncome,
+  DEBT_CASH_FLOW_LABELS,
   evaluateBudgetStatus,
   evaluateDebtStatus,
+  filterRegularTransactions,
   evaluateGoalProgress,
   formatCurrency,
+  getDebtCashFlowKind,
+  summarizeDebtCashFlows,
 } from './index'
 import {
   ACCOUNT_TYPE_LABELS,
@@ -58,18 +62,26 @@ export function exportTransactionsToCsv(
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
   const accountMap = new Map(accounts.map((a) => [a.id, a]))
   const exportedAt = options.exportedAt ?? Date.now()
+  const balanceSourceTransactions = options.allTransactions ?? transactions
+  const totalCurrentBalance = accounts.reduce(
+    (total, account) =>
+      total + calculateAccountBalance(account.openingBalance, account.id, balanceSourceTransactions),
+    0
+  )
 
-  const totalIncome = calculateTotalIncome(transactions)
-  const totalExpense = calculateTotalExpense(transactions)
-  const totalTransfer = transactions
-    .filter((t) => t.type === 'transfer')
-    .reduce((sum, t) => sum + Math.round(t.amount), 0)
+  const regularTransactions = filterRegularTransactions(transactions)
+  const totalIncome = calculateTotalIncome(regularTransactions)
+  const totalExpense = calculateTotalExpense(regularTransactions)
+  const cashIncome = calculateTotalIncome(transactions)
+  const cashExpense = calculateTotalExpense(transactions)
+  const netCashFlow = calculateNetBalance(cashIncome, cashExpense)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRatePct = Math.round(calculateSavingsRate(totalIncome, netSavings) * 1000) / 10
 
-  const incomeCount = transactions.filter((t) => t.type === 'income').length
-  const expenseCount = transactions.filter((t) => t.type === 'expense').length
+  const incomeCount = regularTransactions.filter((t) => t.type === 'income').length
+  const expenseCount = regularTransactions.filter((t) => t.type === 'expense').length
   const transferCount = transactions.filter((t) => t.type === 'transfer').length
+  const debtCashFlows = summarizeDebtCashFlows(transactions)
 
   const lines: string[] = []
 
@@ -90,14 +102,19 @@ export function exportTransactionsToCsv(
   lines.push(csvRow(['Chỉ tiêu', 'Giá trị', 'Đơn vị / Ghi chú', 'Hiển thị']))
   lines.push(csvRow(['Tổng thu nhập', totalIncome, 'VND', formatCurrency(totalIncome)]))
   lines.push(csvRow(['Tổng chi tiêu', totalExpense, 'VND', formatCurrency(totalExpense)]))
-  lines.push(csvRow(['Tổng chuyển ví', totalTransfer, 'VND', formatCurrency(totalTransfer)]))
+  lines.push(csvRow(['DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)']))
+  for (const kind of ['lent', 'repaid', 'collected', 'borrowed', 'other'] as const) {
+    const total = debtCashFlows[kind]
+    lines.push(csvRow([DEBT_CASH_FLOW_LABELS[kind], total.amount, `${total.count} giao dịch`, formatCurrency(total.amount)]))
+  }
   lines.push(csvRow(['Tiết kiệm ròng (Thu - Chi)', netSavings, 'VND', formatSignedCurrency(netSavings)]))
   lines.push(csvRow(['Tỷ lệ tiết kiệm', `${savingsRatePct}%`, '% trên tổng thu nhập', `${savingsRatePct}%`]))
+  lines.push(csvRow(['Tổng số dư hiện tại', totalCurrentBalance, `${accounts.length} ví`, formatCurrency(totalCurrentBalance)]))
   lines.push(
     csvRow([
       'Tổng số giao dịch',
       transactions.length,
-      `Thu: ${incomeCount} | Chi: ${expenseCount} | Chuyển ví: ${transferCount}`,
+      `Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount}`,
       `${transactions.length} giao dịch`,
     ])
   )
@@ -107,7 +124,7 @@ export function exportTransactionsToCsv(
   const expenseByCat = new Map<string, { amount: number; count: number }>()
   const incomeByCat = new Map<string, { amount: number; count: number }>()
 
-  for (const tx of transactions) {
+  for (const tx of regularTransactions) {
     if (tx.type === 'expense') {
       const key = tx.categoryId || 'uncategorized'
       const prev = expenseByCat.get(key) || { amount: 0, count: 0 }
@@ -150,9 +167,6 @@ export function exportTransactionsToCsv(
 
   // IV. Tổng hợp tài khoản / ví
   if (accounts.length > 0) {
-    const balanceSourceTxs = options.allTransactions ?? transactions
-    let totalCurrentBalance = 0
-
     lines.push(csvRow(['IV. TỔNG HỢP TÀI KHOẢN / VÍ']))
     lines.push(
       csvRow([
@@ -187,8 +201,7 @@ export function exportTransactionsToCsv(
         }
       }
 
-      const currentBalance = calculateAccountBalance(acc.openingBalance, acc.id, balanceSourceTxs)
-      totalCurrentBalance += currentBalance
+      const currentBalance = calculateAccountBalance(acc.openingBalance, acc.id, balanceSourceTransactions)
 
       lines.push(
         csvRow([
@@ -243,7 +256,7 @@ export function exportTransactionsToCsv(
 
     const sortedBudgets = [...options.budgets].sort((a, b) => b.month.localeCompare(a.month))
     for (const b of sortedBudgets) {
-      const spent = allTxsForBudget
+      const spent = filterRegularTransactions(allTxsForBudget)
         .filter((t) => {
           if (t.type !== 'expense' || t.categoryId !== b.categoryId) return false
           const d = new Date(t.date)
@@ -369,12 +382,18 @@ export function exportTransactionsToCsv(
 
       let typeStr = 'Chi tiêu'
       let netFlow = -Math.round(tx.amount)
+      const debtKind = getDebtCashFlowKind(tx)
+      if (debtKind) {
+        typeStr = DEBT_CASH_FLOW_LABELS[debtKind]
+      }
       if (tx.type === 'income') {
-        typeStr = 'Thu nhập'
+        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Thu nhập'
         netFlow = Math.round(tx.amount)
       } else if (tx.type === 'transfer') {
-        typeStr = 'Chuyển ví'
+        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Chuyển ví'
         netFlow = 0
+      } else if (!debtKind) {
+        typeStr = 'Chi tiêu'
       }
 
       const categoryName = tx.categoryId
@@ -410,15 +429,15 @@ export function exportTransactionsToCsv(
         '',
         `${transactions.length} GD`,
         '',
-        netSavings,
-        `Thu: ${formatCurrency(totalIncome)}`,
-        `Chi: ${formatCurrency(totalExpense)}`,
+        netCashFlow,
+        `Thu: ${formatCurrency(cashIncome)}`,
+        `Chi: ${formatCurrency(cashExpense)}`,
         '',
         '',
         '',
-        formatCurrency(netSavings),
-        formatSignedCurrency(netSavings),
-        netSavings,
+        formatCurrency(netCashFlow),
+        formatSignedCurrency(netCashFlow),
+        netCashFlow,
       ])
     )
   }

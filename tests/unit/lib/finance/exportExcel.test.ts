@@ -152,6 +152,36 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(sheet2).toContain('TỔNG CỘNG')
   })
 
+  it('tách số liệu công nợ khỏi tổng thu chi và phân loại giao dịch trong Excel', () => {
+    const date = new Date('2026-12-01T10:00:00Z').getTime()
+    const debtTransactions: Transaction[] = [
+      { id: 'expense', type: 'expense', amount: 100, date, accountId: 'acc_wallet', categoryId: 'cat_food', createdAt: 1, updatedAt: 1 },
+      { id: 'income', type: 'income', amount: 300, date, accountId: 'acc_wallet', categoryId: 'cat_salary', createdAt: 1, updatedAt: 1 },
+      { id: 'lent', type: 'expense', amount: 500, date, accountId: 'acc_wallet', categoryId: 'cat_food', note: '[Cho vay] B', createdAt: 1, updatedAt: 1 },
+      { id: 'repaid', type: 'expense', amount: 200, date, accountId: 'acc_wallet', categoryId: 'cat_food', debtId: 'd1', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
+      { id: 'collected', type: 'income', amount: 250, date, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
+      { id: 'borrowed', type: 'income', amount: 400, date, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Vay tiền] A', createdAt: 1, updatedAt: 1 },
+    ]
+    const files = readZipEntries(exportFinancialReportToXlsx(debtTransactions, categories, accounts))
+    const sheet1 = files['xl/worksheets/sheet1.xml']!
+    const sheet2 = files['xl/worksheets/sheet2.xml']!
+    const getSummaryRow = (label: string) =>
+      sheet1.match(new RegExp(`<row r="\\d+"[^>]*>.*?<t xml:space="preserve">${label}</t>.*?</row>`))?.[0]
+
+    expect(getSummaryRow('Tổng thu nhập')).toContain('<v>300</v>')
+    expect(getSummaryRow('Tổng chi tiêu')).toContain('<v>100</v>')
+    expect(getSummaryRow('Tổng số dư hiện tại')).toContain('<v>1000150</v>')
+    expect(sheet1).not.toContain('Tổng chuyển ví')
+    expect(getSummaryRow('Cho vay')).toContain('<v>500</v>')
+    expect(getSummaryRow('Đã trả nợ')).toContain('<v>200</v>')
+    expect(getSummaryRow('Thu hồi cho vay')).toContain('<v>250</v>')
+    expect(getSummaryRow('Vay nhận')).toContain('<v>400</v>')
+    expect(sheet2).toContain('Cho vay')
+    expect(sheet2).toContain('Trả nợ')
+    expect(sheet2).toContain('Thu hồi cho vay')
+    expect(sheet2).toContain('Vay nhận')
+  })
+
   it('bao phủ nhánh trống, không phân loại, fallback, chuyển ví, ngân sách, mục tiêu, công nợ và escape XML', () => {
     const mixedCategories: Category[] = [
       ...categories,

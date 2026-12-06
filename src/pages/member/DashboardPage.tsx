@@ -24,7 +24,6 @@ import {
   calculateSavingsRate,
   calculateAccountBalance,
   filterRegularTransactions,
-  isDebtTransaction,
   formatCurrency,
   getMonthInterval,
   formatBudgetId,
@@ -37,7 +36,6 @@ export function DashboardPage() {
   const { year, month } = useViewPeriodStore()
 
   const [isLoading, setIsLoading] = React.useState(true)
-  const [excludeDebts, setExcludeDebts] = React.useState(false)
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [activeDailyWalletAccountIds, setActiveDailyWalletAccountIds] = React.useState<string[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
@@ -69,6 +67,9 @@ export function DashboardPage() {
         if (h.transactionId) {
           linkedTxIds.add(h.transactionId)
         }
+        if (h.interestTransactionId) {
+          linkedTxIds.add(h.interestTransactionId)
+        }
       })
 
       setAccounts(accs)
@@ -93,25 +94,16 @@ export function DashboardPage() {
     loadDashboardData()
   }, [loadDashboardData])
 
-  // Giao dịch dùng cho thống kê thu/chi trên Dashboard (mặc định bao gồm giao dịch công nợ)
+  // Giao dịch dùng cho thống kê thu/chi & ngân sách trên Dashboard (không tính công nợ)
   const analyticsTransactions = React.useMemo(
-    () => (excludeDebts ? filterRegularTransactions(transactions, debtTransactionIds) : transactions),
-    [excludeDebts, transactions, debtTransactionIds]
+    () => filterRegularTransactions(transactions, debtTransactionIds),
+    [transactions, debtTransactionIds]
   )
 
   // Lọc giao dịch trong tháng đang chọn
   const monthInterval = getMonthInterval(year, month)
-  const currentMonthAllTransactions = transactions.filter(
-    (t) => t.date >= monthInterval.start.getTime() && t.date <= monthInterval.end.getTime()
-  )
   const currentMonthTransactions = analyticsTransactions.filter(
     (t) => t.date >= monthInterval.start.getTime() && t.date <= monthInterval.end.getTime()
-  )
-
-  const hiddenDebtTxCount = React.useMemo(
-    () =>
-      currentMonthAllTransactions.filter((t) => isDebtTransaction(t, debtTransactionIds)).length,
-    [currentMonthAllTransactions, debtTransactionIds]
   )
 
   const totalIncome = calculateTotalIncome(currentMonthTransactions)
@@ -193,56 +185,19 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header with Scope Toggle & Month Selector */}
+      {/* Top Header with Month Selector */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Tổng quan tài chính</h1>
           <p className="text-sm text-muted-foreground">
-            {excludeDebts
-              ? 'Chỉ tính giao dịch thu/chi riêng (không tính công nợ)'
-              : 'Tính toàn bộ giao dịch thu/chi bao gồm công nợ'}
+            Tổng quan thu chi thực tế, ngân sách và số dư tài khoản
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Phạm vi thống kê Dashboard"
-            className="inline-flex items-center h-10 p-1 rounded-xl bg-muted border border-border/60 shrink-0"
-          >
-            <button
-              type="button"
-              onClick={() => setExcludeDebts(false)}
-              className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
-                !excludeDebts
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Gồm công nợ
-            </button>
-            <button
-              type="button"
-              onClick={() => setExcludeDebts(true)}
-              className={`h-full px-3 rounded-md text-xs font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap ${
-                excludeDebts
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Chỉ giao dịch
-            </button>
-          </div>
-
           <MonthSelector />
         </div>
       </div>
-
-      {!isLoading && excludeDebts && hiddenDebtTxCount > 0 && (
-        <div className="px-3.5 py-2 rounded-xl bg-muted/50 border border-border/60 text-xs text-muted-foreground">
-          Đang loại trừ <strong>{hiddenDebtTxCount}</strong> giao dịch công nợ khỏi thống kê thu/chi tháng này (số dư các ví bên dưới vẫn tính đầy đủ dòng tiền thực tế).
-        </div>
-      )}
 
       {/* 4 Summary Stat Cards */}
       {isLoading ? (

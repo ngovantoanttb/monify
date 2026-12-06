@@ -171,6 +171,30 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     expect(csv).toContain('-45.000')
   })
 
+  it('tách giao dịch công nợ khỏi tổng thu chi và ghi rõ từng loại trong CSV', () => {
+    const debtTransactions: Transaction[] = [
+      { id: 'expense', type: 'expense', amount: 100, date: 1, accountId: 'acc_wallet', categoryId: 'cat_food', createdAt: 1, updatedAt: 1 },
+      { id: 'income', type: 'income', amount: 300, date: 2, accountId: 'acc_wallet', categoryId: 'cat_salary', createdAt: 1, updatedAt: 1 },
+      { id: 'lent', type: 'expense', amount: 500, date: 3, accountId: 'acc_wallet', categoryId: 'cat_food', note: '[Cho vay] B', createdAt: 1, updatedAt: 1 },
+      { id: 'repaid', type: 'expense', amount: 200, date: 4, accountId: 'acc_wallet', categoryId: 'cat_food', debtId: 'd1', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
+      { id: 'collected', type: 'income', amount: 250, date: 5, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
+      { id: 'borrowed', type: 'income', amount: 400, date: 6, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Vay tiền] A', createdAt: 1, updatedAt: 1 },
+    ]
+
+    const csv = exportTransactionsToCsv(debtTransactions, categories, accounts)
+
+    expect(csv).toContain('"Tổng thu nhập",300,"VND"')
+    expect(csv).toContain('"Tổng chi tiêu",100,"VND"')
+    expect(csv).toContain('"Tổng số dư hiện tại",51000150,"2 ví"')
+    expect(csv).not.toContain('"Tổng chuyển ví"')
+    expect(csv).toContain('"Cho vay",500,"1 giao dịch"')
+    expect(csv).toContain('"Đã trả nợ",200,"1 giao dịch"')
+    expect(csv).toContain('"Thu hồi cho vay",250,"1 giao dịch"')
+    expect(csv).toContain('"Vay nhận",400,"1 giao dịch"')
+    expect(csv).toContain('"Cho vay","Ăn uống & Cà phê",500')
+    expect(csv).toContain('"Đã trả nợ","Ăn uống & Cà phê",200')
+  })
+
   it('bao phủ nhánh trống, chưa phân loại, fallback, chuyển ví, ngân sách, mục tiêu và công nợ', () => {
     // Không có chi tiêu / thu nhập / giao dịch
     const empty = exportTransactionsToCsv([], [], [], { periodLabel: 'Trống', exportedAt: 1000 })

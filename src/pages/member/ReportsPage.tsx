@@ -6,9 +6,17 @@ import { accountsService } from '@/features/accounts/services/accounts'
 import { budgetsService } from '@/features/budgets/services/budgets'
 import { goalsService } from '@/features/goals/services/goals'
 import { debtsService } from '@/features/debts/services/debts'
+import { savingsService } from '@/features/savings/services/savings'
 import { exportTransactionsToCsv, downloadCsv } from '@/lib/finance/exportCsv'
 import { exportFinancialReportToXlsx, downloadXlsx } from '@/lib/finance/exportExcel'
-import { formatCurrency, calculateSavingsRate } from '@/lib/finance'
+import {
+  calculateSavingsRate,
+  calculateAccountBalance,
+  DEBT_CASH_FLOW_LABELS,
+  filterRegularTransactions,
+  formatCurrency,
+  summarizeDebtCashFlows,
+} from '@/lib/finance'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +32,7 @@ import {
   Percent,
   FileBarChart,
   Tag,
+  Wallet,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Transaction, Category, Account, Budget, Goal, Debt } from '@shared/types'
@@ -94,6 +103,7 @@ export function ReportsPage() {
     if (!user) return
     setIsLoading(true)
     try {
+      await savingsService.ensureDailyWalletInterestRecorded(user.uid)
       const [allTxs, cats, accs, userBudgets, userGoals, userDebts] = await Promise.all([
         transactionsService.getAllTransactions(user.uid),
         categoriesService.getCategories(user.uid),
@@ -108,8 +118,9 @@ export function ReportsPage() {
       setBudgets(userBudgets)
       setGoals(userGoals)
       setDebts(userDebts)
-    } catch {
-      toast.error('Không thể tải dữ liệu báo cáo')
+    } catch (error) {
+      const message = error instanceof Error ? error.message.trim() : ''
+      toast.error(message ? `Không thể cập nhật dữ liệu báo cáo: ${message}` : 'Không thể tải dữ liệu báo cáo')
     } finally {
       setIsLoading(false)
     }
@@ -130,8 +141,9 @@ export function ReportsPage() {
 
     const expenseByCategory: Record<string, number> = {}
     const incomeByCategory: Record<string, number> = {}
+    const regularTransactions = filterRegularTransactions(transactions)
 
-    for (const tx of transactions) {
+    for (const tx of regularTransactions) {
       if (tx.type === 'income') {
         totalIncome += tx.amount
         const catId = tx.categoryId || 'other'
@@ -153,8 +165,19 @@ export function ReportsPage() {
       savingsRate,
       expenseByCategory,
       incomeByCategory,
+      debtCashFlows: summarizeDebtCashFlows(transactions),
     }
   }, [transactions])
+
+  const totalCurrentBalance = React.useMemo(
+    () =>
+      accounts.reduce(
+        (total, account) =>
+          total + calculateAccountBalance(account.openingBalance, account.id, allTransactions),
+        0
+      ),
+    [accounts, allTransactions]
+  )
 
   const categoryMap = React.useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
 
@@ -296,16 +319,17 @@ export function ReportsPage() {
         )}
       </div>
 
-      {/* Thẻ tóm tắt 4 chỉ số */}
+      {/* Thẻ tóm tắt */}
       {isLoading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4">
+          <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4">
           {/* Tổng thu */}
           <Card className="p-4 space-y-1.5">
             <div className="flex items-center justify-between text-muted-foreground">
@@ -361,7 +385,46 @@ export function ReportsPage() {
               {Math.round(summary.savingsRate * 100)}%
             </div>
           </Card>
+
+          <Card className="p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-xs font-medium">Tổng số dư hiện tại</span>
+              <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-600 flex items-center justify-center">
+                <Wallet className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-lg md:text-xl font-bold text-cyan-600 dark:text-cyan-400">
+              {formatCurrency(totalCurrentBalance)}
+            </div>
+            <span className="text-xs text-muted-foreground">{accounts.length} ví</span>
+          </Card>
         </div>
+      )}
+
+      {!isLoading && (
+        <section className="space-y-3" aria-label="Dòng tiền công nợ">
+          <h3 className="text-sm font-semibold text-foreground">
+            Dòng tiền công nợ <span className="font-normal text-muted-foreground">(không tính vào thu nhập/chi tiêu)</span>
+          </h3>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+            {([
+              ['lent', DEBT_CASH_FLOW_LABELS.lent],
+              ['repaid', DEBT_CASH_FLOW_LABELS.repaid],
+              ['collected', DEBT_CASH_FLOW_LABELS.collected],
+              ['borrowed', DEBT_CASH_FLOW_LABELS.borrowed],
+            ] as const).map(([kind, label]) => (
+              <Card key={kind} className="p-4 space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">{label}</span>
+                <div className="text-lg font-bold text-foreground">
+                  {formatCurrency(summary.debtCashFlows[kind].amount)}
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {summary.debtCashFlows[kind].count} giao dịch
+                </span>
+              </Card>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Phân tích Chi tiêu theo Danh mục */}

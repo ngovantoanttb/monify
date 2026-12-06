@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { DashboardPage } from '@/pages/member/DashboardPage'
 
@@ -59,6 +59,10 @@ vi.mock('@/features/budgets/services/budgets', () => ({
   budgetsService: { getBudgets: vi.fn().mockResolvedValue([]) },
 }))
 
+vi.mock('@/features/savings/services/savings', () => ({
+  savingsService: { getDailyWallets: vi.fn().mockResolvedValue([]) },
+}))
+
 vi.mock('@/features/debts/services/debts', () => ({
   debtsService: {
     getDebts: vi.fn().mockResolvedValue([
@@ -93,7 +97,7 @@ describe('DashboardPage debt separation tests', () => {
     vi.clearAllMocks()
   })
 
-  it('mặc định tính toàn bộ giao dịch bao gồm công nợ; khi chuyển sang "Chỉ giao dịch" thì loại trừ công nợ nhưng vẫn giữ đúng số dư ví thực tế', async () => {
+  it('loại trừ giao dịch công nợ khỏi thống kê thu/chi, không hiển thị nút chuyển chế độ công nợ, nhưng vẫn giữ đúng số dư ví thực tế', async () => {
     render(
       <MemoryRouter>
         <DashboardPage />
@@ -101,20 +105,17 @@ describe('DashboardPage debt separation tests', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/15\.000\.000/)).toBeInTheDocument()
+      expect(screen.getByText(/10\.000\.000/)).toBeInTheDocument()
     })
 
-    // Thu nhập (gồm công nợ) = 15.000.000, Chi tiêu = 2.000.000, Số dư tháng = 13.000.000
-    expect(screen.getByText(/13\.000\.000/)).toBeInTheDocument()
-    expect(screen.queryByText(/Đang loại trừ/i)).not.toBeInTheDocument()
+    // Không hiển thị nút chuyển "Gồm công nợ" / "Chỉ giao dịch"
+    expect(screen.queryByRole('button', { name: 'Gồm công nợ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chỉ giao dịch' })).not.toBeInTheDocument()
+
+    // Thu nhập thực tế = 10.000.000, Chi tiêu = 2.000.000, Số dư tháng = 8.000.000
+    expect(screen.getByText(/8\.000\.000/)).toBeInTheDocument()
 
     // Số dư ví thực tế vẫn tính đủ (1.000.000 đầu + 10.000.000 lương - 2.000.000 chi + 5.000.000 vay = 14.000.000)
     expect(screen.getAllByText(/14\.000\.000/).length).toBeGreaterThan(0)
-
-    // Khi chuyển sang "Chỉ giao dịch" -> Tổng thu nhập trở thành 10.000.000, số dư tháng 8.000.000
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ giao dịch' }))
-    expect(screen.getByText(/10\.000\.000/)).toBeInTheDocument()
-    expect(screen.getByText(/8\.000\.000/)).toBeInTheDocument()
-    expect(screen.getByText(/Đang loại trừ/i)).toBeInTheDocument()
   })
 })

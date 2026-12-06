@@ -5,10 +5,14 @@ import {
   calculateSavingsRate,
   calculateTotalExpense,
   calculateTotalIncome,
+  DEBT_CASH_FLOW_LABELS,
   evaluateBudgetStatus,
   evaluateDebtStatus,
   evaluateGoalProgress,
+  filterRegularTransactions,
   formatCurrency,
+  getDebtCashFlowKind,
+  summarizeDebtCashFlows,
 } from './index'
 import {
   ACCOUNT_TYPE_LABELS,
@@ -369,18 +373,26 @@ export function exportFinancialReportToXlsx(
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
   const accountMap = new Map(accounts.map((a) => [a.id, a]))
   const exportedAt = options.exportedAt ?? Date.now()
+  const balanceSourceTransactions = options.allTransactions ?? transactions
+  const totalCurrentBalance = accounts.reduce(
+    (total, account) =>
+      total + calculateAccountBalance(account.openingBalance, account.id, balanceSourceTransactions),
+    0
+  )
 
-  const totalIncome = calculateTotalIncome(transactions)
-  const totalExpense = calculateTotalExpense(transactions)
-  const totalTransfer = transactions
-    .filter((t) => t.type === 'transfer')
-    .reduce((sum, t) => sum + Math.round(t.amount), 0)
+  const regularTransactions = filterRegularTransactions(transactions)
+  const totalIncome = calculateTotalIncome(regularTransactions)
+  const totalExpense = calculateTotalExpense(regularTransactions)
+  const cashIncome = calculateTotalIncome(transactions)
+  const cashExpense = calculateTotalExpense(transactions)
+  const netCashFlow = calculateNetBalance(cashIncome, cashExpense)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRate = calculateSavingsRate(totalIncome, netSavings)
 
-  const incomeCount = transactions.filter((t) => t.type === 'income').length
-  const expenseCount = transactions.filter((t) => t.type === 'expense').length
+  const incomeCount = regularTransactions.filter((t) => t.type === 'income').length
+  const expenseCount = regularTransactions.filter((t) => t.type === 'expense').length
   const transferCount = transactions.filter((t) => t.type === 'transfer').length
+  const debtCashFlows = summarizeDebtCashFlows(transactions)
 
   // ==========================================================================
   // Sheet 1: Tổng quan báo cáo (9 columns A..I)
@@ -482,14 +494,18 @@ export function exportFinancialReportToXlsx(
       textCell(`${expenseCount} giao dịch chi`, STYLE.TEXT_ZEBRA),
     ],
   })
-  s1Rows.push({
-    height: 22,
-    cells: [
-      textCell('Tổng chuyển ví', STYLE.TEXT),
-      numCell(totalTransfer, STYLE.CURRENCY_TRANSFER),
-      textCell(`${transferCount} giao dịch chuyển nội bộ`, STYLE.TEXT),
-    ],
-  })
+  addSectionTitle('DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)')
+  for (const kind of ['lent', 'repaid', 'collected', 'borrowed', 'other'] as const) {
+    const total = debtCashFlows[kind]
+    s1Rows.push({
+      height: 22,
+      cells: [
+        textCell(DEBT_CASH_FLOW_LABELS[kind], STYLE.TEXT),
+        numCell(total.amount, STYLE.CURRENCY_TRANSFER),
+        textCell(`${total.count} giao dịch công nợ`, STYLE.TEXT),
+      ],
+    })
+  }
   s1Rows.push({
     height: 22,
     cells: [
@@ -509,9 +525,17 @@ export function exportFinancialReportToXlsx(
   s1Rows.push({
     height: 22,
     cells: [
+      textCell('Tổng số dư hiện tại', STYLE.TEXT),
+      numCell(totalCurrentBalance, STYLE.CURRENCY_INCOME),
+      textCell(`${accounts.length} ví`, STYLE.TEXT),
+    ],
+  })
+  s1Rows.push({
+    height: 22,
+    cells: [
       textCell('Tổng số giao dịch', STYLE.TEXT),
       numCell(transactions.length, STYLE.INT),
-      textCell(`Thu: ${incomeCount} | Chi: ${expenseCount} | Chuyển ví: ${transferCount}`, STYLE.TEXT),
+      textCell(`Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount}`, STYLE.TEXT),
     ],
   })
 
@@ -521,7 +545,7 @@ export function exportFinancialReportToXlsx(
   const expenseByCat = new Map<string, { amount: number; count: number }>()
   const incomeByCat = new Map<string, { amount: number; count: number }>()
 
-  for (const tx of transactions) {
+  for (const tx of regularTransactions) {
     if (tx.type === 'expense') {
       const key = tx.categoryId || 'uncategorized'
       const prev = expenseByCat.get(key) || { amount: 0, count: 0 }
@@ -623,9 +647,6 @@ export function exportFinancialReportToXlsx(
 
   // IV. Tổng hợp tài khoản / ví
   if (accounts.length > 0) {
-    const balanceSourceTxs = options.allTransactions ?? transactions
-    let totalCurrentBalance = 0
-
     addSectionTitle('IV. TỔNG HỢP TÀI KHOẢN / VÍ')
     s1Rows.push({
       height: 24,
@@ -661,8 +682,7 @@ export function exportFinancialReportToXlsx(
         }
       }
 
-      const currentBalance = calculateAccountBalance(acc.openingBalance, acc.id, balanceSourceTxs)
-      totalCurrentBalance += currentBalance
+      const currentBalance = calculateAccountBalance(acc.openingBalance, acc.id, balanceSourceTransactions)
 
       s1Rows.push({
         height: 21,
@@ -717,7 +737,7 @@ export function exportFinancialReportToXlsx(
     const sortedBudgets = [...options.budgets].sort((a, b) => b.month.localeCompare(a.month))
     sortedBudgets.forEach((b, idx) => {
       const zebra = idx % 2 === 1
-      const spent = allTxsForBudget
+      const spent = filterRegularTransactions(allTxsForBudget)
         .filter((t) => {
           if (t.type !== 'expense' || t.categoryId !== b.categoryId) return false
           const d = new Date(t.date)
@@ -883,19 +903,25 @@ export function exportFinancialReportToXlsx(
       let netFlow = -Math.round(tx.amount)
       let netStyle: StyleId = STYLE.NET_NEG
       let typeBadgeStyle: StyleId = STYLE.STATUS_ERR
+      const debtKind = getDebtCashFlowKind(tx)
+      if (debtKind) {
+        typeStr = DEBT_CASH_FLOW_LABELS[debtKind]
+      }
 
       if (tx.type === 'income') {
-        typeStr = 'Thu nhập'
+        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Thu nhập'
         amountStyle = STYLE.CURRENCY_INCOME
         netFlow = Math.round(tx.amount)
         netStyle = STYLE.NET_POS
         typeBadgeStyle = STYLE.STATUS_OK
       } else if (tx.type === 'transfer') {
-        typeStr = 'Chuyển ví'
+        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Chuyển ví'
         amountStyle = STYLE.CURRENCY_TRANSFER
         netFlow = 0
         netStyle = STYLE.NET_ZERO
         typeBadgeStyle = STYLE.STATUS_INFO
+      } else if (!debtKind) {
+        typeStr = 'Chi tiêu'
       }
 
       const categoryName = tx.categoryId
@@ -939,9 +965,9 @@ export function exportFinancialReportToXlsx(
             textCell('', STYLE.TOTAL_LABEL),
             textCell(`${transactions.length} GD`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
-            textCell(`Thu: ${formatCurrency(totalIncome)}`, STYLE.TOTAL_TEXT),
-            numCell(netSavings, STYLE.TOTAL_CURRENCY),
-            textCell(`Chi: ${formatCurrency(totalExpense)}`, STYLE.TOTAL_LABEL),
+            textCell(`Thu: ${formatCurrency(cashIncome)}`, STYLE.TOTAL_TEXT),
+            numCell(netCashFlow, STYLE.TOTAL_CURRENCY),
+            textCell(`Chi: ${formatCurrency(cashExpense)}`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
@@ -951,9 +977,9 @@ export function exportFinancialReportToXlsx(
             textCell('', STYLE.TOTAL_LABEL),
             textCell(`${transactions.length} GD`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
-            textCell(`Thu: ${formatCurrency(totalIncome)}`, STYLE.TOTAL_TEXT),
-            numCell(netSavings, STYLE.TOTAL_CURRENCY),
-            textCell(`Chi: ${formatCurrency(totalExpense)}`, STYLE.TOTAL_LABEL),
+            textCell(`Thu: ${formatCurrency(cashIncome)}`, STYLE.TOTAL_TEXT),
+            numCell(netCashFlow, STYLE.TOTAL_CURRENCY),
+            textCell(`Chi: ${formatCurrency(cashExpense)}`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
           ],

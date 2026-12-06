@@ -4,6 +4,7 @@ import { useViewPeriodStore } from '@/stores/viewPeriod'
 import { categoriesService } from '@/features/categories/services/categories'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { budgetsService } from '@/features/budgets/services/budgets'
+import { debtsService } from '@/features/debts/services/debts'
 import { MonthSelector } from '@/features/dashboard/components/MonthSelector'
 import { BudgetSummaryCard } from '@/features/budgets/components/BudgetSummaryCard'
 import { BudgetCard } from '@/features/budgets/components/BudgetCard'
@@ -12,7 +13,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { FilterPills } from '@/components/shared/FilterPills'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
-import { getMonthInterval, evaluateBudgetStatus } from '@/lib/finance'
+import { getMonthInterval, evaluateBudgetStatus, filterRegularTransactions } from '@/lib/finance'
 import { Plus, WalletCards } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Category, Budget, Transaction } from '@shared/types'
@@ -31,6 +32,7 @@ export function BudgetsPage() {
   const [categories, setCategories] = React.useState<Category[]>([])
   const [budgets, setBudgets] = React.useState<Budget[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
+  const [debtTransactionIds, setDebtTransactionIds] = React.useState<Set<string>>(() => new Set())
   const [warningThreshold, setWarningThreshold] = React.useState<number>(0.8)
   const [isLoading, setIsLoading] = React.useState(true)
 
@@ -45,16 +47,28 @@ export function BudgetsPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      const [cats, bList, txRes, config] = await Promise.all([
+      const [cats, bList, txRes, config, debtHistoryList] = await Promise.all([
         categoriesService.getCategories(user.uid),
         budgetsService.getBudgets(user.uid, currentMonthKey),
         transactionsService.getTransactions(user.uid, undefined, 200),
         budgetsService.getSystemConfig(),
+        debtsService.getDebtHistories(user.uid).catch(() => []),
       ])
+
+      const linkedTxIds = new Set<string>()
+      debtHistoryList.forEach((h) => {
+        if (h.transactionId) {
+          linkedTxIds.add(h.transactionId)
+        }
+        if (h.interestTransactionId) {
+          linkedTxIds.add(h.interestTransactionId)
+        }
+      })
 
       setCategories(cats)
       setBudgets(bList)
       setTransactions(txRes.transactions)
+      setDebtTransactionIds(linkedTxIds)
       if (config.budgetWarningThreshold) {
         setWarningThreshold(config.budgetWarningThreshold)
       }
@@ -69,9 +83,15 @@ export function BudgetsPage() {
     loadData()
   }, [loadData])
 
+  // Loại trừ các giao dịch phát sinh từ công nợ (Cho vay, Trả nợ...) khỏi chi tiêu ngân sách
+  const regularTransactions = React.useMemo(
+    () => filterRegularTransactions(transactions, debtTransactionIds),
+    [transactions, debtTransactionIds]
+  )
+
   // Lọc các giao dịch chi tiêu trong tháng được chọn
   const monthInterval = getMonthInterval(year, month)
-  const monthExpenseTxs = transactions.filter(
+  const monthExpenseTxs = regularTransactions.filter(
     (t) =>
       t.type === 'expense' &&
       t.date >= monthInterval.start.getTime() &&

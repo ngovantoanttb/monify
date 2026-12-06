@@ -37,7 +37,16 @@ function vnDateTimeToTimestamp(date: string): number {
 }
 
 function timeLabel(timestamp: number): string {
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(timestamp)
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(timestamp)
+}
+
+function getDailyWalletErrorMessage(error: unknown, fallback: string): string {
+  const code = error && typeof error === 'object' && 'code' in error ? String(error.code).toUpperCase() : ''
+  if (code.includes('PERMISSION_DENIED') || code.includes('PERMISSION-DENIED')) {
+    return 'Firebase từ chối quyền cập nhật. Hãy publish database.rules.json mới lên Realtime Database rồi thử lại.'
+  }
+  const message = error instanceof Error ? error.message.trim() : ''
+  return message || fallback
 }
 
 export function DailyWalletsPage() {
@@ -86,39 +95,12 @@ export function DailyWalletsPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      const [savedWallets, savedAccounts, loadedTransactions] = await Promise.all([
+      await savingsService.ensureDailyWalletInterestRecorded(user.uid, today)
+      const [savedWallets, savedAccounts, savedTransactions] = await Promise.all([
         savingsService.getDailyWallets(user.uid),
         accountsService.getAccounts(user.uid),
         transactionsService.getAllTransactions(user.uid),
       ])
-      const yesterday = new Date(`${today}T00:00:00+07:00`)
-      yesterday.setDate(yesterday.getDate() - 1)
-      const completedThrough = toVnDate(yesterday.getTime())
-      for (const wallet of savedWallets) {
-        const flows = loadedTransactions
-          .filter((transaction) => transaction.type === 'transfer' && (transaction.accountId === wallet.accountId || transaction.toAccountId === wallet.accountId))
-          .map((transaction) => ({
-            id: transaction.id,
-            date: toVnDate(transaction.date),
-            type: transaction.toAccountId === wallet.accountId ? 'deposit' as const : 'withdrawal' as const,
-            amount: transaction.amount,
-          }))
-        const through = wallet.archived && wallet.closedDate && wallet.closedDate < completedThrough
-          ? wallet.closedDate
-          : wallet.endDate < completedThrough ? wallet.endDate : completedThrough
-        if (through < wallet.startDate) continue
-        const accrued = calculateDailyWalletYield({
-          openingBalance: 0,
-          annualRatePercent: wallet.annualRatePercent,
-          startDate: wallet.startDate,
-          endDate: through,
-          transactions: flows,
-        })
-        for (const entry of accrued.dailyInterestEntries || []) {
-          await savingsService.recordDailyWalletInterest(user.uid, wallet.id, wallet.accountId, entry.date, entry.amount)
-        }
-      }
-      const savedTransactions = await transactionsService.getAllTransactions(user.uid)
       setWallets(savedWallets)
       setAccounts(savedAccounts)
       setTransactions(savedTransactions)
@@ -155,6 +137,14 @@ export function DailyWalletsPage() {
       toast.error('Lãi suất phải nằm trong khoảng 0–1.000%/năm.')
       return
     }
+    const sourceAccount = accounts.find((account) => account.id === sourceAccountId)
+    if (sourceAccount) {
+      const sourceBalance = calculateAccountBalance(sourceAccount.openingBalance, sourceAccount.id, transactions)
+      if (amount > sourceBalance) {
+        toast.error(`Số dư ví nguồn "${sourceAccount.name}" chỉ còn ${formatCurrency(Math.max(0, sourceBalance))}, không đủ cho ${formatCurrency(amount)}.`)
+        return
+      }
+    }
     setIsCreating(true)
     try {
       const created = await savingsService.createDailyWallet(user.uid, { name: walletName.trim(), annualRatePercent: parsedRate, startDate, endDate, initialAmount: amount, sourceAccountId })
@@ -165,8 +155,8 @@ export function DailyWalletsPage() {
       setSelectedWalletId(created.wallet.id)
       await loadData()
       toast.success(`Đã tạo mục “${created.wallet.name}”.`)
-    } catch {
-      toast.error('Không thể tạo mục Túi Thần Tài. Vui lòng thử lại.')
+    } catch (error) {
+      toast.error(getDailyWalletErrorMessage(error, 'Không thể tạo mục Túi Thần Tài. Vui lòng thử lại.'))
     } finally {
       setIsCreating(false)
     }
@@ -225,8 +215,8 @@ export function DailyWalletsPage() {
       setFlowAmount('')
       await loadData()
       toast.success(flowType === 'deposit' ? 'Đã ghi nhận nạp tiền và trừ số dư ví.' : 'Đã ghi nhận rút tiền và cộng vào ví.')
-    } catch {
-      toast.error('Không thể lưu giao dịch nạp/rút. Vui lòng thử lại.')
+    } catch (error) {
+      toast.error(getDailyWalletErrorMessage(error, 'Không thể lưu giao dịch nạp/rút. Vui lòng thử lại.'))
     } finally {
       setIsSavingFlow(false)
     }
@@ -239,26 +229,12 @@ export function DailyWalletsPage() {
       await loadData()
       toast.success(wallet.archived ? 'Đã kích hoạt lại túi.' : 'Đã lưu trữ túi. Lịch sử được giữ nguyên; vẫn có thể rút tiền còn lại.')
     } catch (error) {
-      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
-      if (code.includes('PERMISSION_DENIED')) {
-        toast.error('Firebase từ chối quyền cập nhật. Hãy publish database.rules.json mới lên Realtime Database rồi thử lại.')
-      } else {
-        const message = error instanceof Error ? error.message : ''
-        toast.error(message ? `Không thể cập nhật trạng thái túi: ${message}` : 'Không thể cập nhật trạng thái túi.')
-      }
+      toast.error(getDailyWalletErrorMessage(error, 'Không thể cập nhật trạng thái túi.'))
     }
   }
 
   return (
     <div className="space-y-6">
-      <header className="flex items-start gap-3 rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-4 sm:p-6">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary"><CircleDollarSign className="h-6 w-6" /></span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">Túi Thần Tài</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Theo dõi từng khoản, ghi lại các lần nạp/rút và xem tiền lãi ước tính theo ngày.</p>
-        </div>
-      </header>
-
       <Card className="overflow-hidden">
         <CardHeader className="border-b border-border/50 bg-muted/20 pb-4">
           <CardTitle className="flex items-center gap-2 text-base"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Plus className="h-4 w-4" /></span> Tạo túi mới</CardTitle>

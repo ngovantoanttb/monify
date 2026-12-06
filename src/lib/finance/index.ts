@@ -235,14 +235,64 @@ const DEBT_TRANSACTION_NOTE_PREFIXES = [
  * Kiểm tra giao dịch có phát sinh từ nghiệp vụ Công nợ hay không
  */
 export function isDebtTransaction(
-  transaction: Pick<Transaction, 'id' | 'note'>,
+  transaction: Pick<Transaction, 'id' | 'note' | 'debtId'>,
   debtTransactionIds?: Set<string>
 ): boolean {
+  if (transaction.debtId) {
+    return true
+  }
   if (debtTransactionIds && debtTransactionIds.has(transaction.id)) {
     return true
   }
   const note = (transaction.note || '').trim()
   return DEBT_TRANSACTION_NOTE_PREFIXES.some((prefix) => note.startsWith(prefix))
+}
+
+export type DebtCashFlowKind = 'borrowed' | 'lent' | 'repaid' | 'collected' | 'other'
+
+export const DEBT_CASH_FLOW_LABELS: Record<DebtCashFlowKind, string> = {
+  borrowed: 'Vay nhận',
+  lent: 'Cho vay',
+  repaid: 'Đã trả nợ',
+  collected: 'Thu hồi cho vay',
+  other: 'Công nợ khác',
+}
+
+export interface DebtCashFlowTotal {
+  amount: number
+  count: number
+}
+
+export type DebtCashFlowSummary = Record<DebtCashFlowKind, DebtCashFlowTotal>
+
+export function getDebtCashFlowKind(
+  transaction: Pick<Transaction, 'id' | 'note' | 'debtId'>
+): DebtCashFlowKind | undefined {
+  const note = (transaction.note || '').trim()
+  if (note.startsWith('[Vay tiền]')) return 'borrowed'
+  if (note.startsWith('[Cho vay]')) return 'lent'
+  if (note.startsWith('[Trả nợ]') || note.startsWith('[Tất toán nợ]')) return 'repaid'
+  if (note.startsWith('[Thu hồi nợ]') || note.startsWith('[Tất toán thu nợ]')) return 'collected'
+  return isDebtTransaction(transaction) ? 'other' : undefined
+}
+
+export function summarizeDebtCashFlows(transactions: Transaction[]): DebtCashFlowSummary {
+  const summary: DebtCashFlowSummary = {
+    borrowed: { amount: 0, count: 0 },
+    lent: { amount: 0, count: 0 },
+    repaid: { amount: 0, count: 0 },
+    collected: { amount: 0, count: 0 },
+    other: { amount: 0, count: 0 },
+  }
+
+  for (const transaction of transactions) {
+    const kind = getDebtCashFlowKind(transaction)
+    if (!kind) continue
+    summary[kind].amount += Math.round(transaction.amount)
+    summary[kind].count += 1
+  }
+
+  return summary
 }
 
 /**
@@ -253,6 +303,53 @@ export function filterRegularTransactions(
   debtTransactionIds?: Set<string>
 ): Transaction[] {
   return transactions.filter((t) => !isDebtTransaction(t, debtTransactionIds))
+}
+
+const DAILY_WALLET_NOTE_MARKERS = ['· Túi Thần Tài']
+
+export function isDailyWalletInterestTransaction(
+  transaction: Pick<Transaction, 'id' | 'kind' | 'note'>
+): boolean {
+  return (
+    transaction.kind === 'daily_wallet_interest' ||
+    transaction.id.startsWith('dailyWalletInterest_') ||
+    (transaction.note || '').includes('Lãi Túi Thần Tài')
+  )
+}
+
+/**
+ * Kiểm tra giao dịch có phát sinh từ Túi Thần Tài / Tiết kiệm (cộng lãi hằng ngày, nạp/rút túi...) hay không
+ */
+export function isSavingsOrDailyWalletTransaction(
+  transaction: Pick<Transaction, 'id' | 'kind' | 'note' | 'accountId' | 'toAccountId'>,
+  dailyWalletAccountIds?: Set<string>
+): boolean {
+  if (isDailyWalletInterestTransaction(transaction)) return true
+  if (
+    dailyWalletAccountIds &&
+    (dailyWalletAccountIds.has(transaction.accountId) ||
+      (transaction.toAccountId ? dailyWalletAccountIds.has(transaction.toAccountId) : false))
+  ) {
+    return true
+  }
+  const note = (transaction.note || '').trim()
+  return DAILY_WALLET_NOTE_MARKERS.some((marker) => note.includes(marker))
+}
+
+/**
+ * Lọc danh sách giao dịch hiển thị trên Sổ giao dịch:
+ * loại trừ các giao dịch phát sinh từ Công nợ và Túi Thần Tài / Tiết kiệm
+ */
+export function filterLedgerTransactions(
+  transactions: Transaction[],
+  debtTransactionIds?: Set<string>,
+  dailyWalletAccountIds?: Set<string>
+): Transaction[] {
+  return transactions.filter(
+    (t) =>
+      !isDebtTransaction(t, debtTransactionIds) &&
+      !isSavingsOrDailyWalletTransaction(t, dailyWalletAccountIds)
+  )
 }
 
 export * from './debtInterest'

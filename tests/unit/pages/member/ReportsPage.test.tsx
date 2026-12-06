@@ -9,6 +9,7 @@ import { accountsService } from '@/features/accounts/services/accounts'
 import { budgetsService } from '@/features/budgets/services/budgets'
 import { goalsService } from '@/features/goals/services/goals'
 import { debtsService } from '@/features/debts/services/debts'
+import { savingsService } from '@/features/savings/services/savings'
 import * as exportCsvModule from '@/lib/finance/exportCsv'
 import * as exportExcelModule from '@/lib/finance/exportExcel'
 
@@ -49,6 +50,12 @@ vi.mock('@/features/goals/services/goals', () => ({
 vi.mock('@/features/debts/services/debts', () => ({
   debtsService: {
     getDebts: vi.fn(),
+  },
+}))
+
+vi.mock('@/features/savings/services/savings', () => ({
+  savingsService: {
+    ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -159,6 +166,9 @@ describe('ReportsPage Component Test', () => {
       expect(screen.getByText(/15\.000\.000/i)).toBeInTheDocument() // Tiết kiệm ròng
       expect(screen.getByText('75%')).toBeInTheDocument() // Tỷ lệ tiết kiệm (15/20)
     })
+    expect(savingsService.ensureDailyWalletInterestRecorded).toHaveBeenCalledWith('user_1')
+    expect(vi.mocked(savingsService.ensureDailyWalletInterestRecorded).mock.invocationCallOrder[0]!)
+      .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
   })
 
   it('hiển thị danh mục chi tiêu theo tỷ lệ', async () => {

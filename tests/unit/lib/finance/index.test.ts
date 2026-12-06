@@ -14,6 +14,10 @@ import {
   getMonthInterval,
   isDebtTransaction,
   filterRegularTransactions,
+  getDebtCashFlowKind,
+  summarizeDebtCashFlows,
+  isSavingsOrDailyWalletTransaction,
+  filterLedgerTransactions,
 } from '@/lib/finance/index'
 import type { Transaction } from '@shared/types'
 
@@ -320,12 +324,47 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
       expect(isDebtTransaction(txs[2]!, debtIds)).toBe(true) // theo prefix [Vay tiền]
       expect(isDebtTransaction(txs[3]!, debtIds)).toBe(true) // theo debtTransactionIds
       expect(isDebtTransaction(txs[4]!)).toBe(false) // note undefined, không có set
+      expect(isDebtTransaction({ id: 't6', note: 'Trả lãi', debtId: 'd1' })).toBe(true) // theo debtId
     })
 
     it('lọc chỉ giữ lại giao dịch thu chi riêng không tính công nợ', () => {
       const debtIds = new Set(['t4'])
       const regular = filterRegularTransactions(txs, debtIds)
       expect(regular.map((t) => t.id)).toEqual(['t1', 't2', 't5'])
+    })
+
+    it('phân loại riêng tiền vay, cho vay, trả nợ và thu hồi khoản cho vay', () => {
+      const debtTransactions: Transaction[] = [
+        { id: 'lent', type: 'expense', amount: 5000, date: 1, accountId: 'acc1', note: '[Cho vay] B', createdAt: 1, updatedAt: 1 },
+        { id: 'repaid', type: 'expense', amount: 2000, date: 2, accountId: 'acc1', debtId: 'd1', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
+        { id: 'collected', type: 'income', amount: 1000, date: 3, accountId: 'acc1', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
+        { id: 'borrowed', type: 'income', amount: 3000, date: 4, accountId: 'acc1', note: '[Vay tiền] A', createdAt: 1, updatedAt: 1 },
+      ]
+
+      expect(debtTransactions.map(getDebtCashFlowKind)).toEqual(['lent', 'repaid', 'collected', 'borrowed'])
+      expect(filterRegularTransactions(debtTransactions)).toEqual([])
+      expect(summarizeDebtCashFlows(debtTransactions)).toMatchObject({
+        lent: { amount: 5000, count: 1 },
+        repaid: { amount: 2000, count: 1 },
+        collected: { amount: 1000, count: 1 },
+        borrowed: { amount: 3000, count: 1 },
+      })
+    })
+
+    it('nhận diện và loại trừ cả giao dịch Túi Thần Tài / Tiết kiệm trên Sổ giao dịch', () => {
+      const ledgerTxs: Transaction[] = [
+        ...txs,
+        { id: 'dailyWalletInterest_w1_2026-12-01', type: 'income', amount: 1500, date: 6, accountId: 'acc_dw', kind: 'daily_wallet_interest', note: 'Lãi Túi Thần Tài · 2026-12-01', createdAt: 1, updatedAt: 1 },
+        { id: 't_dw_deposit', type: 'transfer', amount: 1000000, date: 7, accountId: 'acc1', toAccountId: 'acc_dw', note: 'Nạp vào Quỹ dự phòng · Túi Thần Tài', createdAt: 1, updatedAt: 1 },
+      ]
+      const debtIds = new Set(['t4'])
+      const dwAccIds = new Set(['acc_dw'])
+      expect(isSavingsOrDailyWalletTransaction(ledgerTxs[5]!, dwAccIds)).toBe(true)
+      expect(isSavingsOrDailyWalletTransaction(ledgerTxs[6]!, dwAccIds)).toBe(true)
+      expect(isSavingsOrDailyWalletTransaction(ledgerTxs[0]!, dwAccIds)).toBe(false)
+
+      const visible = filterLedgerTransactions(ledgerTxs, debtIds, dwAccIds)
+      expect(visible.map((t) => t.id)).toEqual(['t1', 't2', 't5'])
     })
   })
 })

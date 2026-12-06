@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
+import { debtsService } from '@/features/debts/services/debts'
+import { filterRegularTransactions, isDailyWalletInterestTransaction } from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
 import { TransactionDialog } from '@/features/transactions/components/TransactionDialog'
 import { TransactionFiltersSheet } from '@/features/transactions/components/TransactionFiltersSheet'
@@ -81,6 +83,7 @@ export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
+  const [debtTransactionIds, setDebtTransactionIds] = React.useState<Set<string>>(() => new Set())
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -103,14 +106,21 @@ export function TransactionsPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      const [accs, cats, allTxs] = await Promise.all([
+      const [accs, cats, allTxs, debtHistoryList] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
         transactionsService.getAllTransactions(user.uid),
+        debtsService.getDebtHistories(user.uid).catch(() => []),
       ])
+      const linkedTxIds = new Set<string>()
+      debtHistoryList.forEach((h) => {
+        if (h.transactionId) linkedTxIds.add(h.transactionId)
+        if (h.interestTransactionId) linkedTxIds.add(h.interestTransactionId)
+      })
       setAccounts(accs)
       setCategories(cats)
       setTransactions(allTxs)
+      setDebtTransactionIds(linkedTxIds)
     } catch {
       toast.error('Không thể tải danh sách giao dịch')
     } finally {
@@ -208,8 +218,15 @@ export function TransactionsPage() {
     filters.startDate || filters.endDate,
   ].filter(Boolean).length
 
+  // Giữ giao dịch chuyển/nạp Túi Thần Tài nhưng không hiển thị lãi phát sinh.
+  const ledgerTransactions = React.useMemo(
+    () => filterRegularTransactions(transactions, debtTransactionIds)
+      .filter((transaction) => !isDailyWalletInterestTransaction(transaction)),
+    [transactions, debtTransactionIds]
+  )
+
   const filteredTransactions = React.useMemo(() => {
-    let result = transactions
+    let result = ledgerTransactions
     if (filters.type) {
       result = result.filter((t) => t.type === filters.type)
     }
@@ -230,7 +247,7 @@ export function TransactionsPage() {
       result = result.filter((t) => t.date <= filters.endDate!)
     }
     return result
-  }, [transactions, filters])
+  }, [ledgerTransactions, filters])
 
   const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE))
   const safePage = Math.min(currentPage, totalPages)
@@ -378,7 +395,7 @@ export function TransactionsPage() {
       )}
 
       {/* Summary Box (Thu & Chi theo bộ lọc hiện tại) */}
-      {transactions.length > 0 && (
+      {ledgerTransactions.length > 0 && (
         <div className="grid grid-cols-2 gap-3 p-3 sm:p-3.5 rounded-xl bg-card border border-border shadow-xs text-sm">
           <div className="min-w-0">
             <span className="text-xs text-muted-foreground block font-medium">Tổng chi tiêu</span>

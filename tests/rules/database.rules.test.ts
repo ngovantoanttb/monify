@@ -68,6 +68,16 @@ describe('Realtime Database Rules Structure & Constraint Validation', () => {
       it('số dư ban đầu phải là số nguyên (newData.val() % 1 === 0)', () => {
         expect(accountRules.openingBalance['.validate']).toContain('newData.val() % 1 === 0')
       })
+
+      it('cho phép ví được quản lý bởi kế hoạch tiết kiệm', () => {
+        expect(accountRules.managedBy['.validate']).toContain("'savingsPlan'")
+      })
+    })
+
+    describe('savingsPlans rules', () => {
+      it('chấp nhận cơ sở tính lãi 366 ngày', () => {
+        expect(financialRules.savingsPlans['$id'].dayCountBasis['.validate']).toContain('newData.val() === 366')
+      })
     })
 
     describe('transactions rules', () => {
@@ -105,6 +115,12 @@ describe('Realtime Database Rules Structure & Constraint Validation', () => {
         expect(txRules.kind['.validate']).toContain("'principal'")
         expect(txRules.kind['.validate']).toContain("'interest'")
         expect(txRules['$other']['.validate']).toBe(false)
+      })
+
+      it('cho phép metadata lãi, thuế và phí của kế hoạch tiết kiệm', () => {
+        for (const kind of ['savings_interest', 'savings_tax', 'savings_fee']) {
+          expect(txRules.kind['.validate']).toContain(`'${kind}'`)
+        }
       })
     })
 

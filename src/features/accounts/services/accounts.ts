@@ -46,7 +46,7 @@ export const accountsService = {
         type: val.type,
         openingBalance: val.openingBalance || 0,
         note: val.note || '',
-        managedBy: val.managedBy === 'dailyWallet' ? 'dailyWallet' : undefined,
+        managedBy: val.managedBy === 'dailyWallet' || val.managedBy === 'savingsPlan' ? val.managedBy : undefined,
         createdAt: val.createdAt || 0,
         updatedAt: val.updatedAt || 0,
       })

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TransactionsPage } from '@/pages/member/TransactionsPage'
+import { transactionsService } from '@/features/transactions/services/transactions'
+import { savingsService } from '@/features/savings/services/savings'
 
 const { txDate } = vi.hoisted(() => ({
   txDate: new Date().getTime(),
@@ -36,6 +38,15 @@ vi.mock('@/features/accounts/services/accounts', () => ({
         type: 'savings',
         openingBalance: 0,
         managedBy: 'dailyWallet',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: 'acc_savings',
+        name: 'Quỹ học phí · Tiết kiệm',
+        type: 'savings',
+        openingBalance: 0,
+        managedBy: 'savingsPlan',
         createdAt: 1,
         updatedAt: 1,
       },
@@ -150,6 +161,61 @@ vi.mock('@/features/transactions/services/transactions', () => ({
         createdAt: 6,
         updatedAt: 6,
       },
+      {
+        id: 'tx_dw_withdrawal',
+        type: 'transfer',
+        amount: 800000,
+        date: txDate,
+        accountId: 'acc_dw',
+        toAccountId: 'acc_1',
+        note: 'Rút tiền từ Quỹ khẩn cấp · Túi Thần Tài',
+        createdAt: 7,
+        updatedAt: 7,
+      },
+      {
+        id: 'dailyWalletInterest_w1_2026-12-06',
+        type: 'income',
+        amount: 2500,
+        date: txDate,
+        accountId: 'acc_dw',
+        kind: 'daily_wallet_interest',
+        note: 'Lãi Túi Thần Tài · 2026-12-06',
+        createdAt: 8,
+        updatedAt: 8,
+      },
+      {
+        id: 'savingsPlanInitial_plan_1',
+        type: 'transfer',
+        amount: 3000000,
+        date: txDate,
+        accountId: 'acc_1',
+        toAccountId: 'acc_savings',
+        note: 'Gửi ban đầu vào kế hoạch Quỹ học phí',
+        createdAt: 9,
+        updatedAt: 9,
+      },
+      {
+        id: 'savingsPlanMaturity_plan_1',
+        type: 'transfer',
+        amount: 3100000,
+        date: txDate,
+        accountId: 'acc_savings',
+        toAccountId: 'acc_1',
+        note: 'Hoàn vốn kế hoạch Quỹ học phí',
+        createdAt: 10,
+        updatedAt: 10,
+      },
+      {
+        id: 'savingsPlanInterest_plan_1_1',
+        type: 'income',
+        amount: 1000,
+        date: txDate,
+        accountId: 'acc_savings',
+        kind: 'savings_interest',
+        note: 'Lãi kỳ 1 · Quỹ học phí',
+        createdAt: 11,
+        updatedAt: 11,
+      },
     ]),
   },
 }))
@@ -175,6 +241,8 @@ vi.mock('@/features/debts/services/debts', () => ({
 
 vi.mock('@/features/savings/services/savings', () => ({
   savingsService: {
+    ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
+    ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
     getDailyWallets: vi.fn().mockResolvedValue([
       {
         id: 'w1',
@@ -195,7 +263,7 @@ describe('TransactionsPage transaction visibility tests', () => {
     vi.clearAllMocks()
   })
 
-  it('ẩn lãi Túi Thần Tài nhưng vẫn hiển thị giao dịch chuyển và loại trừ công nợ', async () => {
+  it('hiển thị lãi và nạp/rút Túi Thần Tài, Tiết kiệm; không tính chuyển tiền vào chi tiêu', async () => {
     render(
       <MemoryRouter>
         <TransactionsPage />
@@ -205,6 +273,12 @@ describe('TransactionsPage transaction visibility tests', () => {
     await waitFor(() => {
       expect(screen.getByText('Ăn uống')).toBeInTheDocument()
     })
+    expect(savingsService.ensureDailyWalletInterestRecorded).toHaveBeenCalledWith('u1')
+    expect(savingsService.ensureSavingsPlansUpdated).toHaveBeenCalledWith('u1')
+    expect(vi.mocked(savingsService.ensureDailyWalletInterestRecorded).mock.invocationCallOrder[0]!)
+      .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
+    expect(vi.mocked(savingsService.ensureSavingsPlansUpdated).mock.invocationCallOrder[0]!)
+      .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
 
     // Giao dịch thông thường vẫn hiển thị
     expect(screen.getByText('Bún bò')).toBeInTheDocument()
@@ -215,14 +289,18 @@ describe('TransactionsPage transaction visibility tests', () => {
     expect(screen.queryByText('Trả phần gốc')).not.toBeInTheDocument()
     expect(screen.queryByText('Chi phí khác')).not.toBeInTheDocument()
 
-    // Chỉ ẩn giao dịch lãi, vẫn hiển thị khoản nạp vào Túi Thần Tài
-    expect(screen.queryByText(/Lãi Túi Thần Tài/)).not.toBeInTheDocument()
+    // Tiền lãi và các khoản nạp/rút của hai loại ví đều hiển thị.
+    expect(screen.getAllByText(/Lãi Túi Thần Tài/)).toHaveLength(2)
     expect(screen.getByText(/Nạp ban đầu vào Quỹ khẩn cấp/)).toBeInTheDocument()
+    expect(screen.getByText(/Rút tiền từ Quỹ khẩn cấp/)).toBeInTheDocument()
     expect(screen.getByText('2.000.000 ₫')).toBeInTheDocument()
+    expect(screen.getByText(/Hoàn vốn kế hoạch Quỹ học phí/)).toBeInTheDocument()
+    expect(screen.getByText(/Lãi kỳ 1 · Quỹ học phí/)).toBeInTheDocument()
+    expect(screen.getByText(/Gửi ban đầu vào kế hoạch Quỹ học phí/)).toBeInTheDocument()
+    expect(screen.getByText('3.000.000 ₫')).toBeInTheDocument()
 
-    // Tổng thu nhập trong sổ không bao gồm tiền lãi Túi Thần Tài.
+    // Chuyển tiền không làm tăng chi tiêu; tiền lãi được tính vào thu nhập.
     expect(screen.getAllByText('-50.000 ₫')).toHaveLength(2)
-    expect(screen.getAllByText('+10.000.000 ₫')).toHaveLength(2)
-    expect(screen.queryByText('+10.002.500 ₫')).not.toBeInTheDocument()
+    expect(screen.getByText('+10.006.000 ₫')).toBeInTheDocument()
   })
 })

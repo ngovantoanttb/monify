@@ -49,4 +49,33 @@ describe('savings finance', () => {
 
     expect(beginning.finalAmount).toBeGreaterThan(end.finalAmount)
   })
+
+  it('hỗ trợ cơ sở 366 ngày cho năm nhuận', () => {
+    const commonYearBasis = calculateSavingsFutureValue({
+      initialDeposit: 30_000_000,
+      monthlyDeposit: 0,
+      annualRatePercent: 6,
+      termMonths: 12,
+      depositAtBeginningOfMonth: false,
+      startDate: '2024-01-01',
+      dayCountBasis: 365,
+      interestPayout: 'reinvest',
+      taxPercent: 0,
+      feeAmount: 0,
+    })
+    const leapYearBasis = calculateSavingsFutureValue({
+      initialDeposit: 30_000_000,
+      monthlyDeposit: 0,
+      annualRatePercent: 6,
+      termMonths: 12,
+      depositAtBeginningOfMonth: false,
+      startDate: '2024-01-01',
+      dayCountBasis: 366,
+      interestPayout: 'reinvest',
+      taxPercent: 0,
+      feeAmount: 0,
+    })
+
+    expect(commonYearBasis.finalAmount).toBeGreaterThan(leapYearBasis.finalAmount)
+  })
 })

@@ -3,11 +3,13 @@ import { ChevronDown, Loader2, PiggyBank, Settings2, Trash2 } from 'lucide-react
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { addMonthsToDate, calculateSavingsFutureValue, calculateSavingsSchedule } from '@/lib/finance'
+import { addMonthsToDate, calculateAccountBalance, calculateSavingsFutureValue, calculateSavingsSchedule } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
+import { accountsService } from '@/features/accounts/services/accounts'
+import { transactionsService } from '@/features/transactions/services/transactions'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
-import type { SavingsPlan } from '@shared/types'
+import type { Account, SavingsPlan, Transaction } from '@shared/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
@@ -49,8 +51,11 @@ export function SavingsPage() {
   const [termMonths, setTermMonths] = React.useState('12')
   const [depositTiming, setDepositTiming] = React.useState<'beginning' | 'end'>('end')
   const [startDate, setStartDate] = React.useState('')
-  const [dayCountBasis, setDayCountBasis] = React.useState<360 | 365>(365)
+  const [dayCountBasis, setDayCountBasis] = React.useState<360 | 365 | 366>(365)
   const [interestPayout, setInterestPayout] = React.useState<'reinvest' | 'monthly_cash' | 'maturity_cash'>('reinvest')
+  const [sourceAccountId, setSourceAccountId] = React.useState('')
+  const [accounts, setAccounts] = React.useState<Account[]>([])
+  const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [taxPercent, setTaxPercent] = React.useState('0')
   const [feeAmount, setFeeAmount] = React.useState('')
   const [plansPage, setPlansPage] = React.useState(1)
@@ -68,10 +73,40 @@ export function SavingsPage() {
     setPlansPage(1)
   }
 
-  React.useEffect(() => {
+  const loadPlans = React.useCallback(async () => {
     if (!user?.uid) return
-    savingsService.getPlans(user.uid).then(setPlans).catch(() => toast.error('Không thể tải kế hoạch tiết kiệm'))
+    try {
+      const warnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
+      warnings.forEach((warning) => toast.warning(warning))
+      const [savedPlans, savedAccounts, savedTransactions] = await Promise.all([
+        savingsService.getPlans(user.uid),
+        accountsService.getAccounts(user.uid),
+        transactionsService.getAllTransactions(user.uid),
+      ])
+      setPlans(savedPlans)
+      setAccounts(savedAccounts)
+      setTransactions(savedTransactions)
+      const sources = savedAccounts.filter((account) => !account.managedBy)
+      setSourceAccountId((current) => sources.some((account) => account.id === current) ? current : sources[0]?.id || '')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể tải kế hoạch tiết kiệm')
+    }
   }, [user?.uid])
+
+  React.useEffect(() => { void loadPlans() }, [loadPlans])
+
+  const sourceAccounts = accounts.filter((account) => !account.managedBy)
+  const sourceAccount = sourceAccounts.find((account) => account.id === sourceAccountId)
+  const sourceBalance = sourceAccount
+    ? calculateAccountBalance(sourceAccount.openingBalance, sourceAccount.id, transactions)
+    : 0
+  const accountBalances = React.useMemo(() => {
+    const balances: Record<string, number> = {}
+    accounts.forEach((account) => {
+      balances[account.id] = calculateAccountBalance(account.openingBalance, account.id, transactions)
+    })
+    return balances
+  }, [accounts, transactions])
 
   const result = startDate ? calculateSavingsFutureValue({
     initialDeposit: parseMoney(initialDeposit),
@@ -99,13 +134,13 @@ export function SavingsPage() {
 
   const savePlan = async () => {
     if (!user?.uid) return
-    if (!planName.trim() || !startDate) {
-      toast.error('Vui lòng nhập tên kế hoạch và ngày bắt đầu gửi')
+    if (!planName.trim() || !startDate || !sourceAccountId) {
+      toast.error('Vui lòng nhập tên kế hoạch, chọn ví nguồn và ngày bắt đầu gửi')
       return
     }
     setIsSaving(true)
     try {
-      const plan = await savingsService.createPlan(user.uid, {
+      await savingsService.createPlan(user.uid, {
         name: planName,
         initialDeposit: parseMoney(initialDeposit),
         monthlyDeposit: parseMoney(monthlyDeposit),
@@ -117,8 +152,11 @@ export function SavingsPage() {
         interestPayout,
         taxPercent: Number(taxPercent.replace(',', '.')) || 0,
         feeAmount: parseMoney(feeAmount),
+        sourceAccountId,
       })
-      setPlans((current) => [plan, ...current])
+      const warnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
+      warnings.forEach((warning) => toast.warning(warning))
+      await loadPlans()
       toast.success('Đã lưu kế hoạch tiết kiệm')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể lưu kế hoạch')
@@ -133,8 +171,8 @@ export function SavingsPage() {
       await savingsService.deletePlan(user.uid, planId)
       setPlans((current) => current.filter((plan) => plan.id !== planId))
       toast.success('Đã xóa kế hoạch')
-    } catch {
-      toast.error('Không thể xóa kế hoạch')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể xóa kế hoạch')
     }
   }
 
@@ -160,6 +198,18 @@ export function SavingsPage() {
             <MoneyInputFrame>
               <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => setInitialDeposit(formatMoneyInput(e.target.value))} placeholder="30.000.000" className="h-11 py-2" />
             </MoneyInputFrame>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="savings-source">Ví nguồn để nộp và nhận tiền đáo hạn</Label>
+            <select id="savings-source" value={sourceAccountId} onChange={(e) => setSourceAccountId(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3">
+              <option value="">Chọn ví nguồn</option>
+              {sourceAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} · {formatSavingsCurrency(calculateAccountBalance(account.openingBalance, account.id, transactions))}
+                </option>
+              ))}
+            </select>
+            {sourceAccount && <p className="text-xs text-muted-foreground">Số dư hiện có: {formatSavingsCurrency(sourceBalance)}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="savings-monthly">Số tiền gửi mỗi tháng (đ)</Label>
@@ -189,7 +239,7 @@ export function SavingsPage() {
               <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
             <div className="mt-2 grid gap-3 rounded-xl border border-border/50 bg-muted/20 p-2.5 sm:grid-cols-2">
-              <div className="space-y-1"><Label htmlFor="savings-day-count">Cơ sở tính lãi</Label><select id="savings-day-count" value={dayCountBasis} onChange={(e) => setDayCountBasis(Number(e.target.value) as 360 | 365)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value={365}>365 ngày thực tế</option><option value={360}>360 ngày quy ước</option></select></div>
+              <div className="space-y-1"><Label htmlFor="savings-day-count">Cơ sở tính lãi</Label><select id="savings-day-count" value={dayCountBasis} onChange={(e) => setDayCountBasis(Number(e.target.value) as 360 | 365 | 366)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value={365}>365 ngày thực tế</option><option value={366}>366 ngày (năm nhuận)</option><option value={360}>360 ngày quy ước</option></select></div>
               <div className="space-y-1"><Label htmlFor="savings-payout">Cách nhận lãi</Label><select id="savings-payout" value={interestPayout} onChange={(e) => setInterestPayout(e.target.value as typeof interestPayout)} className="h-10 w-full rounded-xl border border-input bg-background px-3"><option value="reinvest">Tái tục vào gốc</option><option value="monthly_cash">Nhận lãi hàng tháng</option><option value="maturity_cash">Nhận lãi cuối kỳ</option></select></div>
               <div className="space-y-1"><Label htmlFor="savings-tax">Thuế trên tiền lãi (%)</Label><Input id="savings-tax" inputMode="decimal" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} /></div>
               <div className="space-y-1"><Label htmlFor="savings-fee">Phí mở/tất toán (đ)</Label><MoneyInputFrame><Input id="savings-fee" inputMode="numeric" value={feeAmount} onChange={(e) => setFeeAmount(formatMoneyInput(e.target.value))} placeholder="0" className="h-11 py-2" /></MoneyInputFrame></div>
@@ -277,7 +327,10 @@ export function SavingsPage() {
                       <div><div className="text-xs text-muted-foreground">Cơ sở tính lãi</div><div className="font-semibold">{plan.dayCountBasis} ngày</div></div>
                       <div><div className="text-xs text-muted-foreground">Cách nhận lãi</div><div className="font-semibold">{payoutLabel(plan.interestPayout)}</div></div>
                       <div><div className="text-xs text-muted-foreground">Thuế / phí</div><div className="font-semibold">{plan.taxPercent}% · {formatSavingsCurrency(plan.feeAmount)}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Ví nguồn</div><div className="font-semibold">{accounts.find((account) => account.id === plan.sourceAccountId)?.name || 'Chưa liên kết'}</div></div>
+                      <div><div className="text-xs text-muted-foreground">Số dư ví tiết kiệm hiện tại</div><div className="font-semibold">{plan.accountId ? formatSavingsCurrency(accountBalances[plan.accountId] || 0) : 'Chưa có ví tiết kiệm'}</div></div>
                     </div>
+                    {!plan.sourceAccountId && <p className="rounded-lg bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">Kế hoạch cũ chỉ lưu để xem dự báo; muốn tự động trừ tiền theo kỳ, hãy tạo kế hoạch mới và chọn ví nguồn.</p>}
                     <div className="grid gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-3">
                       <div><span className="text-muted-foreground">Tổng đã gửi:</span> <strong>{formatSavingsCurrency(planResult.contributedAmount)}</strong></div>
                       <div><span className="text-muted-foreground">Lãi sau thuế/phí:</span> <strong>{formatSavingsCurrency(planResult.interestAmount)}</strong></div>

@@ -56,6 +56,7 @@ vi.mock('@/features/debts/services/debts', () => ({
 vi.mock('@/features/savings/services/savings', () => ({
   savingsService: {
     ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
+    ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
   },
 }))
 
@@ -106,6 +107,28 @@ describe('ReportsPage Component Test', () => {
         createdAt: 2000,
         updatedAt: 2000,
       },
+      {
+        id: 'tx_savings_deposit',
+        type: 'transfer',
+        amount: 3000000,
+        date: Date.now(),
+        accountId: 'acc_1',
+        toAccountId: 'acc_savings',
+        note: 'Nộp vào kế hoạch Quỹ học phí',
+        createdAt: 3000,
+        updatedAt: 3000,
+      },
+      {
+        id: 'tx_savings_interest',
+        type: 'income',
+        amount: 50000,
+        date: Date.now(),
+        accountId: 'acc_savings',
+        kind: 'savings_interest',
+        note: 'Lãi kỳ 1 · Quỹ học phí',
+        createdAt: 4000,
+        updatedAt: 4000,
+      },
     ])
 
     vi.mocked(categoriesService.getCategories).mockResolvedValue([
@@ -140,6 +163,15 @@ describe('ReportsPage Component Test', () => {
         createdAt: 1000,
         updatedAt: 1000,
       },
+      {
+        id: 'acc_savings',
+        name: 'Quỹ học phí · Tiết kiệm',
+        type: 'savings',
+        openingBalance: 0,
+        managedBy: 'savingsPlan',
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
     ])
 
     vi.mocked(budgetsService.getBudgets).mockResolvedValue([])
@@ -167,7 +199,10 @@ describe('ReportsPage Component Test', () => {
       expect(screen.getByText('75%')).toBeInTheDocument() // Tỷ lệ tiết kiệm (15/20)
     })
     expect(savingsService.ensureDailyWalletInterestRecorded).toHaveBeenCalledWith('user_1')
+    expect(savingsService.ensureSavingsPlansUpdated).toHaveBeenCalledWith('user_1')
     expect(vi.mocked(savingsService.ensureDailyWalletInterestRecorded).mock.invocationCallOrder[0]!)
+      .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
+    expect(vi.mocked(savingsService.ensureSavingsPlansUpdated).mock.invocationCallOrder[0]!)
       .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
   })
 
@@ -185,6 +220,7 @@ describe('ReportsPage Component Test', () => {
   })
 
   it('gọi hàm downloadXlsx và downloadCsv khi nhấn các nút xuất báo cáo', async () => {
+    const exportExcelSpy = vi.spyOn(exportExcelModule, 'exportFinancialReportToXlsx')
     render(
       <MemoryRouter>
         <ReportsPage />
@@ -199,10 +235,15 @@ describe('ReportsPage Component Test', () => {
     expect(exportExcelBtn).not.toBeDisabled()
     fireEvent.click(exportExcelBtn)
     expect(exportExcelModule.downloadXlsx).toHaveBeenCalled()
+    expect(exportExcelSpy.mock.calls.at(-1)?.[0])
+      .toEqual(expect.arrayContaining([expect.objectContaining({ id: 'tx_savings_deposit' })]))
 
     const exportCsvBtn = screen.getByRole('button', { name: /Xuất CSV/i })
     expect(exportCsvBtn).not.toBeDisabled()
     fireEvent.click(exportCsvBtn)
     expect(exportCsvModule.downloadCsv).toHaveBeenCalled()
+    const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.at(-1)?.[0]
+    expect(csv).toContain('Nộp vào kế hoạch Quỹ học phí')
+    expect(csv).not.toContain('Lãi kỳ 1 · Quỹ học phí')
   })
 })

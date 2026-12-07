@@ -83,7 +83,7 @@ export function calculateDailyWalletYield(input: DailyWalletYieldInput): DailyWa
   return { days, deposits, withdrawals, interest, endingBalance: balance, dailyInterestEntries }
 }
 
-export type SavingsDayCountBasis = 360 | 365
+export type SavingsDayCountBasis = 360 | 365 | 366
 export type SavingsInterestPayout = 'reinvest' | 'monthly_cash' | 'maturity_cash'
 
 export interface SavingsCalculationInput {

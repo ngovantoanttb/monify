@@ -17,6 +17,7 @@ import { goalsService } from '@/features/goals/services/goals'
 import { budgetsService } from '@/features/budgets/services/budgets'
 import { debtsService } from '@/features/debts/services/debts'
 import { savingsService } from '@/features/savings/services/savings'
+import { toast } from 'sonner'
 import {
   calculateTotalIncome,
   calculateTotalExpense,
@@ -50,7 +51,10 @@ export function DashboardPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      // 1. Tải danh sách ví, danh mục, toàn bộ giao dịch, mục tiêu, ngân sách, công nợ và lịch sử công nợ của user
+      // Reconcile scheduled savings events before reading balances and transactions.
+      await savingsService.ensureDailyWalletInterestRecorded(user.uid)
+      const savingsWarnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
+      savingsWarnings.forEach((warning) => toast.warning(warning))
       const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList, dailyWallets] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
@@ -73,11 +77,13 @@ export function DashboardPage() {
       })
 
       setAccounts(accs)
-      setActiveDailyWalletAccountIds(dailyWallets.filter((wallet) => {
+      const visibleManagedIds = dailyWallets.filter((wallet) => {
         if (!wallet.archived) return true
         const account = accs.find((item) => item.id === wallet.accountId)
         return Boolean(account && calculateAccountBalance(account.openingBalance, account.id, allTxs) > 0)
-      }).map((wallet) => wallet.accountId))
+      }).map((wallet) => wallet.accountId)
+      visibleManagedIds.push(...accs.filter((account) => account.managedBy === 'savingsPlan').map((account) => account.id))
+      setActiveDailyWalletAccountIds(visibleManagedIds)
       setCategories(cats)
       setTransactions(allTxs)
       setGoals(goalList)
@@ -85,6 +91,8 @@ export function DashboardPage() {
       setDebts(debtList)
       setDebtHistories(debtHistoryList)
       setDebtTransactionIds(linkedTxIds)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể cập nhật tổng quan tài chính')
     } finally {
       setIsLoading(false)
     }

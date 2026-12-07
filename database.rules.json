@@ -63,7 +63,7 @@
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
             },
             "managedBy": {
-              ".validate": "!newData.exists() || newData.val() === 'dailyWallet'"
+              ".validate": "!newData.exists() || newData.val() === 'dailyWallet' || newData.val() === 'savingsPlan'"
             },
             "createdAt": {
               ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"
@@ -102,7 +102,13 @@
               ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
             },
             "dayCountBasis": {
-              ".validate": "newData.val() === 360 || newData.val() === 365"
+              ".validate": "newData.val() === 360 || newData.val() === 365 || newData.val() === 366"
+            },
+            "sourceAccountId": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0)"
+            },
+            "accountId": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0)"
             },
             "interestPayout": {
               ".validate": "newData.val() === 'reinvest' || newData.val() === 'monthly_cash' || newData.val() === 'maturity_cash'"
@@ -222,7 +228,7 @@
         "transactions": {
           ".indexOn": ["date"],
           "$id": {
-            ".validate": "newData.hasChildren(['type', 'amount', 'date', 'accountId', 'createdAt', 'updatedAt']) && ((newData.child('type').val() === 'transfer' && newData.hasChild('toAccountId') && !newData.hasChild('categoryId')) || (newData.child('type').val() !== 'transfer' && ((newData.child('kind').val() === 'daily_wallet_interest' && !newData.hasChild('categoryId')) || newData.hasChild('categoryId')) && !newData.hasChild('toAccountId')))",
+            ".validate": "newData.hasChildren(['type', 'amount', 'date', 'accountId', 'createdAt', 'updatedAt']) && ((newData.child('type').val() === 'transfer' && newData.hasChild('toAccountId') && !newData.hasChild('categoryId')) || (newData.child('type').val() !== 'transfer' && ((newData.child('kind').val() === 'daily_wallet_interest' || newData.child('kind').val() === 'savings_interest' || newData.child('kind').val() === 'savings_tax' || newData.child('kind').val() === 'savings_fee') && !newData.hasChild('categoryId') || newData.hasChild('categoryId')) && !newData.hasChild('toAccountId')))",
             "type": {
               ".validate": "newData.val() === 'income' || newData.val() === 'expense' || newData.val() === 'transfer'"
             },
@@ -248,7 +254,7 @@
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
             },
             "kind": {
-              ".validate": "!newData.exists() || newData.val() === 'principal' || newData.val() === 'interest' || newData.val() === 'daily_wallet_interest'"
+              ".validate": "!newData.exists() || newData.val() === 'principal' || newData.val() === 'interest' || newData.val() === 'daily_wallet_interest' || newData.val() === 'savings_interest' || newData.val() === 'savings_tax' || newData.val() === 'savings_fee'"
             },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500)"

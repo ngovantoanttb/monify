@@ -4,7 +4,8 @@ import { transactionsService } from '@/features/transactions/services/transactio
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
 import { debtsService } from '@/features/debts/services/debts'
-import { filterRegularTransactions, isDailyWalletInterestTransaction } from '@/lib/finance'
+import { savingsService } from '@/features/savings/services/savings'
+import { filterRegularTransactions } from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
 import { TransactionDialog } from '@/features/transactions/components/TransactionDialog'
 import { TransactionFiltersSheet } from '@/features/transactions/components/TransactionFiltersSheet'
@@ -106,6 +107,9 @@ export function TransactionsPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
+      await savingsService.ensureDailyWalletInterestRecorded(user.uid)
+      const savingsWarnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
+      savingsWarnings.forEach((warning) => toast.warning(warning))
       const [accs, cats, allTxs, debtHistoryList] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
@@ -218,10 +222,9 @@ export function TransactionsPage() {
     filters.startDate || filters.endDate,
   ].filter(Boolean).length
 
-  // Giữ giao dịch chuyển/nạp Túi Thần Tài nhưng không hiển thị lãi phát sinh.
+  // Hiển thị lãi và giao dịch nạp/rút ví quản lý; chuyển khoản không tính vào thu/chi.
   const ledgerTransactions = React.useMemo(
-    () => filterRegularTransactions(transactions, debtTransactionIds)
-      .filter((transaction) => !isDailyWalletInterestTransaction(transaction)),
+    () => filterRegularTransactions(transactions, debtTransactionIds),
     [transactions, debtTransactionIds]
   )
 

@@ -28,6 +28,7 @@ vi.mock('@/features/accounts/services/accounts', () => ({
   accountsService: {
     getAccounts: vi.fn().mockResolvedValue([
       { id: 'acc_1', name: 'Tiền mặt', type: 'cash', openingBalance: 1000000, createdAt: 1, updatedAt: 1 },
+      { id: 'acc_savings', name: 'Quỹ học phí · Tiết kiệm', type: 'savings', openingBalance: 0, managedBy: 'savingsPlan', createdAt: 1, updatedAt: 1 },
     ]),
   },
 }))
@@ -47,6 +48,7 @@ vi.mock('@/features/transactions/services/transactions', () => ({
       { id: 'tx_income', type: 'income', amount: 10000000, date: txDate, accountId: 'acc_1', categoryId: 'cat_9', note: 'Lương', createdAt: 1, updatedAt: 1 },
       { id: 'tx_expense', type: 'expense', amount: 2000000, date: txDate, accountId: 'acc_1', categoryId: 'cat_1', note: 'Ăn uống', createdAt: 1, updatedAt: 1 },
       { id: 'tx_borrow', type: 'income', amount: 5000000, date: txDate, accountId: 'acc_1', categoryId: 'cat_13', note: '[Vay tiền] Anh Nam', createdAt: 1, updatedAt: 1 },
+      { id: 'tx_savings', type: 'transfer', amount: 3000000, date: txDate, accountId: 'acc_1', toAccountId: 'acc_savings', note: 'Gửi ban đầu vào kế hoạch Quỹ học phí', createdAt: 1, updatedAt: 1 },
     ]),
   },
 }))
@@ -60,7 +62,11 @@ vi.mock('@/features/budgets/services/budgets', () => ({
 }))
 
 vi.mock('@/features/savings/services/savings', () => ({
-  savingsService: { getDailyWallets: vi.fn().mockResolvedValue([]) },
+  savingsService: {
+    getDailyWallets: vi.fn().mockResolvedValue([]),
+    ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
+    ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
+  },
 }))
 
 vi.mock('@/features/debts/services/debts', () => ({
@@ -117,5 +123,7 @@ describe('DashboardPage debt separation tests', () => {
 
     // Số dư ví thực tế vẫn tính đủ (1.000.000 đầu + 10.000.000 lương - 2.000.000 chi + 5.000.000 vay = 14.000.000)
     expect(screen.getAllByText(/14\.000\.000/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Quỹ học phí · Tiết kiệm')).toBeInTheDocument()
+    expect(screen.getAllByText('3.000.000 ₫').length).toBeGreaterThan(0)
   })
 })

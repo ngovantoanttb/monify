@@ -238,7 +238,7 @@ export function PaymentDialog({
       .filter((e): e is Extract<DebtLedgerEvent, { type: 'payment' }> => e.type === 'payment')
       .map((e) => e.date)
       .sort()
-      .at(-1)
+      .slice(-1)[0]
     if (latest && paymentDate < latest) {
       return 'Ngày thanh toán không được trước lần thanh toán gần nhất'
     }

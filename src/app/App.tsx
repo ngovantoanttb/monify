@@ -6,7 +6,7 @@ import { AuthProvider } from '@/components/AuthProvider'
 export function App() {
   return (
     <AuthProvider>
-      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+      <RouterProvider router={router} />
       <Toaster position="top-right" richColors />
     </AuthProvider>
   )

@@ -47,20 +47,22 @@ export const dateStringSchema = z
   .refine(isValidDateString, 'Ngày phải có định dạng YYYY-MM-DD hợp lệ')
 
 const rateSchema = z
-  .number({ invalid_type_error: 'Vui lòng nhập lãi suất' })
+  .number({ error: 'Vui lòng nhập lãi suất' })
   .int('Lãi suất phải là số nguyên × 10^4')
   .min(0, 'Lãi suất không được âm')
 
 const rateUnitSchema = z.enum(DEBT_RATE_UNITS, {
-  required_error: 'Vui lòng chọn đơn vị lãi suất',
-  invalid_type_error: 'Đơn vị lãi suất không hợp lệ',
+  error: (issue) => issue.input === undefined
+    ? 'Vui lòng chọn đơn vị lãi suất'
+    : 'Đơn vị lãi suất không hợp lệ',
 })
 
 const penaltySchema = z.object({
   rate: rateSchema,
   rateUnit: z.enum(DEBT_PENALTY_RATE_UNITS, {
-    required_error: 'Vui lòng chọn đơn vị lãi phạt',
-    invalid_type_error: 'Đơn vị lãi phạt không hợp lệ',
+    error: (issue) => issue.input === undefined
+      ? 'Vui lòng chọn đơn vị lãi phạt'
+      : 'Đơn vị lãi phạt không hợp lệ',
   }),
 })
 
@@ -72,8 +74,9 @@ const rateChangeSchema = z.object({
 export const debtInterestSchema = z
   .object({
     type: z.enum(DEBT_INTEREST_TYPES, {
-      required_error: 'Vui lòng chọn loại lãi',
-      invalid_type_error: 'Loại lãi không hợp lệ',
+      error: (issue) => issue.input === undefined
+        ? 'Vui lòng chọn loại lãi'
+        : 'Loại lãi không hợp lệ',
     }),
     rate: rateSchema.optional(),
     rateUnit: rateUnitSchema.optional(),
@@ -81,13 +84,13 @@ export const debtInterestSchema = z
     compoundingPeriod: z.enum(DEBT_COMPOUNDING_PERIODS).optional(),
     repaymentMethod: z.enum(DEBT_REPAYMENT_METHODS).optional(),
     termMonths: z
-      .number({ invalid_type_error: 'Vui lòng nhập số tháng' })
+      .number({ error: 'Vui lòng nhập số tháng' })
       .int('Số tháng phải là số nguyên')
       .positive('Số tháng phải lớn hơn 0')
       .max(600, 'Số tháng không được vượt quá 600 (50 năm)')
       .optional(),
     fixedAmount: z
-      .number({ invalid_type_error: 'Vui lòng nhập số tiền lãi cố định' })
+      .number({ error: 'Vui lòng nhập số tiền lãi cố định' })
       .int('Số tiền lãi cố định phải là số nguyên')
       .positive('Số tiền lãi cố định phải lớn hơn 0')
       .max(MAX_DEBT_MONEY, 'Số tiền lãi cố định không được vượt quá 10^12 VND')
@@ -253,7 +256,7 @@ export type DebtInterestFormValues = z.infer<typeof debtInterestSchema>
 export const debtSchema = z
   .object({
     kind: z.enum(['borrowed', 'lent'], {
-      required_error: 'Vui lòng chọn loại khoản nợ (Tôi vay hoặc Tôi cho vay)',
+      error: 'Vui lòng chọn loại khoản nợ (Tôi vay hoặc Tôi cho vay)',
     }),
     personName: z
       .string()
@@ -264,12 +267,12 @@ export const debtSchema = z
       .min(1, 'Vui lòng nhập nội dung khoản nợ')
       .max(300, 'Nội dung tối đa 300 ký tự'),
     principal: z
-      .number({ invalid_type_error: 'Vui lòng nhập số tiền gốc' })
+      .number({ error: 'Vui lòng nhập số tiền gốc' })
       .int('Số tiền gốc phải là số nguyên')
       .positive('Số tiền gốc phải lớn hơn 0')
       .max(MAX_DEBT_MONEY, 'Số tiền gốc không được vượt quá 10^12 VND'),
     paidAmount: z
-      .number({ invalid_type_error: 'Vui lòng nhập số tiền đã thanh toán' })
+      .number({ error: 'Vui lòng nhập số tiền đã thanh toán' })
       .int('Số tiền đã thanh toán phải là số nguyên')
       .min(0, 'Số tiền đã thanh toán không được âm')
       .max(MAX_DEBT_MONEY, 'Số tiền đã thanh toán không được vượt quá 10^12 VND'),
@@ -309,7 +312,7 @@ export const debtPaymentSchema = z.object({
   accountId: z.string().min(1, 'Vui lòng chọn nguồn tiền'),
   mode: z.enum(['payment', 'settle']),
   amount: z
-    .number({ invalid_type_error: 'Vui lòng nhập số tiền giao dịch' })
+    .number({ error: 'Vui lòng nhập số tiền giao dịch' })
     .int('Số tiền phải là số nguyên')
     .positive('Số tiền giao dịch phải lớn hơn 0')
     .max(MAX_DEBT_MONEY, 'Số tiền giao dịch không được vượt quá 10^12 VND'),

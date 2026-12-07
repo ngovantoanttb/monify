@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 const statusSchema = z.object({
   status: z.enum(['active', 'locked'], {
-    required_error: 'Trạng thái chỉ có thể là active hoặc locked',
+    error: 'Trạng thái chỉ có thể là active hoặc locked',
   }),
 })
 
@@ -38,7 +38,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const body = await parseJsonBody(req)
   const parseResult = statusSchema.safeParse(body)
   if (!parseResult.success) {
-    sendError(res, 400, 'INVALID_INPUT', parseResult.error.errors[0]?.message || 'Dữ liệu không hợp lệ')
+    sendError(res, 400, 'INVALID_INPUT', parseResult.error.issues[0]?.message || 'Dữ liệu không hợp lệ')
     return
   }
 

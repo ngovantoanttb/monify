@@ -13,7 +13,6 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['src/lib/finance/**'],
-      all: true,
       thresholds: {
         lines: 100,
         functions: 100,

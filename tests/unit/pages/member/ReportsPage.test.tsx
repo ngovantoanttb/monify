@@ -235,14 +235,14 @@ describe('ReportsPage Component Test', () => {
     expect(exportExcelBtn).not.toBeDisabled()
     fireEvent.click(exportExcelBtn)
     expect(exportExcelModule.downloadXlsx).toHaveBeenCalled()
-    expect(exportExcelSpy.mock.calls.at(-1)?.[0])
+    expect(exportExcelSpy.mock.calls.slice(-1)[0]?.[0])
       .toEqual(expect.arrayContaining([expect.objectContaining({ id: 'tx_savings_deposit' })]))
 
     const exportCsvBtn = screen.getByRole('button', { name: /Xuất CSV/i })
     expect(exportCsvBtn).not.toBeDisabled()
     fireEvent.click(exportCsvBtn)
     expect(exportCsvModule.downloadCsv).toHaveBeenCalled()
-    const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.at(-1)?.[0]
+    const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.slice(-1)[0]?.[0]
     expect(csv).toContain('Nộp vào kế hoạch Quỹ học phí')
     expect(csv).not.toContain('Lãi kỳ 1 · Quỹ học phí')
   })

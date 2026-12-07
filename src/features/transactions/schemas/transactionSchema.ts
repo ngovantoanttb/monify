@@ -3,10 +3,10 @@ import { z } from 'zod'
 export const transactionSchema = z
   .object({
     type: z.enum(['income', 'expense', 'transfer'], {
-      errorMap: () => ({ message: 'Vui lòng chọn loại giao dịch' }),
+      error: 'Vui lòng chọn loại giao dịch',
     }),
     amount: z.coerce
-      .number({ invalid_type_error: 'Số tiền phải là số nguyên dương' })
+      .number({ error: 'Số tiền phải là số nguyên dương' })
       .int('Số tiền phải là số nguyên')
       .positive('Số tiền phải lớn hơn 0'),
     date: z.coerce.number().min(1, 'Vui lòng chọn ngày giao dịch'),
@@ -42,4 +42,5 @@ export const transactionSchema = z
   })
 
 export type TransactionFormValues = z.infer<typeof transactionSchema>
+export type TransactionFormInput = z.input<typeof transactionSchema>
 

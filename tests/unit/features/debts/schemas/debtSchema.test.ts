@@ -39,7 +39,7 @@ describe('debtSchema Test', () => {
     const result = debtSchema.safeParse(invalid)
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('không được vượt quá số tiền gốc')
+      expect(result.error.issues[0]?.message).toContain('không được vượt quá số tiền gốc')
     }
   })
 
@@ -54,7 +54,7 @@ describe('debtSchema Test', () => {
     const result = debtSchema.safeParse(invalid)
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('lớn hơn 0')
+      expect(result.error.issues[0]?.message).toContain('lớn hơn 0')
     }
   })
 

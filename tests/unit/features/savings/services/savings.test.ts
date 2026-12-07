@@ -54,7 +54,7 @@ vi.mock('firebase/database', () => {
   })
 
   return {
-    ref: (_database: unknown, path: string) => ({ path, key: path.split('/').filter(Boolean).at(-1) || null }),
+    ref: (_database: unknown, path: string) => ({ path, key: path.split('/').filter(Boolean).slice(-1)[0] || null }),
     get: async (reference: { path: string; key: string | null }) => snapshot(getAtPath(reference.path), reference.key),
     push: (reference: { path: string }) => ({ path: `${reference.path}/generated`, key: 'generated' }),
     update: async (reference: { path: string }, values: Record<string, unknown>) => {

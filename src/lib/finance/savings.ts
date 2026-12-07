@@ -154,7 +154,7 @@ export function calculateSavingsFutureValue(input: SavingsCalculationInput): Sav
   const termMonths = Math.max(0, Math.floor(input.termMonths))
   const rows = calculateSchedule(input)
   const reinvest = input.interestPayout === 'reinvest'
-  const balance = rows.at(-1)?.endingBalance ?? initialDeposit
+  const balance = rows[rows.length - 1]?.endingBalance ?? initialDeposit
   const accruedInterest = rows.reduce((sum, row) => sum + row.interestAmount, 0)
 
   const grossFinalAmount = balance + (reinvest ? 0 : accruedInterest)

@@ -1,7 +1,7 @@
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { categorySchema, type CategoryFormValues } from '../schemas/categorySchema'
+import { categorySchema, type CategoryFormInput, type CategoryFormValues } from '../schemas/categorySchema'
 import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,7 +47,7 @@ export function CategoryDialog({
     watch,
     setValue,
     formState: { errors },
-  } = useForm<CategoryFormValues>({
+  } = useForm<CategoryFormInput, unknown, CategoryFormValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
       name: '',

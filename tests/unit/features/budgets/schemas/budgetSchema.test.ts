@@ -32,7 +32,7 @@ describe('budgetSchema Test', () => {
       })
       expect(result.success).toBe(false)
       if (!result.success) {
-        expect(result.error.errors[0]?.message).toContain('YYYY-MM')
+        expect(result.error.issues[0]?.message).toContain('YYYY-MM')
       }
     })
   })
@@ -45,7 +45,7 @@ describe('budgetSchema Test', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('chọn danh mục')
+      expect(result.error.issues[0]?.message).toContain('chọn danh mục')
     }
   })
 
@@ -57,7 +57,7 @@ describe('budgetSchema Test', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('không được là số âm')
+      expect(result.error.issues[0]?.message).toContain('không được là số âm')
     }
   })
 
@@ -69,7 +69,7 @@ describe('budgetSchema Test', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('số nguyên')
+      expect(result.error.issues[0]?.message).toContain('số nguyên')
     }
   })
 })

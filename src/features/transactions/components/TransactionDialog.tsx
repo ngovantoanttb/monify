@@ -1,7 +1,7 @@
 import React from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { transactionSchema, type TransactionFormValues } from '../schemas/transactionSchema'
+import { transactionSchema, type TransactionFormInput, type TransactionFormValues } from '../schemas/transactionSchema'
 import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -66,7 +66,7 @@ export function TransactionDialog({
     watch,
     setValue,
     formState: { errors },
-  } = useForm<TransactionFormValues>({
+  } = useForm<TransactionFormInput, unknown, TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
       type: 'expense',
@@ -253,7 +253,10 @@ export function TransactionDialog({
             control={control}
             name="date"
             render={({ field }) => {
-              const dateObj = new Date(field.value || Date.now())
+              const dateValue = typeof field.value === 'number' || typeof field.value === 'string'
+                ? field.value
+                : Date.now()
+              const dateObj = new Date(dateValue)
               const dateString = dateObj.toISOString().split('T')[0]
               return (
                 <Input

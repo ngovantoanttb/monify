@@ -359,7 +359,8 @@ export function DailyWalletsPage() {
             const principal = account ? calculateAccountBalance(account.openingBalance, account.id, transactions.filter((transaction) => transaction.date <= vnDateTimeToTimestamp(today))) : 0
             const currentPage = Math.min(historyPages[wallet.id] || 1, Math.max(1, Math.ceil(history.length / historyPageSize)))
             const pageHistory = history.slice((currentPage - 1) * historyPageSize, currentPage * historyPageSize)
-            const dailyInterestAmount = result.dailyInterestEntries?.at(-1)?.amount || 0
+            const lastInterestEntry = result.dailyInterestEntries?.[result.dailyInterestEntries.length - 1]
+            const dailyInterestAmount = lastInterestEntry?.amount || 0
             return (
               <Card key={wallet.id} className="overflow-hidden transition-shadow hover:shadow-md">
                 <CardHeader className="min-w-0 pb-3">

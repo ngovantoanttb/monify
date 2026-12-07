@@ -55,9 +55,9 @@ vi.mock('firebase/auth', async () => {
     signInWithPopup: vi.fn(),
     signInWithRedirect: vi.fn(),
     getRedirectResult: vi.fn().mockResolvedValue(null),
-    GoogleAuthProvider: vi.fn().mockImplementation(() => ({
-      setCustomParameters: vi.fn(),
-    })),
+    GoogleAuthProvider: class {
+      setCustomParameters = vi.fn()
+    },
   }
 })
 

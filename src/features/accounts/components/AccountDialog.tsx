@@ -1,7 +1,7 @@
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { accountSchema, type AccountFormValues } from '../schemas/accountSchema'
+import { accountSchema, type AccountFormInput, type AccountFormValues } from '../schemas/accountSchema'
 import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,7 +25,7 @@ export function AccountDialog({ isOpen, onClose, onSubmit, initialData, isLoadin
     reset,
     setValue,
     formState: { errors },
-  } = useForm<AccountFormValues>({
+  } = useForm<AccountFormInput, unknown, AccountFormValues>({
     resolver: zodResolver(accountSchema),
     defaultValues: {
       name: '',

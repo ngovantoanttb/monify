@@ -11,7 +11,6 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['server/auth/**', 'api/auth/**'],
-      all: true,
       thresholds: {
         branches: 85,
         lines: 90,

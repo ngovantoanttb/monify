@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 const roleSchema = z.object({
   role: z.enum(['admin', 'member'], {
-    required_error: 'Vai trò chỉ có thể là admin hoặc member',
+    error: 'Vai trò chỉ có thể là admin hoặc member',
   }),
 })
 
@@ -38,7 +38,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const body = await parseJsonBody(req)
   const parseResult = roleSchema.safeParse(body)
   if (!parseResult.success) {
-    sendError(res, 400, 'INVALID_INPUT', parseResult.error.errors[0]?.message || 'Dữ liệu không hợp lệ')
+    sendError(res, 400, 'INVALID_INPUT', parseResult.error.issues[0]?.message || 'Dữ liệu không hợp lệ')
     return
   }
 

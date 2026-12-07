@@ -22,7 +22,7 @@ describe('goalSchema Test', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('tên mục tiêu')
+      expect(result.error.issues[0]?.message).toContain('tên mục tiêu')
     }
   })
 
@@ -34,7 +34,7 @@ describe('goalSchema Test', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('lớn hơn 0')
+      expect(result.error.issues[0]?.message).toContain('lớn hơn 0')
     }
   })
 
@@ -46,7 +46,7 @@ describe('goalSchema Test', () => {
     })
     expect(result.success).toBe(false)
     if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('không được âm')
+      expect(result.error.issues[0]?.message).toContain('không được âm')
     }
   })
 })

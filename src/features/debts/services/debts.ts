@@ -99,7 +99,7 @@ function latestPaymentDate(events: DebtLedgerEvent[]): string | undefined {
     .filter((e): e is Extract<DebtLedgerEvent, { type: 'payment' }> => e.type === 'payment')
     .map((e) => e.date)
     .sort()
-    .at(-1)
+    .slice(-1)[0]
 }
 
 function assertAuthorizedUid(uid: string): void {

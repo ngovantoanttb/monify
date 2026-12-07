@@ -187,7 +187,7 @@ vi.mock('@/features/transactions/services/transactions', () => ({
         id: 'savingsPlanInitial_plan_1',
         type: 'transfer',
         amount: 3000000,
-        date: txDate,
+        date: txDate - 60000,
         accountId: 'acc_1',
         toAccountId: 'acc_savings',
         note: 'Gửi ban đầu vào kế hoạch Quỹ học phí',
@@ -241,8 +241,7 @@ vi.mock('@/features/debts/services/debts', () => ({
 
 vi.mock('@/features/savings/services/savings', () => ({
   savingsService: {
-    ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
-    ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
+    syncBeforePageLoad: vi.fn().mockResolvedValue({ ok: true, warnings: [] }),
     getDailyWallets: vi.fn().mockResolvedValue([
       {
         id: 'w1',
@@ -273,16 +272,21 @@ describe('TransactionsPage transaction visibility tests', () => {
     await waitFor(() => {
       expect(screen.getByText('Ăn uống')).toBeInTheDocument()
     })
-    expect(savingsService.ensureDailyWalletInterestRecorded).toHaveBeenCalledWith('u1')
-    expect(savingsService.ensureSavingsPlansUpdated).toHaveBeenCalledWith('u1')
-    expect(vi.mocked(savingsService.ensureDailyWalletInterestRecorded).mock.invocationCallOrder[0]!)
-      .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
-    expect(vi.mocked(savingsService.ensureSavingsPlansUpdated).mock.invocationCallOrder[0]!)
+    expect(savingsService.syncBeforePageLoad).toHaveBeenCalledWith('u1', {
+      dailyWalletInterest: true,
+      savingsPlans: true,
+    })
+    expect(vi.mocked(savingsService.syncBeforePageLoad).mock.invocationCallOrder[0]!)
       .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
 
     // Giao dịch thông thường vẫn hiển thị
     expect(screen.getByText('Bún bò')).toBeInTheDocument()
     expect(screen.getByText('Lương tháng 12')).toBeInTheDocument()
+    expect(
+      screen.getByText('Bún bò').compareDocumentPosition(
+        screen.getByText('Gửi ban đầu vào kế hoạch Quỹ học phí')
+      ) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
 
     // Không hiển thị giao dịch công nợ
     expect(screen.queryByText('[Cho vay] Bạn A')).not.toBeInTheDocument()

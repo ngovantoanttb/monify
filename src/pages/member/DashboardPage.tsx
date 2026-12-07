@@ -52,9 +52,15 @@ export function DashboardPage() {
     setIsLoading(true)
     try {
       // Reconcile scheduled savings events before reading balances and transactions.
-      await savingsService.ensureDailyWalletInterestRecorded(user.uid)
-      const savingsWarnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
-      savingsWarnings.forEach((warning) => toast.warning(warning))
+      const sync = await savingsService.syncBeforePageLoad(user.uid, {
+        dailyWalletInterest: true,
+        savingsPlans: true,
+      })
+      if (sync.ok) {
+        sync.warnings.forEach((warning) => toast.warning(warning))
+      } else {
+        toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
+      }
       const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList, dailyWallets] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),

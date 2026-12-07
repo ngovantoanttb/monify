@@ -5,7 +5,7 @@ import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
 import { debtsService } from '@/features/debts/services/debts'
 import { savingsService } from '@/features/savings/services/savings'
-import { filterRegularTransactions } from '@/lib/finance'
+import { filterRegularTransactions, sortTransactionsNewestFirst } from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
 import { TransactionDialog } from '@/features/transactions/components/TransactionDialog'
 import { TransactionFiltersSheet } from '@/features/transactions/components/TransactionFiltersSheet'
@@ -107,9 +107,15 @@ export function TransactionsPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      await savingsService.ensureDailyWalletInterestRecorded(user.uid)
-      const savingsWarnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
-      savingsWarnings.forEach((warning) => toast.warning(warning))
+      const sync = await savingsService.syncBeforePageLoad(user.uid, {
+        dailyWalletInterest: true,
+        savingsPlans: true,
+      })
+      if (sync.ok) {
+        sync.warnings.forEach((warning) => toast.warning(warning))
+      } else {
+        toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
+      }
       const [accs, cats, allTxs, debtHistoryList] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
@@ -125,8 +131,8 @@ export function TransactionsPage() {
       setCategories(cats)
       setTransactions(allTxs)
       setDebtTransactionIds(linkedTxIds)
-    } catch {
-      toast.error('Không thể tải danh sách giao dịch')
+    } catch (error) {
+      toast.error(error instanceof Error ? `Không thể tải danh sách giao dịch: ${error.message}` : 'Không thể tải danh sách giao dịch')
     } finally {
       setIsLoading(false)
     }
@@ -249,7 +255,7 @@ export function TransactionsPage() {
     if (filters.endDate) {
       result = result.filter((t) => t.date <= filters.endDate!)
     }
-    return result
+    return sortTransactionsNewestFirst(result)
   }, [ledgerTransactions, filters])
 
   const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE))

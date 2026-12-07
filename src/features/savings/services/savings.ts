@@ -62,7 +62,7 @@ function mapPlan(id: string, value: Record<string, unknown>): SavingsPlan {
 }
 
 function dateTimestamp(date: string, endOfDay = false): number {
-  return new Date(`${date}T${endOfDay ? '23:59:59.999' : '12:00:00'}+07:00`).getTime()
+  return new Date(`${date}T${endOfDay ? '23:59:59.999' : '00:00:00'}+07:00`).getTime()
 }
 
 export const savingsService = {
@@ -204,7 +204,7 @@ export const savingsService = {
       }
 
       const now = Date.now()
-      const transaction = { ...event, id, createdAt: now, updatedAt: now }
+      const transaction = { ...event, createdAt: now, updatedAt: now }
       const result = await runTransaction(
         ref(database, `financial/${uid}/transactions/${id}`),
         (current) => current ?? transaction
@@ -213,6 +213,7 @@ export const savingsService = {
       if (!saved) throw new Error(`Không thể ghi giao dịch tiết kiệm ${id}`)
       knownTransactions.set(id, {
         ...transaction,
+        id,
         type: saved.type as import('@shared/types').Transaction['type'],
         amount: Number(saved.amount || 0),
         date: Number(saved.date || 0),
@@ -294,7 +295,7 @@ export const savingsService = {
           await recordEvent(interestId, {
             type: 'income',
             amount: interestAmount,
-            date: dateTimestamp(row.endDate),
+            date: dateTimestamp(row.endDate, true),
             accountId: savingsAccount.id,
             kind: 'savings_interest',
             note: `Lãi kỳ ${row.period} · ${plan.name}`,
@@ -317,7 +318,7 @@ export const savingsService = {
           await recordEvent(`savingsPlanTax_${plan.id}_${row.period}`, {
             type: 'expense',
             amount: taxAmount,
-            date: dateTimestamp(row.endDate),
+            date: dateTimestamp(row.endDate, true),
             accountId: savingsAccount.id,
             kind: 'savings_tax',
             note: `Thuế lãi kỳ ${row.period} · ${plan.name}`,
@@ -326,7 +327,7 @@ export const savingsService = {
           const paid = await recordEvent(`savingsPlanPayout_${plan.id}_${row.period}`, {
             type: 'transfer',
             amount: netInterest,
-            date: dateTimestamp(row.endDate),
+            date: dateTimestamp(row.endDate, true),
             accountId: savingsAccount.id,
             toAccountId: sourceAccount.id,
             note: `Trả lãi kỳ ${row.period} từ ${plan.name}`,
@@ -339,7 +340,7 @@ export const savingsService = {
           const deposited = await recordEvent(depositId, {
             type: 'transfer',
             amount: Math.round(plan.monthlyDeposit),
-            date: dateTimestamp(row.endDate),
+            date: dateTimestamp(row.endDate, true),
             accountId: sourceAccount.id,
             toAccountId: savingsAccount.id,
             note: `Nộp kỳ ${row.period} vào kế hoạch ${plan.name}`,
@@ -371,7 +372,7 @@ export const savingsService = {
               await recordEvent(`savingsPlanInterest_${plan.id}_maturity`, {
                 type: 'income',
                 amount: totalInterest,
-                date: dateTimestamp(row.endDate),
+                date: dateTimestamp(row.endDate, true),
                 accountId: savingsAccount.id,
                 kind: 'savings_interest',
                 note: `Lãi đáo hạn · ${plan.name}`,
@@ -389,7 +390,7 @@ export const savingsService = {
             await recordEvent(`savingsPlanTax_${plan.id}_maturity`, {
               type: 'expense',
               amount: taxAmount,
-              date: dateTimestamp(row.endDate),
+              date: dateTimestamp(row.endDate, true),
               accountId: savingsAccount.id,
               kind: 'savings_tax',
               note: `Thuế lãi đáo hạn · ${plan.name}`,
@@ -403,7 +404,7 @@ export const savingsService = {
           await recordEvent(`savingsPlanFee_${plan.id}`, {
             type: 'expense',
             amount: Math.min(balanceBeforeFee, Math.round(plan.feeAmount)),
-            date: dateTimestamp(row.endDate),
+            date: dateTimestamp(row.endDate, true),
             accountId: savingsAccount.id,
             kind: 'savings_fee',
             note: `Phí tất toán · ${plan.name}`,
@@ -416,7 +417,7 @@ export const savingsService = {
           const returned = await recordEvent(`savingsPlanMaturity_${plan.id}`, {
             type: 'transfer',
             amount: maturityBalance,
-            date: dateTimestamp(row.endDate),
+            date: dateTimestamp(row.endDate, true),
             accountId: savingsAccount.id,
             toAccountId: sourceAccount.id,
             note: `Hoàn vốn đáo hạn · ${plan.name}`,
@@ -426,6 +427,28 @@ export const savingsService = {
       }
     }
     return warnings
+  },
+
+  async syncBeforePageLoad(
+    uid: string,
+    options: { dailyWalletInterest?: boolean; savingsPlans?: boolean; today?: string } = {}
+  ): Promise<{ ok: true; warnings: string[] } | { ok: false; error: unknown; message: string }> {
+    assertAuthorizedUid(uid)
+    try {
+      if (options.dailyWalletInterest) {
+        await savingsService.ensureDailyWalletInterestRecorded(uid, options.today)
+      }
+      const warnings = options.savingsPlans === false
+        ? []
+        : await savingsService.ensureSavingsPlansUpdated(uid, options.today)
+      return { ok: true, warnings }
+    } catch (error) {
+      return {
+        ok: false,
+        error,
+        message: error instanceof Error ? error.message : String(error),
+      }
+    }
   },
 
   async getDailyWallets(uid: string): Promise<DailyWallet[]> {

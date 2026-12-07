@@ -95,7 +95,14 @@ export function DailyWalletsPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      await savingsService.ensureDailyWalletInterestRecorded(user.uid, today)
+      const sync = await savingsService.syncBeforePageLoad(user.uid, {
+        dailyWalletInterest: true,
+        savingsPlans: false,
+        today,
+      })
+      if (!sync.ok) {
+        toast.warning(`Không thể đồng bộ lãi Túi Thần Tài; số dư có thể chưa mới nhất. ${sync.message}`)
+      }
       const [savedWallets, savedAccounts, savedTransactions] = await Promise.all([
         savingsService.getDailyWallets(user.uid),
         accountsService.getAccounts(user.uid),

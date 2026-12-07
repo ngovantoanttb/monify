@@ -15,6 +15,12 @@ export function formatCurrency(amount: number): string {
   }).format(amount)
 }
 
+export function sortTransactionsNewestFirst(transactions: Transaction[]): Transaction[] {
+  return [...transactions].sort(
+    (a, b) => b.date - a.date || b.createdAt - a.createdAt || b.id.localeCompare(a.id)
+  )
+}
+
 /**
  * Rút gọn số tiền lớn cho các thẻ hiển thị nhỏ
  * @example formatCompactCurrency(1500000) => "1,5 tr"

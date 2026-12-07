@@ -18,10 +18,22 @@ import {
   summarizeDebtCashFlows,
   isSavingsOrDailyWalletTransaction,
   filterLedgerTransactions,
+  sortTransactionsNewestFirst,
 } from '@/lib/finance/index'
 import type { Transaction } from '@shared/types'
 
 describe('Finance Library Tests - 100% Coverage Target', () => {
+  describe('sortTransactionsNewestFirst', () => {
+    it('sorts by transaction date first instead of favoring recently-created scheduled savings entries', () => {
+      const sorted = sortTransactionsNewestFirst([
+        { id: 'savingsPlanInitial_1', type: 'transfer', amount: 100, date: 100, accountId: 'a', createdAt: 200, updatedAt: 200 },
+        { id: 'tx_1', type: 'expense', amount: 50, date: 200, accountId: 'a', createdAt: 100, updatedAt: 100 },
+      ])
+
+      expect(sorted.map((transaction) => transaction.id)).toEqual(['tx_1', 'savingsPlanInitial_1'])
+    })
+  })
+
   describe('formatCurrency', () => {
     it('định dạng tiền tệ theo chuẩn VND', () => {
       const formatted = formatCurrency(1500000)

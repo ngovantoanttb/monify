@@ -55,8 +55,7 @@ vi.mock('@/features/debts/services/debts', () => ({
 
 vi.mock('@/features/savings/services/savings', () => ({
   savingsService: {
-    ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
-    ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
+    syncBeforePageLoad: vi.fn().mockResolvedValue({ ok: true, warnings: [] }),
   },
 }))
 
@@ -111,7 +110,7 @@ describe('ReportsPage Component Test', () => {
         id: 'tx_savings_deposit',
         type: 'transfer',
         amount: 3000000,
-        date: Date.now(),
+        date: Date.now() - 86400000,
         accountId: 'acc_1',
         toAccountId: 'acc_savings',
         note: 'Nộp vào kế hoạch Quỹ học phí',
@@ -128,6 +127,39 @@ describe('ReportsPage Component Test', () => {
         note: 'Lãi kỳ 1 · Quỹ học phí',
         createdAt: 4000,
         updatedAt: 4000,
+      },
+      {
+        id: 'tx_daily_wallet_deposit',
+        type: 'transfer',
+        amount: 1000000,
+        date: Date.now(),
+        accountId: 'acc_1',
+        toAccountId: 'acc_daily',
+        note: 'Nạp vào Túi Thần Tài',
+        createdAt: 5000,
+        updatedAt: 5000,
+      },
+      {
+        id: 'tx_daily_wallet_withdrawal',
+        type: 'transfer',
+        amount: 200000,
+        date: Date.now(),
+        accountId: 'acc_daily',
+        toAccountId: 'acc_1',
+        note: 'Rút từ Túi Thần Tài',
+        createdAt: 6000,
+        updatedAt: 6000,
+      },
+      {
+        id: 'tx_daily_wallet_interest',
+        type: 'income',
+        amount: 1000,
+        date: Date.now(),
+        accountId: 'acc_daily',
+        kind: 'daily_wallet_interest',
+        note: 'Lãi Túi Thần Tài',
+        createdAt: 7000,
+        updatedAt: 7000,
       },
     ])
 
@@ -172,6 +204,15 @@ describe('ReportsPage Component Test', () => {
         createdAt: 1000,
         updatedAt: 1000,
       },
+      {
+        id: 'acc_daily',
+        name: 'Túi dự phòng · Túi Thần Tài',
+        type: 'savings',
+        openingBalance: 0,
+        managedBy: 'dailyWallet',
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
     ])
 
     vi.mocked(budgetsService.getBudgets).mockResolvedValue([])
@@ -198,11 +239,11 @@ describe('ReportsPage Component Test', () => {
       expect(screen.getByText(/15\.000\.000/i)).toBeInTheDocument() // Tiết kiệm ròng
       expect(screen.getByText('75%')).toBeInTheDocument() // Tỷ lệ tiết kiệm (15/20)
     })
-    expect(savingsService.ensureDailyWalletInterestRecorded).toHaveBeenCalledWith('user_1')
-    expect(savingsService.ensureSavingsPlansUpdated).toHaveBeenCalledWith('user_1')
-    expect(vi.mocked(savingsService.ensureDailyWalletInterestRecorded).mock.invocationCallOrder[0]!)
-      .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
-    expect(vi.mocked(savingsService.ensureSavingsPlansUpdated).mock.invocationCallOrder[0]!)
+    expect(savingsService.syncBeforePageLoad).toHaveBeenCalledWith('user_1', {
+      dailyWalletInterest: true,
+      savingsPlans: true,
+    })
+    expect(vi.mocked(savingsService.syncBeforePageLoad).mock.invocationCallOrder[0]!)
       .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
   })
 
@@ -235,15 +276,25 @@ describe('ReportsPage Component Test', () => {
     expect(exportExcelBtn).not.toBeDisabled()
     fireEvent.click(exportExcelBtn)
     expect(exportExcelModule.downloadXlsx).toHaveBeenCalled()
-    expect(exportExcelSpy.mock.calls.slice(-1)[0]?.[0])
-      .toEqual(expect.arrayContaining([expect.objectContaining({ id: 'tx_savings_deposit' })]))
+    const excelTransactions = exportExcelSpy.mock.calls.slice(-1)[0]?.[0] || []
+    expect(excelTransactions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'tx_savings_deposit' }),
+      expect.objectContaining({ id: 'tx_daily_wallet_deposit' }),
+      expect.objectContaining({ id: 'tx_daily_wallet_withdrawal' }),
+    ]))
+    expect(excelTransactions.findIndex((tx) => tx.id === 'tx_1'))
+      .toBeLessThan(excelTransactions.findIndex((tx) => tx.id === 'tx_savings_deposit'))
 
     const exportCsvBtn = screen.getByRole('button', { name: /Xuất CSV/i })
     expect(exportCsvBtn).not.toBeDisabled()
     fireEvent.click(exportCsvBtn)
     expect(exportCsvModule.downloadCsv).toHaveBeenCalled()
-    const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.slice(-1)[0]?.[0]
+    const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.slice(-1)[0]?.[0] || ''
     expect(csv).toContain('Nộp vào kế hoạch Quỹ học phí')
+    expect(csv).toContain('Nạp vào Túi Thần Tài')
+    expect(csv).toContain('Rút từ Túi Thần Tài')
     expect(csv).not.toContain('Lãi kỳ 1 · Quỹ học phí')
+    expect(csv).not.toContain('Lãi Túi Thần Tài')
+    expect(csv.indexOf('tx_1')).toBeLessThan(csv.indexOf('tx_savings_deposit'))
   })
 })

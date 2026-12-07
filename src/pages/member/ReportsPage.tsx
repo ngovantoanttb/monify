@@ -15,6 +15,7 @@ import {
   DEBT_CASH_FLOW_LABELS,
   filterRegularTransactions,
   formatCurrency,
+  sortTransactionsNewestFirst,
   summarizeDebtCashFlows,
 } from '@/lib/finance'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -55,8 +56,7 @@ export function ReportsPage() {
   const [allTransactions, setAllTransactions] = React.useState<Transaction[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [accounts, setAccounts] = React.useState<Account[]>([])
-  const [hiddenSavingsAccountIds, setHiddenSavingsAccountIds] = React.useState<Set<string>>(() => new Set())
-  const [savingsPlanAccountIds, setSavingsPlanAccountIds] = React.useState<Set<string>>(() => new Set())
+  const [managedWalletAccountIds, setManagedWalletAccountIds] = React.useState<Set<string>>(() => new Set())
   const [budgets, setBudgets] = React.useState<Budget[]>([])
   const [goals, setGoals] = React.useState<Goal[]>([])
   const [debts, setDebts] = React.useState<Debt[]>([])
@@ -105,9 +105,15 @@ export function ReportsPage() {
     if (!user) return
     setIsLoading(true)
     try {
-      await savingsService.ensureDailyWalletInterestRecorded(user.uid)
-      const savingsWarnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
-      savingsWarnings.forEach((warning) => toast.warning(warning))
+      const sync = await savingsService.syncBeforePageLoad(user.uid, {
+        dailyWalletInterest: true,
+        savingsPlans: true,
+      })
+      if (sync.ok) {
+        sync.warnings.forEach((warning) => toast.warning(warning))
+      } else {
+        toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
+      }
       const [allTxs, cats, accs, userBudgets, userGoals, userDebts] = await Promise.all([
         transactionsService.getAllTransactions(user.uid),
         categoriesService.getCategories(user.uid),
@@ -119,11 +125,8 @@ export function ReportsPage() {
       setAllTransactions(allTxs)
       setCategories(cats)
       setAccounts(accs)
-      setHiddenSavingsAccountIds(new Set(
+      setManagedWalletAccountIds(new Set(
         accs.filter((account) => account.managedBy).map((account) => account.id)
-      ))
-      setSavingsPlanAccountIds(new Set(
-        accs.filter((account) => account.managedBy === 'savingsPlan').map((account) => account.id)
       ))
       setBudgets(userBudgets)
       setGoals(userGoals)
@@ -141,21 +144,22 @@ export function ReportsPage() {
   }, [loadData])
 
   const transactions = React.useMemo(() => {
-    return allTransactions.filter((tx) => {
+    const filtered = allTransactions.filter((tx) => {
       if (tx.date < dateRange.start || tx.date > dateRange.end) return false
-      const isSavingsPlanTransfer = tx.type === 'transfer' && (
-        savingsPlanAccountIds.has(tx.accountId) ||
-        (tx.toAccountId ? savingsPlanAccountIds.has(tx.toAccountId) : false)
+      const isManagedWalletTransfer = tx.type === 'transfer' && (
+        managedWalletAccountIds.has(tx.accountId) ||
+        (tx.toAccountId ? managedWalletAccountIds.has(tx.toAccountId) : false)
       )
-      if (isSavingsPlanTransfer) return true
+      if (isManagedWalletTransfer) return true
       return (
         !tx.id.startsWith('savingsPlan') &&
         !tx.kind?.startsWith('savings_') &&
-        !hiddenSavingsAccountIds.has(tx.accountId) &&
-        (!tx.toAccountId || !hiddenSavingsAccountIds.has(tx.toAccountId))
+        !managedWalletAccountIds.has(tx.accountId) &&
+        (!tx.toAccountId || !managedWalletAccountIds.has(tx.toAccountId))
       )
     })
-  }, [allTransactions, dateRange.start, dateRange.end, hiddenSavingsAccountIds, savingsPlanAccountIds])
+    return sortTransactionsNewestFirst(filtered)
+  }, [allTransactions, dateRange.start, dateRange.end, managedWalletAccountIds])
 
   // Tổng hợp số liệu
   const summary = React.useMemo(() => {

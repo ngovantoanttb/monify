@@ -4,7 +4,7 @@ import type { Transaction } from '@shared/types'
 import type { TransactionFormValues } from '../schemas/transactionSchema'
 import type { TransactionFilter } from '@/types'
 import { withTimeout } from '@/lib/firebase/timeout'
-import { calculateAccountBalance } from '@/lib/finance'
+import { calculateAccountBalance, sortTransactionsNewestFirst } from '@/lib/finance'
 
 async function assertSufficientSourceBalance(uid: string, accountId: string, amount: number, excludeTxId?: string): Promise<void> {
   const [accountsSnap, transactionsSnap] = await Promise.all([
@@ -55,7 +55,7 @@ export const transactionsService = {
       list.push(tx)
     })
 
-    return list.sort((a, b) => b.date - a.date || b.createdAt - a.createdAt)
+    return sortTransactionsNewestFirst(list)
   },
 
   /**
@@ -123,11 +123,10 @@ export const transactionsService = {
       })
     })
 
-    // Sắp xếp giảm dần theo ngày
-    list.sort((a, b) => b.date - a.date || b.createdAt - a.createdAt)
+    const sortedTransactions = sortTransactionsNewestFirst(list)
 
-    const hasMore = list.length > pageSize
-    const paginatedList = hasMore ? list.slice(0, pageSize) : list
+    const hasMore = sortedTransactions.length > pageSize
+    const paginatedList = hasMore ? sortedTransactions.slice(0, pageSize) : sortedTransactions
 
     // Lọc ở client theo các tiêu chí khác (loại, danh mục, ví, tìm kiếm)
     let filtered = paginatedList

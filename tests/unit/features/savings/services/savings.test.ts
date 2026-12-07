@@ -5,6 +5,7 @@ import type { Transaction } from '@shared/types'
 
 const state = vi.hoisted(() => ({
   database: {} as Record<string, unknown>,
+  failTransactionWrites: false,
 }))
 
 vi.mock('@/lib/firebase/client', () => ({
@@ -63,6 +64,7 @@ vi.mock('firebase/database', () => {
     remove: async (reference: { path: string }) => setAtPath(reference.path, undefined),
     serverTimestamp: () => Date.now(),
     runTransaction: async (reference: { path: string; key: string | null }, updater: (current: unknown) => unknown) => {
+      if (state.failTransactionWrites) throw new Error('PERMISSION_DENIED')
       const value = updater(getAtPath(reference.path))
       if (value !== undefined) setAtPath(reference.path, value)
       return { committed: true, snapshot: snapshot(getAtPath(reference.path), reference.key) }
@@ -72,6 +74,7 @@ vi.mock('firebase/database', () => {
 
 describe('savings plan account synchronization', () => {
   beforeEach(() => {
+    state.failTransactionWrites = false
     state.database = {
       financial: {
         user_1: {
@@ -140,6 +143,24 @@ describe('savings plan account synchronization', () => {
     expect(Object.keys(transactions)).toHaveLength(0)
   })
 
+  it('does not store the transaction id as an extra database field', async () => {
+    await savingsService.ensureSavingsPlansUpdated('user_1', '2026-01-01')
+    const userData = (state.database.financial as Record<string, unknown>).user_1 as Record<string, unknown>
+    const transactions = Object.values(userData.transactions as Record<string, Record<string, unknown>>)
+
+    expect(transactions.length).toBeGreaterThan(0)
+    expect(transactions.every((transaction) => !('id' in transaction))).toBe(true)
+  })
+
+  it('places a scheduled savings deposit at the start of its date for chronological ordering', async () => {
+    await savingsService.ensureSavingsPlansUpdated('user_1', '2026-01-01')
+    const userData = (state.database.financial as Record<string, unknown>).user_1 as Record<string, unknown>
+    const transactions = userData.transactions as Record<string, Record<string, unknown>>
+    const initialDeposit = transactions.savingsPlanInitial_plan_1
+
+    expect(initialDeposit?.date).toBe(Date.parse('2025-12-31T17:00:00.000Z'))
+  })
+
   it('does not use source funds received after the scheduled deposit date', async () => {
     const userData = (state.database.financial as Record<string, unknown>).user_1 as Record<string, unknown>
     const accounts = userData.accounts as Record<string, Record<string, unknown>>
@@ -158,6 +179,15 @@ describe('savings plan account synchronization', () => {
 
     expect(warnings).toHaveLength(1)
     expect(Object.keys(transactions)).toEqual(['later_income'])
+  })
+
+  it('returns scheduled-sync failures for callers to surface without throwing', async () => {
+    state.failTransactionWrites = true
+
+    const result = await savingsService.syncBeforePageLoad('user_1', { dailyWalletInterest: false })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.message).toBe('PERMISSION_DENIED')
   })
 
   it.each(['monthly_cash', 'maturity_cash'] as const)('pays %s interest on its configured schedule', async (interestPayout) => {

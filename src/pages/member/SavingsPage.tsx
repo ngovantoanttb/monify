@@ -73,11 +73,17 @@ export function SavingsPage() {
     setPlansPage(1)
   }
 
-  const loadPlans = React.useCallback(async () => {
+  const loadPlans = React.useCallback(async (syncBeforeRead = true) => {
     if (!user?.uid) return
     try {
-      const warnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
-      warnings.forEach((warning) => toast.warning(warning))
+      if (syncBeforeRead) {
+        const sync = await savingsService.syncBeforePageLoad(user.uid, { dailyWalletInterest: false })
+        if (sync.ok) {
+          sync.warnings.forEach((warning) => toast.warning(warning))
+        } else {
+          toast.warning(`Không thể đồng bộ kế hoạch tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
+        }
+      }
       const [savedPlans, savedAccounts, savedTransactions] = await Promise.all([
         savingsService.getPlans(user.uid),
         accountsService.getAccounts(user.uid),
@@ -154,9 +160,13 @@ export function SavingsPage() {
         feeAmount: parseMoney(feeAmount),
         sourceAccountId,
       })
-      const warnings = await savingsService.ensureSavingsPlansUpdated(user.uid)
-      warnings.forEach((warning) => toast.warning(warning))
-      await loadPlans()
+      const sync = await savingsService.syncBeforePageLoad(user.uid, { dailyWalletInterest: false })
+      if (sync.ok) {
+        sync.warnings.forEach((warning) => toast.warning(warning))
+      } else {
+        toast.warning(`Kế hoạch đã lưu nhưng chưa thể đồng bộ giao dịch; số dư có thể chưa mới nhất. ${sync.message}`)
+      }
+      await loadPlans(false)
       toast.success('Đã lưu kế hoạch tiết kiệm')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể lưu kế hoạch')

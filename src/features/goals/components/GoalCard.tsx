@@ -31,7 +31,7 @@ export function GoalCard({ goal, onEdit, onDelete, onDeposit }: GoalCardProps) {
     if (diffDays < 0) {
       deadlineInfo = `Quá hạn (${dateFormatted})`
     } else if (diffDays === 0) {
-      deadlineInfo = 'Đến hạn hôm nay'
+      deadlineInfo = 'Đến hạn'
     } else {
       deadlineInfo = `Còn ${diffDays} ngày (${dateFormatted})`
     }

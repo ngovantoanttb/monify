@@ -85,7 +85,7 @@ export function DashboardPage() {
       const overdueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate < todayStart && debt.paidAmount < debt.principal)
       const nextDeadlineAlerts: string[] = []
       if (overdueDebts.length) nextDeadlineAlerts.push(`${overdueDebts.length} khoản vay đã quá hạn.`)
-      if (dueTodayDebts.length) nextDeadlineAlerts.push(`${dueTodayDebts.length} khoản vay đến hạn hôm nay.`)
+      if (dueTodayDebts.length) nextDeadlineAlerts.push(`${dueTodayDebts.length} khoản vay đến hạn.`)
       if (soonDebts.length) nextDeadlineAlerts.push(`${soonDebts.length} khoản vay sắp đến hạn trong 3 ngày.`)
       const maturityPlans = savingsPlans.filter((plan) => {
         const maturity = new Date(`${plan.startDate}T00:00:00`).setMonth(new Date(`${plan.startDate}T00:00:00`).getMonth() + plan.termMonths)
@@ -304,7 +304,7 @@ export function DashboardPage() {
               {deadlineAlerts.map((alert) => (
                 <li key={alert}>
                   <Link
-                    to={alert.includes('quá hạn') ? '/debts?tab=overdue' : alert.includes('khoản vay') ? '/debts?tab=unsettled' : '/savings?status=upcoming'}
+                    to={alert.includes('quá hạn') ? '/debts?tab=overdue' : alert.includes('đến hạn') ? '/debts?tab=due' : alert.includes('sắp đến hạn') ? '/debts?tab=upcoming' : '/savings?status=upcoming'}
                     className="block px-1 py-0.5 hover:underline"
                   >
                     • {alert}

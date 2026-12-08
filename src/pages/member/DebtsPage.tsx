@@ -21,7 +21,7 @@ import type { Account, Debt, Transaction } from '@shared/types'
 import { useSearchParams } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 
-type DebtFilterTab = 'all' | 'lent' | 'borrowed' | 'overdue' | 'unsettled' | 'settled'
+type DebtFilterTab = 'all' | 'lent' | 'borrowed' | 'overdue' | 'due' | 'upcoming' | 'unsettled' | 'settled'
 
 const DEBTS_PAGE_SIZE = 10
 
@@ -36,7 +36,7 @@ export function DebtsPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const requestedTab = searchParams.get('tab') as DebtFilterTab | null
   const [activeTab, setActiveTab] = React.useState<DebtFilterTab>(
-    requestedTab && ['all', 'lent', 'borrowed', 'overdue', 'unsettled', 'settled'].includes(requestedTab) ? requestedTab : 'all'
+    requestedTab && ['all', 'lent', 'borrowed', 'overdue', 'due', 'upcoming', 'unsettled', 'settled'].includes(requestedTab) ? requestedTab : 'all'
   )
   const [currentPage, setCurrentPage] = React.useState(1)
 
@@ -71,7 +71,7 @@ export function DebtsPage() {
 
   React.useEffect(() => {
     const nextTab = searchParams.get('tab') as DebtFilterTab | null
-    if (nextTab && ['all', 'lent', 'borrowed', 'overdue', 'unsettled', 'settled'].includes(nextTab)) setActiveTab(nextTab)
+    if (nextTab && ['all', 'lent', 'borrowed', 'overdue', 'due', 'upcoming', 'unsettled', 'settled'].includes(nextTab)) setActiveTab(nextTab)
   }, [searchParams])
 
   const updateTab = (tab: DebtFilterTab) => {
@@ -200,6 +200,14 @@ export function DebtsPage() {
         if (activeTab === 'lent') return d.kind === 'lent'
         if (activeTab === 'borrowed') return d.kind === 'borrowed'
         if (activeTab === 'overdue') return status === 'overdue'
+        if (activeTab === 'due') {
+          const today = new Date(); today.setHours(0, 0, 0, 0)
+          return status !== 'settled' && d.dueDate !== undefined && d.dueDate >= today.getTime() && d.dueDate < today.getTime() + 86400000
+        }
+        if (activeTab === 'upcoming') {
+          const today = new Date(); today.setHours(0, 0, 0, 0)
+          return status !== 'settled' && d.dueDate !== undefined && d.dueDate >= today.getTime() + 86400000 && d.dueDate <= today.getTime() + 3 * 86400000
+        }
         if (activeTab === 'unsettled') return !isSettled
         if (activeTab === 'settled') return isSettled
         return true
@@ -359,6 +367,8 @@ export function DebtsPage() {
               { value: 'all', label: `Tất cả (${debts.length})` },
               { value: 'unsettled', label: 'Chưa tất toán' },
               ...(summaryStats.overdueCount > 0 ? [{ value: 'overdue' as const, label: <><AlertCircle className="inline h-3.5 w-3.5 mr-1" />Quá hạn ({summaryStats.overdueCount})</> }] : []),
+              { value: 'due' as const, label: 'Đến hạn' },
+              { value: 'upcoming' as const, label: 'Sắp đến hạn (3 ngày)' },
               { value: 'lent', label: <><span className="sm:hidden">Cho vay</span><span className="hidden sm:inline">Tôi cho vay</span></> },
               { value: 'borrowed', label: <><span className="sm:hidden">Đi vay</span><span className="hidden sm:inline">Tôi vay</span></> },
               { value: 'settled', label: 'Đã tất toán' },

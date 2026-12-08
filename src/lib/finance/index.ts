@@ -332,6 +332,15 @@ export function isSavingsOrDailyWalletTransaction(
 ): boolean {
   if (isDailyWalletInterestTransaction(transaction)) return true
   if (
+    transaction.id.startsWith('dailyWallet') ||
+    transaction.id.startsWith('savingsPlan') ||
+    transaction.kind === 'savings_interest' ||
+    transaction.kind === 'savings_tax' ||
+    transaction.kind === 'savings_fee'
+  ) {
+    return true
+  }
+  if (
     dailyWalletAccountIds &&
     (dailyWalletAccountIds.has(transaction.accountId) ||
       (transaction.toAccountId ? dailyWalletAccountIds.has(transaction.toAccountId) : false))

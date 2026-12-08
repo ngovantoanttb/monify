@@ -4,7 +4,7 @@ import { transactionsService } from '@/features/transactions/services/transactio
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
 import { savingsService } from '@/features/savings/services/savings'
-import { isDebtTransaction, sortTransactionsNewestFirst } from '@/lib/finance'
+import { isDebtTransaction, isSavingsOrDailyWalletTransaction, sortTransactionsNewestFirst } from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
 import { TransactionDialog } from '@/features/transactions/components/TransactionDialog'
 import { TransactionFiltersSheet } from '@/features/transactions/components/TransactionFiltersSheet'
@@ -442,7 +442,7 @@ export function TransactionsPage() {
                 transaction={tx}
                 accounts={accounts}
                 categories={categories}
-                canModify={!isDebtTransaction(tx)}
+                canModify={!isDebtTransaction(tx) && !isSavingsOrDailyWalletTransaction(tx)}
                 onEdit={(t) => {
                   setEditingTx(t)
                   setIsDialogOpen(true)

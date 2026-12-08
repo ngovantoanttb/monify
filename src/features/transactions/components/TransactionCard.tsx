@@ -30,7 +30,7 @@ export function TransactionCard({
   const toAccount = transaction.toAccountId ? accounts.find((a) => a.id === transaction.toAccountId) : null
   const category = transaction.categoryId ? categories.find((c) => c.id === transaction.categoryId) : null
 
-  const formattedDate = format(new Date(transaction.date), 'dd/MM/yyyy')
+  const formattedDate = format(new Date(transaction.date), 'HH:mm dd/MM/yyyy')
 
   const isIncome = transaction.type === 'income'
   const isExpense = transaction.type === 'expense'

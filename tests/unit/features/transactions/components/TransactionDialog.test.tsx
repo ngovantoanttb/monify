@@ -32,6 +32,7 @@ describe('TransactionDialog Component Test', () => {
     expect(screen.getByRole('button', { name: 'Chuyển ví' })).toBeInTheDocument()
     expect(screen.getByLabelText(/số tiền/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/danh mục/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/ngày và giờ giao dịch/i)).toHaveAttribute('type', 'datetime-local')
   })
 
   it('tự động định dạng dấu phân cách nghìn khi nhập số tiền', async () => {

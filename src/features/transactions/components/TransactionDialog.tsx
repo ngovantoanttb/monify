@@ -248,7 +248,7 @@ export function TransactionDialog({
 
         {/* Ngày giao dịch */}
         <div className="space-y-1.5 min-w-0">
-          <Label htmlFor="tx-date">Ngày giao dịch *</Label>
+          <Label htmlFor="tx-date">Ngày và giờ giao dịch *</Label>
           <Controller
             control={control}
             name="date"
@@ -257,12 +257,20 @@ export function TransactionDialog({
                 ? field.value
                 : Date.now()
               const dateObj = new Date(dateValue)
-              const dateString = dateObj.toISOString().split('T')[0]
+              const dateString = [
+                dateObj.getFullYear(),
+                String(dateObj.getMonth() + 1).padStart(2, '0'),
+                String(dateObj.getDate()).padStart(2, '0'),
+              ].join('-')
+              const timeString = [
+                String(dateObj.getHours()).padStart(2, '0'),
+                String(dateObj.getMinutes()).padStart(2, '0'),
+              ].join(':')
               return (
                 <Input
                   id="tx-date"
-                  type="date"
-                  value={dateString}
+                  type="datetime-local"
+                  value={`${dateString}T${timeString}`}
                   onChange={(e) => {
                     const parsed = new Date(e.target.value).getTime()
                     field.onChange(parsed || Date.now())

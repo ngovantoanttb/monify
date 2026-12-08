@@ -37,7 +37,7 @@ function parseDateParam(value: string | null, endOfDay = false): number | undefi
   // Support old timestamp links while writing the new readable format.
   if (/^\d+$/.test(value)) return Number(value)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
-  const [year, month, day] = value.split('-').map(Number)
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number)
   const date = new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0)
   return Number.isNaN(date.getTime()) ? undefined : date.getTime()
 }

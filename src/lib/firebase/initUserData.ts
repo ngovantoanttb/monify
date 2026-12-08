@@ -6,6 +6,7 @@ import {
 } from '@shared/constants'
 import type { User } from 'firebase/auth'
 import type { UserProfile, UserRole } from '@shared/types'
+import { toSlug } from '@/lib/slug'
 
 /**
  * Đảm bảo hồ sơ người dùng và các ví, danh mục mặc định đã được khởi tạo trong Firebase Realtime Database
@@ -63,9 +64,10 @@ export async function ensureUserDataInitialized(
       // Người dùng đã tồn tại (Đăng nhập): Cập nhật thời điểm đăng nhập & thông tin bổ sung nếu chưa có
       // Không ghi đè photoURL/displayName đã được người dùng tùy chỉnh trong RTDB
       const existingVal = snap.val() || {}
-      const updateData: Record<string, unknown> = {
-        updatedAt: serverTimestamp(),
-      }
+      const updateData: Record<string, unknown> = {}
+      if (!existingVal.role) updateData.role = 'member'
+      if (!existingVal.status) updateData.status = 'active'
+      if (!existingVal.createdAt) updateData.createdAt = Date.now()
       if (customDisplayName && existingVal.displayName !== customDisplayName) {
         updateData.displayName = customDisplayName
       }
@@ -80,7 +82,10 @@ export async function ensureUserDataInitialized(
         updateData.providerId = providerId
       }
 
-      await update(userRef, updateData)
+      if (Object.keys(updateData).length > 0) {
+        updateData.updatedAt = Date.now()
+        await update(userRef, updateData)
+      }
     }
 
     // Bước 2: Kiểm tra và khởi tạo các ví và danh mục mặc định trong financial/$uid
@@ -91,8 +96,8 @@ export async function ensureUserDataInitialized(
       const financialUpdates: Record<string, unknown> = {}
 
       // Tạo 4 ví mặc định
-      DEFAULT_ACCOUNTS.forEach((acc, index) => {
-        const accId = `acc_${index + 1}`
+      DEFAULT_ACCOUNTS.forEach((acc) => {
+        const accId = toSlug(acc.name)
         financialUpdates[`accounts/${accId}`] = {
           name: acc.name,
           type: acc.type,
@@ -103,8 +108,8 @@ export async function ensureUserDataInitialized(
       })
 
       // Tạo 13 danh mục mặc định
-      DEFAULT_SYSTEM_CATEGORIES.forEach((cat, index) => {
-        const catId = `cat_${index + 1}`
+      DEFAULT_SYSTEM_CATEGORIES.forEach((cat) => {
+        const catId = toSlug(cat.name)
         financialUpdates[`categories/${catId}`] = {
           name: cat.name,
           type: cat.type,
@@ -121,6 +126,7 @@ export async function ensureUserDataInitialized(
       })
     }
 
+    // Đổi khóa kỹ thuật cũ acc_1/cat_1 thành slug dễ đọc và cập nhật toàn bộ tham chiếu.
     // Đọc lại dữ liệu thực tế từ Realtime Database để đồng bộ chính xác về Store
     const finalSnap = await get(userRef).catch(() => null)
     const dbVal = finalSnap?.val() || {}

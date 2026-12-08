@@ -4,6 +4,7 @@ import type { Account } from '@shared/types'
 import { DEFAULT_ACCOUNTS } from '@shared/constants'
 import type { AccountFormValues } from '../schemas/accountSchema'
 import { withTimeout } from '@/lib/firebase/timeout'
+import { toSlug } from '@/lib/slug'
 
 export const accountsService = {
   /**
@@ -17,8 +18,8 @@ export const accountsService = {
         const now = Date.now()
         const initUpdates: Record<string, unknown> = {}
         const list: Account[] = []
-        DEFAULT_ACCOUNTS.forEach((acc, index) => {
-          const accId = `acc_${index + 1}`
+        DEFAULT_ACCOUNTS.forEach((acc) => {
+          const accId = toSlug(acc.name)
           const accData = {
             name: acc.name,
             type: acc.type,

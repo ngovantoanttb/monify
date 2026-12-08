@@ -4,6 +4,7 @@ import type { Category } from '@shared/types'
 import { DEFAULT_SYSTEM_CATEGORIES } from '@shared/constants'
 import type { CategoryFormValues } from '../schemas/categorySchema'
 import { withTimeout } from '@/lib/firebase/timeout'
+import { toSlug } from '@/lib/slug'
 
 export const categoriesService = {
   /**
@@ -17,8 +18,8 @@ export const categoriesService = {
         const now = Date.now()
         const initUpdates: Record<string, unknown> = {}
         const list: Category[] = []
-        DEFAULT_SYSTEM_CATEGORIES.forEach((cat, index) => {
-          const catId = `cat_${index + 1}`
+        DEFAULT_SYSTEM_CATEGORIES.forEach((cat) => {
+          const catId = toSlug(cat.name)
           const catData = {
             name: cat.name,
             type: cat.type,

@@ -2,6 +2,8 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/finance'
 import { AlertTriangle, AlertCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { toSlug } from '@/lib/slug'
 
 export interface BudgetAlertItem {
   categoryId: string
@@ -23,7 +25,6 @@ export function BudgetAlertsWidget({ alerts }: BudgetAlertsWidgetProps) {
     <Card className="border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20">
       <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-amber-600" />
           <CardTitle className="text-base font-semibold text-amber-900 dark:text-amber-300">
             Cảnh báo hạn mức ngân sách
           </CardTitle>
@@ -31,8 +32,9 @@ export function BudgetAlertsWidget({ alerts }: BudgetAlertsWidgetProps) {
       </CardHeader>
       <CardContent className="space-y-3">
         {alerts.map((alert) => (
-          <div
+          <Link
             key={alert.categoryId}
+            to={`/transactions?type=all&account=all&category=${toSlug(alert.categoryName)}&date=all`}
             className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border shadow-xs min-w-0"
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -56,7 +58,7 @@ export function BudgetAlertsWidget({ alerts }: BudgetAlertsWidgetProps) {
                   ? 'Đã chạm ngưỡng'
                   : `${(alert.percentage * 100).toFixed(0)}%`}
             </Badge>
-          </div>
+          </Link>
         ))}
       </CardContent>
     </Card>

@@ -22,6 +22,7 @@ import { Plus, ReceiptText, SlidersHorizontal, Search, Calendar, X } from 'lucid
 import { toast } from 'sonner'
 import type { Transaction, Account, Category } from '@shared/types'
 import type { TransactionFormValues } from '@/features/transactions/schemas/transactionSchema'
+import { toSlug } from '@/lib/slug'
 
 const PAGE_SIZE = 10
 
@@ -109,29 +110,47 @@ export function TransactionsPage() {
   const [editingTx, setEditingTx] = React.useState<Transaction | null>(null)
   const [deletingTx, setDeletingTx] = React.useState<Transaction | null>(null)
   const filtersInitialized = React.useRef(false)
+  const skipNextFilterSync = React.useRef(false)
 
   React.useEffect(() => {
+    if (filtersInitialized.current) return
+    // Chờ danh sách tham chiếu để đổi tên trên URL thành đúng ID nội bộ.
+    if (searchParams.get('account') && searchParams.get('account') !== 'all' && accounts.length === 0) return
+    if (searchParams.get('category') && searchParams.get('category') !== 'all' && categories.length === 0) return
+    const accountParam = searchParams.get('account')
+    const categoryParam = searchParams.get('category')
+    const account = accounts.find((item) => item.id === accountParam || toSlug(item.name) === accountParam)
+    const category = categories.find((item) => item.id === categoryParam || toSlug(item.name) === categoryParam)
     const fromUrl: Partial<typeof filters> = {
       type: searchParams.get('type') && searchParams.get('type') !== 'all' ? (searchParams.get('type') as typeof filters.type) : undefined,
-      accountId: searchParams.get('account') && searchParams.get('account') !== 'all' ? searchParams.get('account') || undefined : undefined,
-      categoryId: searchParams.get('category') && searchParams.get('category') !== 'all' ? searchParams.get('category') || undefined : undefined,
+      accountId: accountParam && accountParam !== 'all' ? account?.id : undefined,
+      categoryId: categoryParam && categoryParam !== 'all' ? category?.id : undefined,
       search: searchParams.get('q') || '',
       startDate: parseDateParam(searchParams.get('start')),
       endDate: parseDateParam(searchParams.get('end'), true),
     }
+    skipNextFilterSync.current = true
     setFilters(fromUrl)
     filtersInitialized.current = true
   // URL is the source of truth when entering the page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [accounts, categories])
 
   React.useEffect(() => {
     if (!filtersInitialized.current) return
+    if (skipNextFilterSync.current) {
+      skipNextFilterSync.current = false
+      return
+    }
     const next = new URLSearchParams(searchParams)
+    const accountName = filters.accountId ? accounts.find((item) => item.id === filters.accountId)?.name : undefined
+    const categoryName = filters.categoryId ? categories.find((item) => item.id === filters.categoryId)?.name : undefined
+    const currentAccountParam = searchParams.get('account')
+    const currentCategoryParam = searchParams.get('category')
     const values: Record<string, string | undefined> = {
       type: filters.type || 'all',
-      account: filters.accountId || 'all',
-      category: filters.categoryId || 'all',
+      account: filters.accountId ? (accountName ? toSlug(accountName) : currentAccountParam || 'all') : 'all',
+      category: filters.categoryId ? (categoryName ? toSlug(categoryName) : currentCategoryParam || 'all') : 'all',
       q: filters.search?.trim() || undefined,
       start: formatDateParam(filters.startDate),
       end: formatDateParam(filters.endDate),

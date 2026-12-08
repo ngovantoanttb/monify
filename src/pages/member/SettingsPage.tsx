@@ -254,7 +254,18 @@ export function SettingsPage() {
     if (!user?.uid) return
     try {
       const snapshot = await get(ref(database, `financial/${user.uid}`))
-      const payload = { version: 1, exportedAt: new Date().toISOString(), uid: user.uid, financial: snapshot.val() || {} }
+      const financial = snapshot.val() || {}
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        uid: user.uid,
+        // Bảng tra cứu giúp đọc các accountId/categoryId trong file backup và URL.
+        references: {
+          accounts: Object.fromEntries(Object.entries(financial.accounts || {}).map(([id, value]: [string, any]) => [id, { name: value?.name || id, type: value?.type }])),
+          categories: Object.fromEntries(Object.entries(financial.categories || {}).map(([id, value]: [string, any]) => [id, { name: value?.name || id, type: value?.type }])),
+        },
+        financial,
+      }
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -302,8 +313,8 @@ export function SettingsPage() {
       await remove(financialRef)
 
       // 2. Khởi tạo lại danh mục mặc định từ defaultCategories
-      const defaultCatsSnap = await get(ref(database, 'defaultCategories'))
-      if (defaultCatsSnap.exists()) {
+      const defaultCatsSnap = user.status === 'locked' ? null : await get(ref(database, 'defaultCategories'))
+      if (defaultCatsSnap?.exists()) {
         const catUpdates: Record<string, unknown> = {}
         const now = Date.now()
         defaultCatsSnap.forEach((child) => {

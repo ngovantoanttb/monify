@@ -11,6 +11,7 @@ interface TransactionCardProps {
   categories: Category[]
   onEdit: (tx: Transaction) => void
   onDelete: (tx: Transaction) => void
+  canModify?: boolean
 }
 
 export function TransactionCard({
@@ -19,6 +20,7 @@ export function TransactionCard({
   categories,
   onEdit,
   onDelete,
+  canModify = true,
 }: TransactionCardProps) {
   const fromAccount = accounts.find((a) => a.id === transaction.accountId)
   const toAccount = transaction.toAccountId ? accounts.find((a) => a.id === transaction.toAccountId) : null
@@ -32,8 +34,8 @@ export function TransactionCard({
 
   return (
     <Card
-      onClick={() => onEdit(transaction)}
-      className="p-3 sm:p-3.5 flex items-center justify-between hover:shadow-xs transition-all border-border/70 gap-2.5 sm:gap-4 cursor-pointer active:bg-accent/30 rounded-xl"
+      onClick={canModify ? () => onEdit(transaction) : undefined}
+      className={`p-3 sm:p-3.5 flex items-center justify-between hover:shadow-xs transition-all border-border/70 gap-2.5 sm:gap-4 rounded-xl ${canModify ? 'cursor-pointer active:bg-accent/30' : ''}`}
     >
       {/* Cụm thông tin bên trái: Icon + Tên + Ví/Ghi chú */}
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -94,7 +96,11 @@ export function TransactionCard({
           </div>
         </div>
 
-        <div className="flex items-center -mr-1" onClick={(e) => e.stopPropagation()}>
+        <div
+          className={`flex items-center -mr-1 ${canModify ? '' : 'invisible pointer-events-none'}`}
+          onClick={(e) => e.stopPropagation()}
+          aria-hidden={!canModify}
+        >
           <Button
             variant="ghost"
             size="icon"

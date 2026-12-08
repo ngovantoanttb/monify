@@ -3,9 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
-import { debtsService } from '@/features/debts/services/debts'
 import { savingsService } from '@/features/savings/services/savings'
-import { filterRegularTransactions, sortTransactionsNewestFirst } from '@/lib/finance'
+import { isDebtTransaction, sortTransactionsNewestFirst } from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
 import { TransactionDialog } from '@/features/transactions/components/TransactionDialog'
 import { TransactionFiltersSheet } from '@/features/transactions/components/TransactionFiltersSheet'
@@ -84,7 +83,6 @@ export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
-  const [debtTransactionIds, setDebtTransactionIds] = React.useState<Set<string>>(() => new Set())
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -116,21 +114,14 @@ export function TransactionsPage() {
       } else {
         toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
       }
-      const [accs, cats, allTxs, debtHistoryList] = await Promise.all([
+      const [accs, cats, allTxs] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
         transactionsService.getAllTransactions(user.uid),
-        debtsService.getDebtHistories(user.uid).catch(() => []),
       ])
-      const linkedTxIds = new Set<string>()
-      debtHistoryList.forEach((h) => {
-        if (h.transactionId) linkedTxIds.add(h.transactionId)
-        if (h.interestTransactionId) linkedTxIds.add(h.interestTransactionId)
-      })
       setAccounts(accs)
       setCategories(cats)
       setTransactions(allTxs)
-      setDebtTransactionIds(linkedTxIds)
     } catch (error) {
       toast.error(error instanceof Error ? `Không thể tải danh sách giao dịch: ${error.message}` : 'Không thể tải danh sách giao dịch')
     } finally {
@@ -229,10 +220,9 @@ export function TransactionsPage() {
   ].filter(Boolean).length
 
   // Hiển thị lãi và giao dịch nạp/rút ví quản lý; chuyển khoản không tính vào thu/chi.
-  const ledgerTransactions = React.useMemo(
-    () => filterRegularTransactions(transactions, debtTransactionIds),
-    [transactions, debtTransactionIds]
-  )
+  // Debt cash-flow transactions (borrow/lend/repayment/collection) are stored
+  // in the regular transactions branch and should appear in this ledger too.
+  const ledgerTransactions = transactions
 
   const filteredTransactions = React.useMemo(() => {
     let result = ledgerTransactions
@@ -452,6 +442,7 @@ export function TransactionsPage() {
                 transaction={tx}
                 accounts={accounts}
                 categories={categories}
+                canModify={!isDebtTransaction(tx)}
                 onEdit={(t) => {
                   setEditingTx(t)
                   setIsDialogOpen(true)

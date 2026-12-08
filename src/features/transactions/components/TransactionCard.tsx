@@ -12,6 +12,8 @@ interface TransactionCardProps {
   onEdit: (tx: Transaction) => void
   onDelete: (tx: Transaction) => void
   canModify?: boolean
+  systemLabel?: string
+  onSystemClick?: () => void
 }
 
 export function TransactionCard({
@@ -21,6 +23,8 @@ export function TransactionCard({
   onEdit,
   onDelete,
   canModify = true,
+  systemLabel,
+  onSystemClick,
 }: TransactionCardProps) {
   const fromAccount = accounts.find((a) => a.id === transaction.accountId)
   const toAccount = transaction.toAccountId ? accounts.find((a) => a.id === transaction.toAccountId) : null
@@ -34,8 +38,8 @@ export function TransactionCard({
 
   return (
     <Card
-      onClick={canModify ? () => onEdit(transaction) : undefined}
-      className={`p-3 sm:p-3.5 flex items-center justify-between hover:shadow-xs transition-all border-border/70 gap-2.5 sm:gap-4 rounded-xl ${canModify ? 'cursor-pointer active:bg-accent/30' : ''}`}
+      onClick={canModify ? () => onEdit(transaction) : onSystemClick}
+      className={`p-3 sm:p-3.5 flex items-center justify-between hover:shadow-xs transition-all border-border/70 gap-2.5 sm:gap-4 rounded-xl ${canModify || onSystemClick ? 'cursor-pointer active:bg-accent/30' : ''}`}
     >
       {/* Cụm thông tin bên trái: Icon + Tên + Ví/Ghi chú */}
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -72,6 +76,7 @@ export function TransactionCard({
                 <span className="truncate italic max-w-[110px] sm:max-w-xs">{transaction.note}</span>
               </>
             )}
+            {systemLabel && <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] not-italic">{systemLabel}</span>}
           </div>
         </div>
       </div>

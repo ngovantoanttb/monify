@@ -4,7 +4,22 @@ import type { Transaction } from '@shared/types'
 import type { TransactionFormValues } from '../schemas/transactionSchema'
 import type { TransactionFilter } from '@/types'
 import { withTimeout } from '@/lib/firebase/timeout'
-import { calculateAccountBalance, sortTransactionsNewestFirst } from '@/lib/finance'
+import {
+  calculateAccountBalance,
+  isDebtTransaction,
+  isSavingsOrDailyWalletTransaction,
+  sortTransactionsNewestFirst,
+} from '@/lib/finance'
+
+async function assertEditableTransaction(uid: string, txId: string): Promise<void> {
+  const snap = await get(ref(database, `financial/${uid}/transactions/${txId}`))
+  if (!snap.exists()) throw new Error('Không tìm thấy giao dịch')
+  const value = snap.val() || {}
+  const tx = { id: txId, ...value } as Transaction
+  if (isDebtTransaction(tx) || isSavingsOrDailyWalletTransaction(tx)) {
+    throw new Error('Giao dịch hệ thống chỉ có thể quản lý từ trang Công nợ, Túi Thần Tài hoặc Tiết kiệm')
+  }
+}
 
 async function assertSufficientSourceBalance(uid: string, accountId: string, amount: number, excludeTxId?: string): Promise<void> {
   const [accountsSnap, transactionsSnap] = await Promise.all([
@@ -197,6 +212,7 @@ export const transactionsService = {
    * Cập nhật giao dịch
    */
   async updateTransaction(uid: string, txId: string, values: TransactionFormValues): Promise<void> {
+    await assertEditableTransaction(uid, txId)
     if (values.type === 'expense' || values.type === 'transfer') {
       await assertSufficientSourceBalance(uid, values.accountId, Math.round(values.amount), txId)
     }
@@ -227,6 +243,7 @@ export const transactionsService = {
    * Xóa giao dịch
    */
   async deleteTransaction(uid: string, txId: string): Promise<void> {
+    await assertEditableTransaction(uid, txId)
     await remove(ref(database, `financial/${uid}/transactions/${txId}`))
   },
 }

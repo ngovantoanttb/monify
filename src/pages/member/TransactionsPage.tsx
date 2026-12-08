@@ -1,5 +1,5 @@
 import React from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
@@ -79,6 +79,7 @@ function formatDateFilterLabel(startDate?: number, endDate?: number): string {
 
 export function TransactionsPage() {
   const { user } = useAuthStore()
+  const navigate = useNavigate()
   const { filters, setFilters, resetFilters } = useTransactionFilterStore()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -437,18 +438,26 @@ export function TransactionsPage() {
         <div className="space-y-4">
           <div className="space-y-2.5">
             {paginatedTransactions.map((tx) => (
+              (() => {
+                const debt = isDebtTransaction(tx)
+                const savings = !debt && isSavingsOrDailyWalletTransaction(tx)
+                return (
               <TransactionCard
                 key={tx.id}
                 transaction={tx}
                 accounts={accounts}
                 categories={categories}
-                canModify={!isDebtTransaction(tx) && !isSavingsOrDailyWalletTransaction(tx)}
+                canModify={!debt && !savings}
+                systemLabel={debt ? 'Công nợ' : tx.id.startsWith('dailyWallet') || (tx.note || '').includes('Túi Thần Tài') ? 'Túi Thần Tài' : savings ? 'Tiết kiệm' : undefined}
+                onSystemClick={debt ? () => navigate('/debts') : tx.id.startsWith('dailyWallet') || (tx.note || '').includes('Túi Thần Tài') ? () => navigate('/daily-wallets') : savings ? () => navigate('/savings') : undefined}
                 onEdit={(t) => {
                   setEditingTx(t)
                   setIsDialogOpen(true)
                 }}
                 onDelete={(t) => setDeletingTx(t)}
               />
+                )
+              })()
             ))}
           </div>
 

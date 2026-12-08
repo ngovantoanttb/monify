@@ -80,7 +80,7 @@ export function DebtsSummaryWidget({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <CardTitle className="text-base font-semibold">Thống kê Công nợ (Vay & Trả)</CardTitle>
+              <CardTitle className="text-base font-semibold">Thống kê Công nợ</CardTitle>
               {overdueCount > 0 && (
                 <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
                   <AlertCircle className="w-3 h-3 mr-1" />

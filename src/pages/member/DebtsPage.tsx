@@ -34,7 +34,10 @@ export function DebtsPage() {
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
-  const [activeTab, setActiveTab] = React.useState<DebtFilterTab>('all')
+  const requestedTab = searchParams.get('tab') as DebtFilterTab | null
+  const [activeTab, setActiveTab] = React.useState<DebtFilterTab>(
+    requestedTab && ['all', 'lent', 'borrowed', 'overdue', 'unsettled', 'settled'].includes(requestedTab) ? requestedTab : 'all'
+  )
   const [currentPage, setCurrentPage] = React.useState(1)
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -65,6 +68,18 @@ export function DebtsPage() {
   React.useEffect(() => {
     loadDebts()
   }, [loadDebts])
+
+  React.useEffect(() => {
+    const nextTab = searchParams.get('tab') as DebtFilterTab | null
+    if (nextTab && ['all', 'lent', 'borrowed', 'overdue', 'unsettled', 'settled'].includes(nextTab)) setActiveTab(nextTab)
+  }, [searchParams])
+
+  const updateTab = (tab: DebtFilterTab) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', tab)
+    setSearchParams(next)
+    setActiveTab(tab)
+  }
 
   const accountBalances: Record<string, number> = React.useMemo(() => {
     const map: Record<string, number> = {}
@@ -339,7 +354,7 @@ export function DebtsPage() {
           <Input type="search" aria-label="Tìm khoản nợ" placeholder="Tìm theo người hoặc nội dung khoản nợ…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
           <FilterPills
             selected={activeTab}
-            onSelect={setActiveTab}
+            onSelect={updateTab}
             options={[
               { value: 'all', label: `Tất cả (${debts.length})` },
               { value: 'unsettled', label: 'Chưa tất toán' },

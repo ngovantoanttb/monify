@@ -1,4 +1,5 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import { MonthSelector } from '@/features/dashboard/components/MonthSelector'
 import { CategoryPieChart } from '@/features/dashboard/components/CategoryPieChart'
@@ -75,12 +76,17 @@ export function DashboardPage() {
       ])
 
       const now = Date.now()
-      const sevenDays = now + 7 * 24 * 60 * 60 * 1000
-      const dueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate >= now && debt.dueDate <= sevenDays)
-      const overdueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate < now && debt.paidAmount < debt.principal)
+      const today = new Date(now)
+      today.setHours(0, 0, 0, 0)
+      const todayStart = today.getTime()
+      const threeDaysEnd = todayStart + 3 * 24 * 60 * 60 * 1000
+      const dueTodayDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate >= todayStart && debt.dueDate < todayStart + 24 * 60 * 60 * 1000 && debt.paidAmount < debt.principal)
+      const soonDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate >= todayStart + 24 * 60 * 60 * 1000 && debt.dueDate <= threeDaysEnd && debt.paidAmount < debt.principal)
+      const overdueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate < todayStart && debt.paidAmount < debt.principal)
       const nextDeadlineAlerts: string[] = []
       if (overdueDebts.length) nextDeadlineAlerts.push(`${overdueDebts.length} khoản vay đã quá hạn.`)
-      if (dueDebts.length) nextDeadlineAlerts.push(`${dueDebts.length} khoản vay sắp đến hạn trong 7 ngày.`)
+      if (dueTodayDebts.length) nextDeadlineAlerts.push(`${dueTodayDebts.length} khoản vay đến hạn hôm nay.`)
+      if (soonDebts.length) nextDeadlineAlerts.push(`${soonDebts.length} khoản vay sắp đến hạn trong 3 ngày.`)
       const maturityPlans = savingsPlans.filter((plan) => {
         const maturity = new Date(`${plan.startDate}T00:00:00`).setMonth(new Date(`${plan.startDate}T00:00:00`).getMonth() + plan.termMonths)
         return maturity >= now && maturity <= now + 30 * 24 * 60 * 60 * 1000
@@ -295,7 +301,16 @@ export function DashboardPage() {
           <div className="p-4">
             <h2 className="font-semibold text-amber-800 dark:text-amber-300">Nhắc hạn tài chính</h2>
             <ul className="mt-2 space-y-1 text-sm text-amber-900/80 dark:text-amber-200/80">
-              {deadlineAlerts.map((alert) => <li key={alert}>• {alert}</li>)}
+              {deadlineAlerts.map((alert) => (
+                <li key={alert}>
+                  <Link
+                    to={alert.includes('quá hạn') ? '/debts?tab=overdue' : alert.includes('khoản vay') ? '/debts?tab=unsettled' : '/savings?status=upcoming'}
+                    className="block px-1 py-0.5 hover:underline"
+                  >
+                    • {alert}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </Card>

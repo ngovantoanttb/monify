@@ -199,7 +199,7 @@ export function MainLayout() {
         </header>
 
         {/* Page Container */}
-        <main className="flex-1 p-4 pt-20 md:p-6 md:pt-24 max-w-6xl mx-auto w-full">
+        <main className="flex-1 p-4 pt-20 md:p-6 md:pt-24 lg:pt-6 max-w-6xl mx-auto w-full">
           <Outlet />
         </main>
       </div>

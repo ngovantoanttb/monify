@@ -42,7 +42,7 @@ export function FilterPills<T extends string>({
             aria-pressed={isSelected}
             onClick={() => onSelect(option.value)}
             className={cn(
-              'px-3.5 py-1 rounded-full text-xs font-medium transition-colors touch-target whitespace-nowrap',
+              'h-10 px-3.5 py-0 rounded-full text-xs font-medium transition-colors whitespace-nowrap',
               scrollable && 'shrink-0',
               isSelected
                 ? 'bg-primary text-primary-foreground shadow-sm'

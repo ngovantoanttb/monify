@@ -181,7 +181,7 @@ export function MainLayout() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-h-screen lg:pl-64 min-w-0 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] lg:pb-6">
         {/* Mobile / Tablet Header */}
-        <header className="sticky top-0 z-40 bg-card/90 backdrop-blur border-b px-4 py-3 flex items-center justify-between lg:hidden">
+        <header className="fixed top-0 left-0 right-0 z-40 bg-card/95 backdrop-blur border-b px-4 py-3 flex items-center justify-between lg:hidden">
           <div className="flex items-center gap-2">
             <img src="/monify-mark.svg" alt="Monify" className="w-7 h-7" />
             <span className="font-bold text-[#0F766E] text-lg">Monify</span>
@@ -199,7 +199,7 @@ export function MainLayout() {
         </header>
 
         {/* Page Container */}
-        <main className="flex-1 p-4 md:p-6 max-w-6xl mx-auto w-full">
+        <main className="flex-1 p-4 pt-20 md:p-6 md:pt-24 max-w-6xl mx-auto w-full">
           <Outlet />
         </main>
       </div>

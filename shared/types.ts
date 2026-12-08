@@ -8,6 +8,7 @@ export interface UserProfile {
   email: string
   displayName: string
   photoURL?: string | null
+  photoURLSource?: 'google' | 'project'
   role: UserRole
   status: UserStatus
   providerId?: string
@@ -99,6 +100,7 @@ export type DebtHistoryType =
   | 'settle_repay'
   | 'settle_collect'
   | 'adjustment'
+  | 'due_date_changed'
 
 export type DebtInterestType = 'none' | 'simple' | 'compound' | 'flat' | 'fixed'
 
@@ -217,6 +219,8 @@ export interface DebtHistory {
   principalAfter?: number
   interestDueAfter?: number
   penaltyDueAfter?: number
+  previousDueDate?: number
+  newDueDate?: number
   createdAt: number
   actorUid: string
   note?: string

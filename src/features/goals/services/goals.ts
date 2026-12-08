@@ -4,6 +4,13 @@ import type { Goal } from '@shared/types'
 import type { GoalFormValues } from '../schemas/goalSchema'
 import { withTimeout } from '@/lib/firebase/timeout'
 
+function assertDeadlineIsNotBeforeToday(deadline?: number | null): void {
+  if (!deadline) return
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  if (deadline < today.getTime()) throw new Error('Hạn hoàn thành không được nhỏ hơn ngày hiện tại')
+}
+
 export const goalsService = {
   /**
    * Lấy danh sách mục tiêu tiết kiệm của người dùng
@@ -46,6 +53,7 @@ export const goalsService = {
    * Tạo mục tiêu mới
    */
   async createGoal(uid: string, values: GoalFormValues): Promise<Goal> {
+    assertDeadlineIsNotBeforeToday(values.deadline)
     const goalsRef = ref(database, `financial/${uid}/goals`)
     const newGoalRef = push(goalsRef)
     const now = Date.now()
@@ -84,6 +92,9 @@ export const goalsService = {
    */
   async updateGoal(uid: string, goalId: string, values: GoalFormValues): Promise<void> {
     const goalRef = ref(database, `financial/${uid}/goals/${goalId}`)
+    const previous = await get(goalRef)
+    const previousDeadline = previous.exists() && typeof previous.val().deadline === 'number' ? previous.val().deadline : undefined
+    if (values.deadline !== previousDeadline) assertDeadlineIsNotBeforeToday(values.deadline)
     const now = Date.now()
 
     const updateData: Record<string, unknown> = {

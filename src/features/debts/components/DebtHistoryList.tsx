@@ -72,6 +72,13 @@ const HISTORY_META: Record<
     sign: '',
     amountClass: 'text-foreground',
   },
+  due_date_changed: {
+    label: 'Đổi ngày đến hạn',
+    badgeClass: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20',
+    icon: FileEdit,
+    sign: '',
+    amountClass: 'text-foreground',
+  },
 }
 
 export function DebtHistoryList({ histories, accounts, pageSize = 10 }: DebtHistoryListProps) {

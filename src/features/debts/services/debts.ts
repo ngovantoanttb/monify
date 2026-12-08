@@ -49,6 +49,13 @@ const inFlightCreateRequests = new Map<string, Promise<Debt>>()
 
 const PAYMENT_HISTORY_TYPES = new Set<DebtHistoryType>(['repay', 'collect', 'settle_repay', 'settle_collect'])
 
+function assertDueDateIsNotBeforeToday(dueDate?: number | null): void {
+  if (!dueDate) return
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  if (dueDate < today.getTime()) throw new Error('Ngày đến hạn không được nhỏ hơn ngày hiện tại')
+}
+
 function sanitizeDebtInterest(interest: DebtInterest): DebtInterest {
   return Object.fromEntries(
     Object.entries(interest).filter(([, value]) => value !== undefined)
@@ -261,6 +268,7 @@ export const debtsService = {
    */
   async createDebt(uid: string, values: CreateDebtInput): Promise<Debt> {
     assertAuthorizedUid(uid)
+    assertDueDateIsNotBeforeToday(values.dueDate)
 
     if (!values.accountId) {
       throw new Error('Vui lòng chọn nguồn tiền để ghi nhận dòng tiền cho khoản công nợ')
@@ -530,6 +538,9 @@ export const debtsService = {
     }
 
     const prev = prevSnap.val()
+    if (values.dueDate !== (typeof prev.dueDate === 'number' ? prev.dueDate : undefined)) {
+      assertDueDateIsNotBeforeToday(values.dueDate)
+    }
     const now = Date.now()
     const prevInterest = prev.interest as DebtInterest | undefined
     const isInterestDebt = Boolean(prevInterest && prevInterest.type !== 'none')
@@ -602,6 +613,23 @@ export const debtsService = {
         createdAt: now,
         actorUid: uid,
         note: 'Điều chỉnh thông tin công nợ (không phát sinh dòng tiền)',
+      }
+    }
+    const previousDueDate = typeof prev.dueDate === 'number' ? prev.dueDate : undefined
+    if (previousDueDate !== values.dueDate) {
+      const historyId = push(ref(database, `financial/${uid}/debtHistories`)).key!
+      updates[`debtHistories/${historyId}`] = {
+        debtId,
+        type: 'due_date_changed',
+        hasCashFlow: false,
+        amount: 0,
+        debtRemainingBefore: prevRemaining,
+        debtRemainingAfter: nextRemaining,
+        previousDueDate: previousDueDate ?? null,
+        newDueDate: values.dueDate ?? null,
+        createdAt: now,
+        actorUid: uid,
+        note: `Thay đổi ngày đến hạn: ${previousDueDate ? toVnDate(previousDueDate) : 'Không có'} → ${values.dueDate ? toVnDate(values.dueDate) : 'Không có'}`,
       }
     }
 
@@ -710,6 +738,11 @@ export const debtsService = {
         const todayVn = toVnDate(Date.now())
         if (effectivePaymentDate > todayVn) {
           validationError = new Error('Ngày thanh toán không được sau hôm nay theo giờ Việt Nam')
+          return
+        }
+
+        if (effectivePaymentDate < toVnDate(debt.createdAt)) {
+          validationError = new Error('Ngày thanh toán không được trước ngày cho vay')
           return
         }
 

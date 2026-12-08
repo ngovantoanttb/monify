@@ -46,6 +46,7 @@ export function DashboardPage() {
   const [debts, setDebts] = React.useState<Debt[]>([])
   const [debtHistories, setDebtHistories] = React.useState<DebtHistory[]>([])
   const [debtTransactionIds, setDebtTransactionIds] = React.useState<Set<string>>(() => new Set())
+  const [deadlineAlerts, setDeadlineAlerts] = React.useState<string[]>([])
 
   const loadDashboardData = React.useCallback(async () => {
     if (!user?.uid) return
@@ -61,7 +62,7 @@ export function DashboardPage() {
       } else {
         toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
       }
-      const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList, dailyWallets] = await Promise.all([
+      const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList, dailyWallets, savingsPlans] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
         transactionsService.getAllTransactions(user.uid),
@@ -70,7 +71,24 @@ export function DashboardPage() {
         debtsService.getDebts(user.uid).catch(() => []),
         debtsService.getDebtHistories(user.uid).catch(() => []),
         savingsService.getDailyWallets(user.uid).catch(() => []),
+        savingsService.getPlans(user.uid).catch(() => []),
       ])
+
+      const now = Date.now()
+      const sevenDays = now + 7 * 24 * 60 * 60 * 1000
+      const dueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate >= now && debt.dueDate <= sevenDays)
+      const overdueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate < now && debt.paidAmount < debt.principal)
+      const nextDeadlineAlerts: string[] = []
+      if (overdueDebts.length) nextDeadlineAlerts.push(`${overdueDebts.length} khoản vay đã quá hạn.`)
+      if (dueDebts.length) nextDeadlineAlerts.push(`${dueDebts.length} khoản vay sắp đến hạn trong 7 ngày.`)
+      const maturityPlans = savingsPlans.filter((plan) => {
+        const maturity = new Date(`${plan.startDate}T00:00:00`).setMonth(new Date(`${plan.startDate}T00:00:00`).getMonth() + plan.termMonths)
+        return maturity >= now && maturity <= now + 30 * 24 * 60 * 60 * 1000
+      })
+      if (maturityPlans.length) {
+        nextDeadlineAlerts.push(`${maturityPlans.length} kế hoạch tiết kiệm sắp đáo hạn trong 30 ngày.`)
+      }
+      setDeadlineAlerts(nextDeadlineAlerts)
 
       const linkedTxIds = new Set<string>()
       debtHistoryList.forEach((h) => {
@@ -271,6 +289,17 @@ export function DashboardPage() {
 
       {/* Budget Alerts Widget */}
       <BudgetAlertsWidget alerts={budgetAlerts} />
+
+      {deadlineAlerts.length > 0 && (
+        <Card className="border-amber-300/70 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20">
+          <div className="p-4">
+            <h2 className="font-semibold text-amber-800 dark:text-amber-300">Nhắc hạn tài chính</h2>
+            <ul className="mt-2 space-y-1 text-sm text-amber-900/80 dark:text-amber-200/80">
+              {deadlineAlerts.map((alert) => <li key={alert}>• {alert}</li>)}
+            </ul>
+          </div>
+        </Card>
+      )}
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

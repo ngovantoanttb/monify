@@ -231,6 +231,9 @@ export function PaymentDialog({
     if (paymentDate > todayVn) {
       return 'Ngày thanh toán không được sau hôm nay theo giờ Việt Nam'
     }
+    if (paymentDate < toVnDate(debt.createdAt)) {
+      return 'Ngày thanh toán không được trước ngày cho vay'
+    }
     if (debt.interest?.type && debt.interest.type !== 'none' && paymentDate < debt.interest.startDate) {
       return 'Ngày thanh toán không được trước ngày bắt đầu tính lãi'
     }
@@ -444,7 +447,9 @@ export function PaymentDialog({
               id="payment-date"
               type="date"
               value={paymentDate}
-              min={debt.interest?.type && debt.interest.type !== 'none' ? debt.interest.startDate : undefined}
+              min={debt.interest?.type && debt.interest.type !== 'none'
+                ? (debt.interest.startDate > toVnDate(debt.createdAt) ? debt.interest.startDate : toVnDate(debt.createdAt))
+                : toVnDate(debt.createdAt)}
               max={todayVn}
               onChange={(e) => {
                 setPaymentDate(e.target.value)
@@ -452,7 +457,6 @@ export function PaymentDialog({
               }}
               className="h-11 rounded-xl text-base focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
-            <p className="text-[11px] text-muted-foreground">YYYY-MM-DD theo giờ Việt Nam; không sau hôm nay.</p>
           </div>
 
           {/* Số tiền giao dịch */}

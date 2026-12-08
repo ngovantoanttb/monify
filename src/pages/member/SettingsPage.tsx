@@ -74,6 +74,7 @@ export function SettingsPage() {
   const [confirmInput, setConfirmInput] = React.useState('')
   const [isDeletingData, setIsDeletingData] = React.useState(false)
   const [isChangePasswordOpen, setIsChangePasswordOpen] = React.useState(false)
+  const [isRestoringBackup, setIsRestoringBackup] = React.useState(false)
 
   React.useEffect(() => {
     if (user) {
@@ -149,6 +150,7 @@ export function SettingsPage() {
 
       await update(userRef, {
         photoURL: newPhotoURL,
+        photoURLSource: 'project',
         updatedAt: now,
       })
 
@@ -202,6 +204,7 @@ export function SettingsPage() {
       const updates = {
         displayName: trimmedName,
         photoURL: newPhotoURL,
+        photoURLSource: newPhotoURL ? 'project' : (auth.currentUser?.photoURL ? 'google' : null),
         updatedAt: now,
       }
 
@@ -244,6 +247,43 @@ export function SettingsPage() {
       navigate('/login', { replace: true })
     } catch {
       toast.error('Lỗi khi đăng xuất, vui lòng thử lại')
+    }
+  }
+
+  const handleExportBackup = async () => {
+    if (!user?.uid) return
+    try {
+      const snapshot = await get(ref(database, `financial/${user.uid}`))
+      const payload = { version: 1, exportedAt: new Date().toISOString(), uid: user.uid, financial: snapshot.val() || {} }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `monify-backup-${new Date().toISOString().slice(0, 10)}.json`
+      anchor.click()
+      URL.revokeObjectURL(url)
+      toast.success('Đã xuất bản sao dữ liệu tài khoản')
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể xuất bản sao dữ liệu')
+    }
+  }
+
+  const handleImportBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !user?.uid) return
+    setIsRestoringBackup(true)
+    try {
+      const parsed = JSON.parse(await file.text())
+      if (!parsed || parsed.version !== 1 || !parsed.financial || parsed.uid !== user.uid) {
+        throw new Error('File sao lưu không hợp lệ hoặc không thuộc tài khoản này')
+      }
+      await update(ref(database, `financial/${user.uid}`), parsed.financial)
+      toast.success('Đã khôi phục dữ liệu. Hãy tải lại trang để cập nhật giao diện.')
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể khôi phục dữ liệu')
+    } finally {
+      setIsRestoringBackup(false)
     }
   }
 
@@ -662,6 +702,20 @@ export function SettingsPage() {
             Đăng xuất mọi thiết bị
           </Button>
         </CardFooter>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Sao lưu và khôi phục dữ liệu</CardTitle>
+          <CardDescription>Xuất toàn bộ dữ liệu tài chính của tài khoản ra JSON hoặc khôi phục từ bản sao lưu.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={handleExportBackup}>Xuất bản sao JSON</Button>
+          <label className="inline-flex items-center justify-center rounded-md border border-input px-4 py-2 text-sm font-medium cursor-pointer hover:bg-accent">
+            {isRestoringBackup ? 'Đang khôi phục...' : 'Nhập bản sao JSON'}
+            <input type="file" accept="application/json,.json" className="hidden" disabled={isRestoringBackup} onChange={handleImportBackup} />
+          </label>
+        </CardContent>
       </Card>
 
       {/* Card 4: Vùng nguy hiểm - Xóa dữ liệu cá nhân (2 bước) */}

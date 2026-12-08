@@ -19,6 +19,7 @@ export async function ensureUserDataInitialized(
   const displayName = (customDisplayName || fbUser.displayName || email.split('@')[0] || 'Người dùng').slice(0, 60)
   const photoURL = fbUser.photoURL ? fbUser.photoURL.slice(0, 500) : ''
   const providerId = fbUser.providerData?.[0]?.providerId || 'password'
+  const isGoogleAccount = providerId === 'google.com'
 
   const userRef = ref(database, `users/${uid}`)
 
@@ -51,6 +52,7 @@ export async function ensureUserDataInitialized(
       }
       if (photoURL) {
         newUserData.photoURL = photoURL
+        if (isGoogleAccount) newUserData.photoURLSource = 'google'
       }
       if (providerId) {
         newUserData.providerId = providerId
@@ -67,8 +69,12 @@ export async function ensureUserDataInitialized(
       if (customDisplayName && existingVal.displayName !== customDisplayName) {
         updateData.displayName = customDisplayName
       }
-      if (photoURL && !('photoURL' in existingVal)) {
+      // Google can return a refreshed avatar URL on every login. Keep an avatar
+      // explicitly selected from the app, but repair stale/missing Google URLs.
+      const projectAvatarSelected = existingVal.photoURLSource === 'project'
+      if (photoURL && (!projectAvatarSelected && (!('photoURL' in existingVal) || (isGoogleAccount && existingVal.photoURL !== photoURL)))) {
         updateData.photoURL = photoURL
+        if (isGoogleAccount) updateData.photoURLSource = 'google'
       }
       if (providerId && !existingVal.providerId) {
         updateData.providerId = providerId
@@ -125,7 +131,10 @@ export async function ensureUserDataInitialized(
       uid,
       email: dbVal?.email || email,
       displayName: dbVal?.displayName || displayName,
-      photoURL: dbVal?.photoURL || photoURL || null,
+      photoURL: isGoogleAccount && photoURL && dbVal?.photoURLSource !== 'project'
+        ? photoURL
+        : dbVal?.photoURL || photoURL || null,
+      photoURLSource: dbVal?.photoURLSource === 'project' ? 'project' : (isGoogleAccount ? 'google' : undefined),
       role: effectiveRole,
       status: dbVal?.status || 'active',
       providerId: dbVal?.providerId || providerId,

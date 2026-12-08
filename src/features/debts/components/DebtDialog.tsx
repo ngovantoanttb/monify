@@ -422,6 +422,15 @@ export function DebtDialog({
   }
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.value) {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      if (new Date(`${e.target.value}T00:00:00`).getTime() < today.getTime()) {
+        setDateInputVal('')
+        setValue('dueDate', undefined)
+        return
+      }
+    }
     setDateInputVal(e.target.value)
     if (e.target.value) {
       const ms = new Date(e.target.value).getTime()
@@ -1010,6 +1019,7 @@ export function DebtDialog({
           <DateInput
             id="due-date"
             value={dateInputVal}
+            min={new Date().toISOString().slice(0, 10)}
             onChange={handleDateChange}
             disabled={interestType === 'flat'}
             className="h-11 rounded-xl text-base focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"

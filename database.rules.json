@@ -21,6 +21,9 @@
         "photoURL": {
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500)"
         },
+        "photoURLSource": {
+          ".validate": "!newData.exists() || newData.val() === 'google' || newData.val() === 'project'"
+        },
         "providerId": {
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 50)"
         },
@@ -308,7 +311,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
             },
             "deadline": {
-              ".validate": "newData.isNumber() && newData.val() > 0"
+              ".validate": "!newData.exists() || newData.val() === data.val() || (newData.isNumber() && newData.val() > 0 && newData.val() >= now - 86400000)"
             },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
@@ -350,7 +353,7 @@
               ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
             },
             "dueDate": {
-              ".validate": "newData.isNumber() && newData.val() > 0"
+              ".validate": "!newData.exists() || newData.val() === data.val() || (newData.isNumber() && newData.val() > 0 && newData.val() >= now - 86400000)"
             },
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
@@ -441,13 +444,13 @@
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 120)"
             },
             "type": {
-              ".validate": "newData.val() === 'initial_borrow' || newData.val() === 'initial_lend' || newData.val() === 'repay' || newData.val() === 'collect' || newData.val() === 'settle_repay' || newData.val() === 'settle_collect' || newData.val() === 'adjustment'"
+              ".validate": "newData.val() === 'initial_borrow' || newData.val() === 'initial_lend' || newData.val() === 'repay' || newData.val() === 'collect' || newData.val() === 'settle_repay' || newData.val() === 'settle_collect' || newData.val() === 'adjustment' || newData.val() === 'due_date_changed'"
             },
             "hasCashFlow": {
               ".validate": "newData.isBoolean()"
             },
             "amount": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && (newData.parent().child('type').val() === 'adjustment' || newData.val() > 0)"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && ((newData.parent().child('type').val() === 'adjustment' || newData.parent().child('type').val() === 'due_date_changed') || newData.val() > 0)"
             },
             "accountId": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100)"
@@ -508,6 +511,12 @@
             },
             "penaltyDueAfter": {
               ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0)"
+            },
+            "previousDueDate": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() > 0)"
+            },
+            "newDueDate": {
+              ".validate": "!newData.exists() || (newData.isNumber() && newData.val() > 0)"
             },
             "$other": {
               ".validate": false

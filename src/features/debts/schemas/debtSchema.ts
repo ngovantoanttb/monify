@@ -288,6 +288,17 @@ export const debtSchema = z
         message: 'Số tiền đã thanh toán không được vượt quá số tiền gốc',
       })
     }
+    if (data.dueDate) {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      if (data.dueDate < today.getTime()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['dueDate'],
+          message: 'Ngày đến hạn không được nhỏ hơn ngày hiện tại',
+        })
+      }
+    }
   })
 
 export type DebtFormValues = z.infer<typeof debtSchema>

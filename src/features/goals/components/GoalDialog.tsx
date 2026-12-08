@@ -1,7 +1,7 @@
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { goalSchema, type GoalFormValues } from '../schemas/goalSchema'
+import { goalSchemaWithDeadlineValidation, type GoalFormValues } from '../schemas/goalSchema'
 import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,7 +26,7 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<GoalFormValues>({
-    resolver: zodResolver(goalSchema),
+    resolver: zodResolver(goalSchemaWithDeadlineValidation),
     defaultValues: {
       name: '',
       targetAmount: 0,
@@ -98,6 +98,15 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
   }
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.value) {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      if (new Date(`${e.target.value}T00:00:00`).getTime() < today.getTime()) {
+        setDateInputVal('')
+        setValue('deadline', undefined)
+        return
+      }
+    }
     setDateInputVal(e.target.value)
     if (e.target.value) {
       const ms = new Date(e.target.value).getTime()
@@ -171,6 +180,7 @@ export function GoalDialog({ isOpen, onClose, initialData, onSubmit }: GoalDialo
           <DateInput
             id="deadline"
             value={dateInputVal}
+            min={new Date().toISOString().slice(0, 10)}
             onChange={handleDateChange}
             onClear={() => handleDateChange({ target: { value: '' } } as React.ChangeEvent<HTMLInputElement>)}
           />

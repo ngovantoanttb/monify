@@ -17,5 +17,15 @@ export const goalSchema = z.object({
   note: z.string().max(300, 'Ghi chú tối đa 300 ký tự').optional().or(z.literal('')),
 })
 
+export const goalSchemaWithDeadlineValidation = goalSchema.superRefine((data, ctx) => {
+  if (data.deadline) {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    if (data.deadline < today.getTime()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['deadline'], message: 'Hạn hoàn thành không được nhỏ hơn ngày hiện tại' })
+    }
+  }
+})
+
 export type GoalFormValues = z.infer<typeof goalSchema>
 

@@ -37,21 +37,28 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Transaction, Category, Account, Budget, Goal, Debt } from '@shared/types'
+import { useSearchParams } from 'react-router-dom'
 
 type PeriodPreset = 'this-month' | 'last-month' | 'this-quarter' | 'this-year' | 'custom'
+const REPORT_PERIODS: PeriodPreset[] = ['this-month', 'last-month', 'this-quarter', 'this-year', 'custom']
+
+function getDateParamOrDefault(value: string | null, endOfMonth = false): string {
+  if (value) return value
+  const d = new Date()
+  if (endOfMonth) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
 
 export function ReportsPage() {
   const { user } = useAuthStore()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [period, setPeriod] = React.useState<PeriodPreset>('this-month')
-  const [customStart, setCustomStart] = React.useState<string>(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
-  })
-  const [customEnd, setCustomEnd] = React.useState<string>(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  })
+  const urlPeriod = searchParams.get('period') as PeriodPreset | null
+  const period: PeriodPreset = urlPeriod && REPORT_PERIODS.includes(urlPeriod) ? urlPeriod : 'this-month'
+  const [customStart, setCustomStart] = React.useState(() => getDateParamOrDefault(searchParams.get('start')))
+  const [customEnd, setCustomEnd] = React.useState(() => getDateParamOrDefault(searchParams.get('end'), true))
+  const [appliedCustomStart, setAppliedCustomStart] = React.useState(() => getDateParamOrDefault(searchParams.get('start')))
+  const [appliedCustomEnd, setAppliedCustomEnd] = React.useState(() => getDateParamOrDefault(searchParams.get('end'), true))
 
   const [allTransactions, setAllTransactions] = React.useState<Transaction[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
@@ -61,6 +68,44 @@ export function ReportsPage() {
   const [goals, setGoals] = React.useState<Goal[]>([])
   const [debts, setDebts] = React.useState<Debt[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
+
+  const updatePeriod = (value: PeriodPreset) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('period', value)
+    setSearchParams(next)
+  }
+
+  React.useEffect(() => {
+    if (!searchParams.get('period')) {
+      const next = new URLSearchParams(searchParams)
+      next.set('period', 'this-month')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  React.useEffect(() => {
+    const start = searchParams.get('start')
+    const end = searchParams.get('end')
+    if (start) {
+      setCustomStart(start)
+      setAppliedCustomStart(start)
+    }
+    if (end) {
+      setCustomEnd(end)
+      setAppliedCustomEnd(end)
+    }
+  }, [searchParams])
+
+  const applyCustomPeriod = () => {
+    if (!customStart || !customEnd || customStart > customEnd) return
+    setAppliedCustomStart(customStart)
+    setAppliedCustomEnd(customEnd)
+    const next = new URLSearchParams(searchParams)
+    next.set('period', 'custom')
+    next.set('start', customStart)
+    next.set('end', customEnd)
+    setSearchParams(next)
+  }
 
   // Tính toán khoảng thời gian (startDate, endDate) theo period
   const dateRange = React.useMemo(() => {
@@ -96,10 +141,10 @@ export function ReportsPage() {
     }
 
     // Custom
-    const start = new Date(`${customStart}T00:00:00`).getTime()
-    const end = new Date(`${customEnd}T23:59:59.999`).getTime()
-    return { start, end, label: `${customStart} đến ${customEnd}` }
-  }, [period, customStart, customEnd])
+    const start = new Date(`${appliedCustomStart}T00:00:00`).getTime()
+    const end = new Date(`${appliedCustomEnd}T23:59:59.999`).getTime()
+    return { start, end, label: `${appliedCustomStart} đến ${appliedCustomEnd}` }
+  }, [period, appliedCustomStart, appliedCustomEnd])
 
   const loadData = React.useCallback(async () => {
     if (!user) return
@@ -305,7 +350,7 @@ export function ReportsPage() {
       <div className="space-y-3">
         <FilterPills
           selected={period}
-          onSelect={setPeriod}
+          onSelect={updatePeriod}
           options={[
             { value: 'this-month', label: 'Tháng này' },
             { value: 'last-month', label: 'Tháng trước' },
@@ -342,6 +387,15 @@ export function ReportsPage() {
                 />
               </div>
             </div>
+            <Button
+              type="button"
+              variant="brand"
+              onClick={applyCustomPeriod}
+              disabled={!customStart || !customEnd || customStart > customEnd}
+              className="h-10 shrink-0"
+            >
+              Lọc
+            </Button>
           </div>
         )}
       </div>

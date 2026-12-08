@@ -2,10 +2,34 @@ import React from 'react'
 import { MonthPickerSheet } from '@/components/shared/MonthPickerSheet'
 import { useViewPeriodStore } from '@/stores/viewPeriod'
 import { Calendar, ChevronDown } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 
 export function MonthSelector() {
   const { year, month, setPeriod } = useViewPeriodStore()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [isOpen, setIsOpen] = React.useState(false)
+
+  React.useEffect(() => {
+    const urlYear = Number(searchParams.get('year'))
+    const urlMonth = Number(searchParams.get('month'))
+    if (urlYear >= 2000 && urlMonth >= 1 && urlMonth <= 12 && (urlYear !== year || urlMonth !== month)) {
+      setPeriod(urlYear, urlMonth)
+      return
+    }
+    const next = new URLSearchParams(searchParams)
+    if (!searchParams.get('year')) next.set('year', String(year))
+    if (!searchParams.get('month')) next.set('month', String(month))
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams, setPeriod, year, month])
+
+  const handleSelect = (nextYear: number, nextMonth: number) => {
+    setPeriod(nextYear, nextMonth)
+    const next = new URLSearchParams(searchParams)
+    next.set('year', String(nextYear))
+    next.set('month', String(nextMonth))
+    setSearchParams(next)
+    setIsOpen(false)
+  }
 
   return (
     <>
@@ -26,7 +50,7 @@ export function MonthSelector() {
         onClose={() => setIsOpen(false)}
         year={year}
         month={month}
-        onSelect={setPeriod}
+        onSelect={handleSelect}
       />
     </>
   )

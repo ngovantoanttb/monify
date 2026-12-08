@@ -20,7 +20,7 @@ export function CategoriesPage() {
   const { user } = useAuthStore()
   const [categories, setCategories] = React.useState<Category[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
-  const [activeTab, setActiveTab] = React.useState<CategoryType>('expense')
+  const [activeTab, setActiveTab] = React.useState<CategoryType>(() => searchParams.get('tab') === 'income' ? 'income' : 'expense')
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [editingCategory, setEditingCategory] = React.useState<Category | null>(null)
   const [deletingCategory, setDeletingCategory] = React.useState<Category | null>(null)
@@ -49,6 +49,24 @@ export function CategoriesPage() {
     else next.delete('q')
     setSearchParams(next)
   }
+
+  const updateTab = (value: CategoryType) => {
+    setActiveTab(value)
+    const next = new URLSearchParams(searchParams)
+    if (value === 'expense') next.delete('tab')
+    else next.set('tab', value)
+    setSearchParams(next)
+  }
+
+  React.useEffect(() => {
+    const next = searchParams.get('tab') === 'income' ? 'income' : 'expense'
+    if (next !== activeTab) setActiveTab(next)
+    if (searchParams.get('tab') !== 'expense' && searchParams.get('tab') !== 'income') {
+      const params = new URLSearchParams(searchParams)
+      params.set('tab', 'expense')
+      setSearchParams(params, { replace: true })
+    }
+  }, [searchParams, activeTab, setSearchParams])
 
   const handleCreateOrUpdate = async (values: CategoryFormValues) => {
     if (!user?.uid) return
@@ -102,7 +120,7 @@ export function CategoriesPage() {
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b overflow-x-auto no-scrollbar">
         <button
-          onClick={() => setActiveTab('expense')}
+          onClick={() => updateTab('expense')}
           className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap touch-target ${
             activeTab === 'expense'
               ? 'border-red-600 text-red-600'
@@ -112,7 +130,7 @@ export function CategoriesPage() {
           Khoản chi tiêu ({categories.filter((c) => c.type === 'expense').length})
         </button>
         <button
-          onClick={() => setActiveTab('income')}
+          onClick={() => updateTab('income')}
           className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap touch-target ${
             activeTab === 'income'
               ? 'border-green-600 text-green-600'

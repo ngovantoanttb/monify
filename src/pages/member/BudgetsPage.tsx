@@ -36,7 +36,10 @@ export function BudgetsPage() {
   const [warningThreshold, setWarningThreshold] = React.useState<number>(0.8)
   const [isLoading, setIsLoading] = React.useState(true)
 
-  const [activeTab, setActiveTab] = React.useState<BudgetFilterTab>('all')
+  const [activeTab, setActiveTab] = React.useState<BudgetFilterTab>(() => {
+    const tab = searchParams.get('tab') as BudgetFilterTab | null
+    return tab && ['all', 'budgeted', 'attention', 'unbudgeted'].includes(tab) ? tab : 'all'
+  })
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [selectedCategory, setSelectedCategory] = React.useState<Category | null>(null)
   const [selectedBudget, setSelectedBudget] = React.useState<Budget | null>(null)
@@ -229,6 +232,25 @@ export function BudgetsPage() {
     setSearchParams(next)
   }
 
+  const updateTab = (value: BudgetFilterTab) => {
+    setActiveTab(value)
+    const next = new URLSearchParams(searchParams)
+    if (value === 'all') next.delete('tab')
+    else next.set('tab', value)
+    setSearchParams(next)
+  }
+
+  React.useEffect(() => {
+    const tab = searchParams.get('tab') as BudgetFilterTab | null
+    const next = tab && ['all', 'budgeted', 'attention', 'unbudgeted'].includes(tab) ? tab : 'all'
+    if (next !== activeTab) setActiveTab(next)
+    if (!tab || !['all', 'budgeted', 'attention', 'unbudgeted'].includes(tab)) {
+      const params = new URLSearchParams(searchParams)
+      params.set('tab', 'all')
+      setSearchParams(params, { replace: true })
+    }
+  }, [searchParams, activeTab, setSearchParams])
+
   return (
     <div className="space-y-5 pb-16 md:pb-6">
       {/* Top Header */}
@@ -279,7 +301,7 @@ export function BudgetsPage() {
           <FilterPills
             scrollable
             selected={activeTab}
-            onSelect={setActiveTab}
+            onSelect={updateTab}
             options={[
               { value: 'all', label: `Tất cả (${expenseCategories.length})` },
               { value: 'budgeted', label: <><span className="sm:hidden">Đã đặt ({expenseCategories.length - summaryStats.unbudgetedCount})</span><span className="hidden sm:inline">Đã đặt hạn mức ({expenseCategories.length - summaryStats.unbudgetedCount})</span></> },

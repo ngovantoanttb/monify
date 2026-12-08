@@ -25,6 +25,22 @@ import type { TransactionFormValues } from '@/features/transactions/schemas/tran
 
 const PAGE_SIZE = 10
 
+function formatDateParam(value?: number): string | undefined {
+  if (!value) return undefined
+  const date = new Date(value)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function parseDateParam(value: string | null, endOfDay = false): number | undefined {
+  if (!value) return undefined
+  // Support old timestamp links while writing the new readable format.
+  if (/^\d+$/.test(value)) return Number(value)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0)
+  return Number.isNaN(date.getTime()) ? undefined : date.getTime()
+}
+
 function formatDateFilterLabel(startDate?: number, endDate?: number): string {
   if (!startDate && !endDate) return ''
 
@@ -92,13 +108,47 @@ export function TransactionsPage() {
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [editingTx, setEditingTx] = React.useState<Transaction | null>(null)
   const [deletingTx, setDeletingTx] = React.useState<Transaction | null>(null)
+  const filtersInitialized = React.useRef(false)
+
+  React.useEffect(() => {
+    const fromUrl: Partial<typeof filters> = {
+      type: searchParams.get('type') && searchParams.get('type') !== 'all' ? (searchParams.get('type') as typeof filters.type) : undefined,
+      accountId: searchParams.get('account') && searchParams.get('account') !== 'all' ? searchParams.get('account') || undefined : undefined,
+      categoryId: searchParams.get('category') && searchParams.get('category') !== 'all' ? searchParams.get('category') || undefined : undefined,
+      search: searchParams.get('q') || '',
+      startDate: parseDateParam(searchParams.get('start')),
+      endDate: parseDateParam(searchParams.get('end'), true),
+    }
+    setFilters(fromUrl)
+    filtersInitialized.current = true
+  // URL is the source of truth when entering the page.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  React.useEffect(() => {
+    if (!filtersInitialized.current) return
+    const next = new URLSearchParams(searchParams)
+    const values: Record<string, string | undefined> = {
+      type: filters.type || 'all',
+      account: filters.accountId || 'all',
+      category: filters.categoryId || 'all',
+      q: filters.search?.trim() || undefined,
+      start: formatDateParam(filters.startDate),
+      end: formatDateParam(filters.endDate),
+      date: filters.startDate || filters.endDate ? 'custom' : 'all',
+    }
+    Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
+    setSearchParams(next, { replace: true })
+  }, [filters, searchParams, setSearchParams])
 
   React.useEffect(() => {
     if (searchParams.get('action') === 'new') {
       setEditingTx(null)
       setIsDialogOpen(true)
       // Xóa query param để không mở lại khi refresh
-      setSearchParams({}, { replace: true })
+      const next = new URLSearchParams(searchParams)
+      next.delete('action')
+      setSearchParams(next, { replace: true })
     }
   }, [searchParams, setSearchParams])
 

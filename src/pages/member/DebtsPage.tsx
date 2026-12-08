@@ -71,8 +71,15 @@ export function DebtsPage() {
 
   React.useEffect(() => {
     const nextTab = searchParams.get('tab') as DebtFilterTab | null
-    if (nextTab && ['all', 'lent', 'borrowed', 'overdue', 'due', 'upcoming', 'unsettled', 'settled'].includes(nextTab)) setActiveTab(nextTab)
-  }, [searchParams])
+    if (nextTab && ['all', 'lent', 'borrowed', 'overdue', 'due', 'upcoming', 'unsettled', 'settled'].includes(nextTab)) {
+      setActiveTab(nextTab)
+      return
+    }
+    setActiveTab('all')
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', 'all')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
 
   const updateTab = (tab: DebtFilterTab) => {
     const next = new URLSearchParams(searchParams)

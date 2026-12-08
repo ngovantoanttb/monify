@@ -30,7 +30,10 @@ export function GoalsPage() {
   const { user } = useAuthStore()
   const [goals, setGoals] = React.useState<Goal[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
-  const [activeTab, setActiveTab] = React.useState<GoalFilterTab>('all')
+  const [activeTab, setActiveTab] = React.useState<GoalFilterTab>(() => {
+    const tab = searchParams.get('tab') as GoalFilterTab | null
+    return tab && ['all', 'active', 'completed'].includes(tab) ? tab : 'all'
+  })
   const [currentPage, setCurrentPage] = React.useState(1)
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -140,6 +143,25 @@ export function GoalsPage() {
     setSearchParams(next)
     setCurrentPage(1)
   }
+
+  const updateTab = (value: GoalFilterTab) => {
+    setActiveTab(value)
+    const next = new URLSearchParams(searchParams)
+    if (value === 'all') next.delete('tab')
+    else next.set('tab', value)
+    setSearchParams(next)
+  }
+
+  React.useEffect(() => {
+    const tab = searchParams.get('tab') as GoalFilterTab | null
+    const next = tab && ['all', 'active', 'completed'].includes(tab) ? tab : 'all'
+    if (next !== activeTab) setActiveTab(next)
+    if (!tab || !['all', 'active', 'completed'].includes(tab)) {
+      const params = new URLSearchParams(searchParams)
+      params.set('tab', 'all')
+      setSearchParams(params, { replace: true })
+    }
+  }, [searchParams, activeTab, setSearchParams])
 
   React.useEffect(() => {
     setCurrentPage(1)
@@ -256,7 +278,7 @@ export function GoalsPage() {
           <Input type="search" aria-label="Tìm mục tiêu" placeholder="Tìm theo tên mục tiêu…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
           <FilterPills
             selected={activeTab}
-            onSelect={setActiveTab}
+            onSelect={updateTab}
             options={[
               { value: 'all', label: `Tất cả (${goals.length})` },
               { value: 'active', label: `Đang tiết kiệm (${goals.length - stats.completedCount})` },

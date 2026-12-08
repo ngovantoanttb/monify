@@ -308,28 +308,29 @@ export function SettingsPage() {
 
     setIsDeletingData(true)
     try {
-      // 1. Xóa toàn bộ dữ liệu tài chính trong financial/{uid}
+      // 1. Xóa các nhánh dữ liệu cá nhân trong financial/{uid}.
+      // Xóa theo multi-location update để Rules đánh giá rõ từng nhánh,
+      // thay vì xóa mù toàn bộ node trong một lệnh remove.
       const financialRef = ref(database, `financial/${user.uid}`)
-      await remove(financialRef)
-
-      // 2. Khởi tạo lại danh mục mặc định từ defaultCategories
-      const defaultCatsSnap = user.status === 'locked' ? null : await get(ref(database, 'defaultCategories'))
-      if (defaultCatsSnap?.exists()) {
-        const catUpdates: Record<string, unknown> = {}
-        const now = Date.now()
-        defaultCatsSnap.forEach((child) => {
-          const val = child.val()
-          catUpdates[`categories/${child.key}`] = {
-            ...val,
-            createdAt: now,
-            updatedAt: now,
-          }
-        })
-        await update(ref(database, `financial/${user.uid}`), catUpdates)
+      const resetPayload = {
+        accounts: null,
+        transactions: null,
+        budgets: null,
+        goals: null,
+        debts: null,
+        debtHistories: null,
+        savingsPlans: null,
+        dailyWallets: null,
+      }
+      try {
+        await update(financialRef, resetPayload)
+      } catch {
+        // Fallback cho Rules cũ chỉ cho phép xóa node cha.
+        await remove(financialRef)
       }
 
       clearSettings()
-      toast.success('Đã xóa toàn bộ dữ liệu tài chính và làm mới danh mục mặc định')
+      toast.success('Đã xóa vĩnh viễn toàn bộ dữ liệu tài chính')
       setShowDeleteStep1(false)
       setShowDeleteStep2(false)
       setConfirmInput('')
@@ -780,7 +781,7 @@ export function SettingsPage() {
                 <li>Mục tiêu tiết kiệm và các khoản công nợ</li>
               </ul>
               <p className="text-xs text-destructive font-medium">
-                Hệ thống sẽ làm sạch nhánh tài chính và nạp lại bộ danh mục mặc định để bạn bắt đầu lại từ đầu.
+                Sau khi xóa, dữ liệu sẽ không thể khôi phục. Danh mục mặc định sẽ được khởi tạo lại khi bạn mở lại ứng dụng.
               </p>
 
               <div className="flex justify-end gap-2 pt-2">

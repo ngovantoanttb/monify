@@ -111,7 +111,7 @@ textarea {
 }
 
 /* Icon-only buttons keep their surface transparent on hover. */
-button:has(> svg:only-child):hover {
+button[aria-label]:has(> svg:only-child):hover {
   background-color: transparent !important;
 }
 

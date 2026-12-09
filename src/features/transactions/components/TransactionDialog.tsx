@@ -82,6 +82,7 @@ export function TransactionDialog({
   const selectedType = watch('type')
   const [formattedAmount, setFormattedAmount] = React.useState('')
   const [submitError, setSubmitError] = React.useState('')
+  const submitLock = React.useRef(false)
 
   React.useEffect(() => {
     if (initialData) {
@@ -126,12 +127,16 @@ export function TransactionDialog({
   }
 
   const handleFormSubmit = async (data: TransactionFormValues) => {
+    if (submitLock.current || isLoading) return
+    submitLock.current = true
     setSubmitError('')
     try {
       await onSubmit(data)
       onClose()
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Không thể lưu giao dịch. Vui lòng thử lại.')
+    } finally {
+      submitLock.current = false
     }
   }
 

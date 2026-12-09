@@ -3,6 +3,7 @@ import { Archive, ArrowDownLeft, ArrowUpRight, ChevronRight, CircleDollarSign, L
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
 import { formatVndInput, parseVndInput } from '@/lib/finance/currencyInput'
@@ -74,6 +75,8 @@ export function DailyWalletsPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isCreating, setIsCreating] = React.useState(false)
   const [isSavingFlow, setIsSavingFlow] = React.useState(false)
+  const createWalletLock = React.useRef(false)
+  const saveFlowLock = React.useRef(false)
   const [historyPages, setHistoryPages] = React.useState<Record<string, number>>({})
   const historyPageSize = 8
   const walletsPageSize = 5
@@ -160,6 +163,8 @@ export function DailyWalletsPage() {
       }
     }
     setBalanceError('')
+    if (createWalletLock.current) return
+    createWalletLock.current = true
     setIsCreating(true)
     try {
       const created = await savingsService.createDailyWallet(user.uid, { name: walletName.trim(), annualRatePercent: parsedRate, startDate, endDate, initialAmount: amount, sourceAccountId })
@@ -173,6 +178,7 @@ export function DailyWalletsPage() {
     } catch (error) {
       toast.error(getDailyWalletErrorMessage(error, 'Không thể tạo mục Túi Thần Tài. Vui lòng thử lại.'))
     } finally {
+      createWalletLock.current = false
       setIsCreating(false)
     }
   }
@@ -218,6 +224,8 @@ export function DailyWalletsPage() {
       }
     }
     setFlowBalanceError('')
+    if (saveFlowLock.current) return
+    saveFlowLock.current = true
     setIsSavingFlow(true)
     try {
       await transactionsService.createTransaction(user.uid, {
@@ -236,6 +244,7 @@ export function DailyWalletsPage() {
       if (message.includes('Số dư ví nguồn')) setFlowBalanceError(message)
       else toast.error(message)
     } finally {
+      saveFlowLock.current = false
       setIsSavingFlow(false)
     }
   }
@@ -329,7 +338,7 @@ export function DailyWalletsPage() {
         </details>
       )}
 
-      {isLoading ? <div className="flex items-center justify-center py-14 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Đang tải dữ liệu…</div> : wallets.length === 0 ? (
+      {isLoading ? <div className="space-y-4 py-2" aria-busy="true" aria-label="Đang tải dữ liệu Túi Thần Tài"><Skeleton className="h-10 w-56 rounded-xl" /><div className="grid gap-3 sm:grid-cols-2"><Skeleton className="h-12 rounded-full" /><Skeleton className="h-12 rounded-full" /></div><Skeleton className="h-36 w-full rounded-2xl" /><Skeleton className="h-52 w-full rounded-2xl" /></div> : wallets.length === 0 ? (
         <Card><CardContent className="flex flex-col items-center gap-2 py-12 text-center"><CircleDollarSign className="h-10 w-10 text-primary" /><p className="font-semibold">Chưa có mục theo dõi nào</p><p className="text-sm text-muted-foreground">Tạo mục ở trên, sau đó ghi từng lần nạp/rút kèm ví và ngày giao dịch.</p></CardContent></Card>
       ) : (
         <section className="space-y-3" aria-label="Các mục Túi Thần Tài">

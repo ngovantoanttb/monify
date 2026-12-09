@@ -2,6 +2,7 @@ import React from 'react'
 import { ChevronDown, Loader2, PiggyBank, Settings2, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { addMonthsToDate, calculateAccountBalance, calculateSavingsFutureValue, calculateSavingsSchedule } from '@/lib/finance'
 import { savingsService } from '@/features/savings/services/savings'
@@ -43,8 +44,10 @@ export function SavingsPage() {
   const searchQuery = searchParams.get('q') || ''
   const { user } = useAuthStore()
   const [plans, setPlans] = React.useState<SavingsPlan[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
   const [planName, setPlanName] = React.useState('')
   const [isSaving, setIsSaving] = React.useState(false)
+  const savePlanLock = React.useRef(false)
   const [balanceError, setBalanceError] = React.useState('')
   const [initialDeposit, setInitialDeposit] = React.useState('')
   const [monthlyDeposit, setMonthlyDeposit] = React.useState('')
@@ -76,6 +79,7 @@ export function SavingsPage() {
 
   const loadPlans = React.useCallback(async (syncBeforeRead = true) => {
     if (!user?.uid) return
+    setIsLoading(true)
     try {
       if (syncBeforeRead) {
         const sync = await savingsService.syncBeforePageLoad(user.uid, { dailyWalletInterest: false })
@@ -97,6 +101,9 @@ export function SavingsPage() {
       setSourceAccountId((current) => sources.some((account) => account.id === current) ? current : sources[0]?.id || '')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể tải kế hoạch tiết kiệm')
+    }
+    finally {
+      setIsLoading(false)
     }
   }, [user?.uid])
 
@@ -150,6 +157,8 @@ export function SavingsPage() {
       return
     }
     setBalanceError('')
+    if (savePlanLock.current) return
+    savePlanLock.current = true
     setIsSaving(true)
     try {
       await savingsService.createPlan(user.uid, {
@@ -177,6 +186,7 @@ export function SavingsPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể lưu kế hoạch')
     } finally {
+      savePlanLock.current = false
       setIsSaving(false)
     }
   }
@@ -190,6 +200,17 @@ export function SavingsPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không thể xóa kế hoạch')
     }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto w-full max-w-5xl space-y-5 pb-16 md:pb-6" aria-busy="true" aria-label="Đang tải dữ liệu tiết kiệm">
+        <div className="space-y-2"><Skeleton className="h-8 w-48 rounded-lg" /><Skeleton className="h-4 w-3/4 rounded-md" /></div>
+        <Skeleton className="h-[30rem] w-full rounded-2xl" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-24 rounded-xl" />)}</div>
+        <Skeleton className="h-48 w-full rounded-2xl" />
+      </div>
+    )
   }
 
   return (

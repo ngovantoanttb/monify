@@ -104,6 +104,8 @@ export function TransactionsPage() {
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
+  const [isSubmittingTransaction, setIsSubmittingTransaction] = React.useState(false)
+  const transactionSubmitLock = React.useRef(false)
   const [currentPage, setCurrentPage] = React.useState(1)
   const [isFilterSheetOpen, setIsFilterSheetOpen] = React.useState(false)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -209,6 +211,9 @@ export function TransactionsPage() {
 
   const handleCreateOrUpdate = async (values: TransactionFormValues) => {
     if (!user?.uid) return
+    if (transactionSubmitLock.current) return
+    transactionSubmitLock.current = true
+    setIsSubmittingTransaction(true)
     try {
       if (editingTx) {
         await transactionsService.updateTransaction(user.uid, editingTx.id, values)
@@ -220,6 +225,9 @@ export function TransactionsPage() {
       loadData()
     } catch (err: any) {
       throw err
+    } finally {
+      transactionSubmitLock.current = false
+      setIsSubmittingTransaction(false)
     }
   }
 
@@ -550,6 +558,7 @@ export function TransactionsPage() {
         accounts={accounts}
         categories={categories}
         transactions={transactions}
+        isLoading={isSubmittingTransaction}
       />
 
       {/* Filter Bottom Sheet */}

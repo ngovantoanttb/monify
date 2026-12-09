@@ -464,7 +464,7 @@ export const savingsService = {
         accountId: String(value.accountId || ''),
         annualRatePercent: Number(value.annualRatePercent ?? 4),
         startDate: String(value.startDate || ''),
-        endDate: String(value.endDate || value.startDate || ''),
+        endDate: String(value.endDate || ''),
         archived: value.archived === true,
         closedDate: typeof value.closedDate === 'string' ? value.closedDate : undefined,
         createdAt: Number(value.createdAt || 0),
@@ -474,7 +474,7 @@ export const savingsService = {
     return wallets.sort((a, b) => b.createdAt - a.createdAt)
   },
 
-  async createDailyWallet(uid: string, input: { name: string; annualRatePercent: number; startDate: string; endDate: string; initialAmount: number; sourceAccountId: string }): Promise<{ wallet: DailyWallet; account: Account; initialTransactionId: string }> {
+  async createDailyWallet(uid: string, input: { name: string; annualRatePercent: number; startDate: string; endDate?: string; initialAmount: number; sourceAccountId: string }): Promise<{ wallet: DailyWallet; account: Account; initialTransactionId: string }> {
     assertAuthorizedUid(uid)
     const [accountsSnapshot, transactionsSnapshot] = await Promise.all([
       get(ref(database, `financial/${uid}/accounts`)),
@@ -496,7 +496,7 @@ export const savingsService = {
     const accountId = accountRef.key!
     const now = Date.now()
     const name = input.name.trim()
-    const wallet: DailyWallet = { id: walletId, name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, endDate: input.endDate, createdAt: now, updatedAt: now }
+    const wallet: DailyWallet = { id: walletId, name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, endDate: input.endDate || '', createdAt: now, updatedAt: now }
     const account: Account = {
       id: accountId,
       name: `${name} · Túi Thần Tài`.slice(0, 60),
@@ -508,7 +508,7 @@ export const savingsService = {
       updatedAt: now,
     }
     await update(ref(database, `financial/${uid}`), {
-      [`dailyWallets/${walletId}`]: { name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, endDate: input.endDate, createdAt: now, updatedAt: now },
+      [`dailyWallets/${walletId}`]: { name, accountId, annualRatePercent: input.annualRatePercent, startDate: input.startDate, ...(input.endDate ? { endDate: input.endDate } : {}), createdAt: now, updatedAt: now },
       [`accounts/${accountId}`]: { name: account.name, type: account.type, openingBalance: 0, note: account.note, managedBy: 'dailyWallet', createdAt: now, updatedAt: now },
       [`transactions/${transactionRef.key}`]: { type: 'transfer', amount: Math.round(input.initialAmount), date: new Date(`${input.startDate}T${new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}:00+07:00`).getTime(), accountId: input.sourceAccountId, toAccountId: accountId, note: `Nạp ban đầu vào ${name} · Túi Thần Tài`, createdAt: now, updatedAt: now },
     })

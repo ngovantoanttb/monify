@@ -587,10 +587,10 @@ export function SettingsPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => navigate('/transactions')}
-                  className="h-6 px-2 text-[11px] text-primary hover:text-primary hover:bg-primary/10 -mr-1"
+                  className="h-auto p-0 text-xs text-primary hover:text-primary hover:bg-transparent hover:underline flex items-center gap-1 font-medium -mr-1"
                 >
                   Xem chi tiết
-                  <ArrowRight className="w-3 h-3 ml-1" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </div>
             </div>

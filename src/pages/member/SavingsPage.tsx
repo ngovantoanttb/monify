@@ -45,6 +45,7 @@ export function SavingsPage() {
   const [plans, setPlans] = React.useState<SavingsPlan[]>([])
   const [planName, setPlanName] = React.useState('')
   const [isSaving, setIsSaving] = React.useState(false)
+  const [balanceError, setBalanceError] = React.useState('')
   const [initialDeposit, setInitialDeposit] = React.useState('')
   const [monthlyDeposit, setMonthlyDeposit] = React.useState('')
   const [annualRate, setAnnualRate] = React.useState('6')
@@ -144,6 +145,11 @@ export function SavingsPage() {
       toast.error('Vui lòng nhập tên kế hoạch, chọn ví nguồn và ngày bắt đầu gửi')
       return
     }
+    if (sourceAccount && parseMoney(initialDeposit) > sourceBalance) {
+      setBalanceError(`Số dư ví nguồn chỉ còn ${formatSavingsCurrency(Math.max(0, sourceBalance))}, không đủ cho khoản gửi này.`)
+      return
+    }
+    setBalanceError('')
     setIsSaving(true)
     try {
       await savingsService.createPlan(user.uid, {
@@ -206,8 +212,9 @@ export function SavingsPage() {
           <div className="space-y-1.5">
             <Label htmlFor="savings-initial">Số tiền gửi ban đầu (đ)</Label>
             <MoneyInputFrame>
-              <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => setInitialDeposit(formatMoneyInput(e.target.value))} placeholder="30.000.000" className="h-11 py-2" />
+              <Input id="savings-initial" inputMode="numeric" value={initialDeposit} onChange={(e) => { setInitialDeposit(formatMoneyInput(e.target.value)); setBalanceError('') }} placeholder="30.000.000" className="h-11 py-2" />
             </MoneyInputFrame>
+            {balanceError && <p role="alert" className="text-xs text-destructive">{balanceError}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="savings-source">Ví nguồn để nộp và nhận tiền đáo hạn</Label>

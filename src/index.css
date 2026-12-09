@@ -110,6 +110,20 @@ textarea {
   box-sizing: border-box;
 }
 
+/* Keep browser autofill from painting a contrasting background over dark inputs. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px hsl(var(--background)) inset;
+  -webkit-text-fill-color: hsl(var(--foreground));
+  caret-color: hsl(var(--foreground));
+  transition: background-color 99999s ease-out 0s;
+}
+
 /* Normalize native <select> across iOS/macOS Safari (prevent box-sizing overflow) */
 select:not([multiple]) {
   -webkit-appearance: none;

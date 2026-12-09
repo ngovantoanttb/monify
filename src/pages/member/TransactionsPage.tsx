@@ -219,7 +219,7 @@ export function TransactionsPage() {
       }
       loadData()
     } catch (err: any) {
-      toast.error(err.message || 'Thao tác thất bại')
+      throw err
     }
   }
 
@@ -231,7 +231,7 @@ export function TransactionsPage() {
       setDeletingTx(null)
       loadData()
     } catch (err: any) {
-      toast.error(err.message || 'Không thể xóa giao dịch')
+      throw err
     }
   }
 

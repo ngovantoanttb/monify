@@ -60,6 +60,7 @@ export function DailyWalletsPage() {
   const [walletName, setWalletName] = React.useState('')
   const [rate, setRate] = React.useState('4')
   const [initialAmount, setInitialAmount] = React.useState('')
+  const [balanceError, setBalanceError] = React.useState('')
   const [sourceAccountId, setSourceAccountId] = React.useState('')
   const [startDate, setStartDate] = React.useState(today)
   const [endDate, setEndDate] = React.useState('')
@@ -67,6 +68,7 @@ export function DailyWalletsPage() {
   const [flowWalletId, setFlowWalletId] = React.useState('')
   const [flowDate, setFlowDate] = React.useState(today)
   const [flowAmount, setFlowAmount] = React.useState('')
+  const [flowBalanceError, setFlowBalanceError] = React.useState('')
   const [isLoading, setIsLoading] = React.useState(true)
   const [isCreating, setIsCreating] = React.useState(false)
   const [isSavingFlow, setIsSavingFlow] = React.useState(false)
@@ -136,8 +138,8 @@ export function DailyWalletsPage() {
       toast.error('Nhập số tiền ban đầu và chọn ví nguồn.')
       return
     }
-    if (!startDate || !endDate || endDate < startDate || startDate > today) {
-      toast.error('Ngày bắt đầu không được ở tương lai và ngày kết thúc phải từ ngày bắt đầu trở đi.')
+    if (!startDate || startDate > today || (endDate && endDate < startDate)) {
+      toast.error('Ngày bắt đầu không được ở tương lai và ngày kết thúc (nếu có) phải từ ngày bắt đầu trở đi.')
       return
     }
     if (!Number.isFinite(parsedRate) || parsedRate < 0 || parsedRate > 1000) {
@@ -148,10 +150,11 @@ export function DailyWalletsPage() {
     if (sourceAccount) {
       const sourceBalance = calculateAccountBalance(sourceAccount.openingBalance, sourceAccount.id, transactions)
       if (amount > sourceBalance) {
-        toast.error(`Số dư ví nguồn "${sourceAccount.name}" chỉ còn ${formatCurrency(Math.max(0, sourceBalance))}, không đủ cho ${formatCurrency(amount)}.`)
+        setBalanceError(`Số dư ví nguồn "${sourceAccount.name}" chỉ còn ${formatCurrency(Math.max(0, sourceBalance))}, không đủ cho ${formatCurrency(amount)}.`)
         return
       }
     }
+    setBalanceError('')
     setIsCreating(true)
     try {
       const created = await savingsService.createDailyWallet(user.uid, { name: walletName.trim(), annualRatePercent: parsedRate, startDate, endDate, initialAmount: amount, sourceAccountId })
@@ -194,7 +197,7 @@ export function DailyWalletsPage() {
       return
     }
     const effectiveEndDate = selectedWallet.archived ? today : selectedWallet.endDate
-    if (flowDate > effectiveEndDate) {
+    if (effectiveEndDate && flowDate > effectiveEndDate) {
       toast.error(`Ngày giao dịch không được sau ngày ${selectedWallet.archived ? 'ngừng sử dụng' : 'kết thúc'} ${dateLabel(effectiveEndDate)}.`)
       return
     }
@@ -205,10 +208,11 @@ export function DailyWalletsPage() {
         transactions.filter((transaction) => transaction.date <= timestamp),
       )
       if (amount > balanceBeforeFlow) {
-        toast.error(`Số dư gốc trong mục này chỉ còn ${formatCurrency(Math.max(0, balanceBeforeFlow))}.`)
+        setFlowBalanceError(`Số dư gốc trong mục này chỉ còn ${formatCurrency(Math.max(0, balanceBeforeFlow))}.`)
         return
       }
     }
+    setFlowBalanceError('')
     setIsSavingFlow(true)
     try {
       await transactionsService.createTransaction(user.uid, {
@@ -223,7 +227,9 @@ export function DailyWalletsPage() {
       await loadData()
       toast.success(flowType === 'deposit' ? 'Đã ghi nhận nạp tiền và trừ số dư ví.' : 'Đã ghi nhận rút tiền và cộng vào ví.')
     } catch (error) {
-      toast.error(getDailyWalletErrorMessage(error, 'Không thể lưu giao dịch nạp/rút. Vui lòng thử lại.'))
+      const message = getDailyWalletErrorMessage(error, 'Không thể lưu giao dịch nạp/rút. Vui lòng thử lại.')
+      if (message.includes('Số dư ví nguồn')) setFlowBalanceError(message)
+      else toast.error(message)
     } finally {
       setIsSavingFlow(false)
     }
@@ -257,10 +263,10 @@ export function DailyWalletsPage() {
               <Label htmlFor="daily-wallet-rate">Lãi suất (%/năm)</Label>
               <Input id="daily-wallet-rate" type="number" inputMode="decimal" min={0} max={1000} step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required />
             </div>
-            <div className="space-y-1.5"><Label htmlFor="daily-wallet-initial-amount">Số tiền ban đầu</Label><MoneyInputFrame><Input id="daily-wallet-initial-amount" inputMode="numeric" value={initialAmount} onChange={(event) => setInitialAmount(formatMoneyInput(event.target.value))} placeholder="Ví dụ: 1.000.000" className="h-11 py-2" required /></MoneyInputFrame></div>
+            <div className="space-y-1.5"><Label htmlFor="daily-wallet-initial-amount">Số tiền ban đầu</Label><MoneyInputFrame><Input id="daily-wallet-initial-amount" inputMode="numeric" value={initialAmount} onChange={(event) => { setInitialAmount(formatMoneyInput(event.target.value)); setBalanceError('') }} placeholder="Ví dụ: 1.000.000" className="h-11 py-2" required /></MoneyInputFrame>{balanceError && <p role="alert" className="text-xs text-destructive">{balanceError}</p>}</div>
             <div className="space-y-1.5"><Label htmlFor="daily-wallet-source">Trừ từ ví</Label><select id="daily-wallet-source" value={sourceAccountId} onChange={(event) => setSourceAccountId(event.target.value)} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" required>{availableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({formatCurrency(calculateAccountBalance(account.openingBalance, account.id, transactions))})</option>)}</select></div>
             <div className="space-y-1.5"><Label htmlFor="daily-wallet-start-date">Ngày bắt đầu</Label><Input id="daily-wallet-start-date" type="date" max={today} value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></div>
-            <div className="space-y-1.5"><Label htmlFor="daily-wallet-end-date">Ngày kết thúc</Label><Input id="daily-wallet-end-date" type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} required /></div>
+            <div className="space-y-1.5"><Label htmlFor="daily-wallet-end-date">Ngày kết thúc (không bắt buộc)</Label><Input id="daily-wallet-end-date" type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} /></div>
             <Button type="submit" disabled={isCreating || !user?.uid || !availableAccounts.length} className="w-full sm:col-span-2 lg:col-span-3">
               {isCreating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Tạo mục
@@ -301,12 +307,13 @@ export function DailyWalletsPage() {
                 <Label htmlFor="flow-date">Ngày giao dịch</Label>
                 <Input id="flow-date" type="date" min={selectedWallet?.startDate} max={selectedWallet?.archived ? today : selectedWallet?.endDate || today} value={flowDate} onChange={(event) => setFlowDate(event.target.value)} required />
               </div>
-              <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1">
+              <div className="flex items-start gap-2 sm:col-span-2 lg:col-span-1">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <Label htmlFor="flow-amount">Số tiền</Label>
-                  <MoneyInputFrame><Input id="flow-amount" inputMode="numeric" value={flowAmount} onChange={(event) => setFlowAmount(formatMoneyInput(event.target.value))} placeholder="0" className="h-11 py-2" required /></MoneyInputFrame>
+                  <MoneyInputFrame><Input id="flow-amount" inputMode="numeric" value={flowAmount} onChange={(event) => { setFlowAmount(formatMoneyInput(event.target.value)); setFlowBalanceError('') }} placeholder="0" className="h-11 py-2" required /></MoneyInputFrame>
+                  {flowBalanceError && <p role="alert" className="text-xs text-destructive">{flowBalanceError}</p>}
                 </div>
-                <Button type="submit" disabled={isSavingFlow || !availableAccounts.length} className="h-11 px-5" aria-label="Lưu giao dịch nạp rút">
+                <Button type="submit" disabled={isSavingFlow || !availableAccounts.length} className="mt-[1.875rem] h-11 shrink-0 px-5" aria-label="Lưu giao dịch nạp rút">
                   {isSavingFlow ? <Loader2 className="h-4 w-4 animate-spin" /> : flowType === 'deposit' ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
                 </Button>
               </div>
@@ -345,8 +352,8 @@ export function DailyWalletsPage() {
               amount: transaction.amount,
             }))
             const accruedThrough = wallet.archived && wallet.closedDate
-              ? (wallet.closedDate < wallet.endDate ? wallet.closedDate : wallet.endDate)
-              : (wallet.endDate < today ? wallet.endDate : today)
+              ? (wallet.endDate && wallet.closedDate > wallet.endDate ? wallet.endDate : wallet.closedDate)
+              : (wallet.endDate && wallet.endDate < today ? wallet.endDate : today)
             const result = calculateDailyWalletYield({
               openingBalance: account?.openingBalance || 0,
               annualRatePercent: wallet.annualRatePercent,
@@ -354,7 +361,7 @@ export function DailyWalletsPage() {
               endDate: accruedThrough,
               transactions: yieldInput,
             })
-            const periodResult = accruedThrough < wallet.endDate
+            const periodResult = wallet.endDate && accruedThrough < wallet.endDate
               ? calculateDailyWalletYield({
                 openingBalance: account?.openingBalance || 0,
                 annualRatePercent: wallet.annualRatePercent,
@@ -374,7 +381,7 @@ export function DailyWalletsPage() {
                   <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <CardTitle className="truncate text-base">{wallet.name}</CardTitle>
-                      <p className="mt-1 text-xs text-muted-foreground">{wallet.annualRatePercent}%/năm · {dateLabel(wallet.startDate)} – {dateLabel(wallet.endDate)}{wallet.archived && wallet.closedDate ? ` · lãi tính đến ${dateLabel(accruedThrough)}` : ''} · ví theo dõi: {account?.name || 'không tìm thấy'}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{wallet.annualRatePercent}%/năm · {dateLabel(wallet.startDate)} – {wallet.endDate ? dateLabel(wallet.endDate) : 'Chưa xác định'}{wallet.archived && wallet.closedDate ? ` · lãi tính đến ${dateLabel(accruedThrough)}` : ''} · ví theo dõi: {account?.name || 'không tìm thấy'}</p>
                     </div>
                     <div className="grid min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:justify-end">
                       <span className={`col-span-2 justify-self-start whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium sm:col-span-1 sm:justify-self-auto ${wallet.archived ? 'bg-muted text-muted-foreground' : 'bg-emerald-500/10 text-emerald-600'}`}>{wallet.archived ? 'Đã lưu trữ' : 'Đang hoạt động'}</span>
@@ -392,7 +399,7 @@ export function DailyWalletsPage() {
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Lãi ước tính mỗi ngày</p><strong className="text-base text-amber-600">{formatCurrency(dailyInterestAmount)}</strong></div>
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Tổng nạp / rút</p><strong className="text-base">{formatCurrency(result.deposits)} / {formatCurrency(result.withdrawals)}</strong></div>
                       <div className="space-y-1"><p className="text-xs text-muted-foreground">Số dư ước tính hết hôm nay</p><strong className="text-base text-primary">{formatCurrency(result.endingBalance)}</strong></div>
-                      <div className="space-y-1"><p className="text-xs text-muted-foreground">Số dư ước tính cuối kỳ ({dateLabel(wallet.endDate)})</p><strong className="text-base text-primary">{formatCurrency(periodResult.endingBalance)}</strong></div>
+                      <div className="space-y-1"><p className="text-xs text-muted-foreground">Số dư ước tính cuối kỳ</p><strong className="text-base text-primary">{wallet.endDate ? formatCurrency(periodResult.endingBalance) : 'Chưa xác định'}</strong></div>
                     </div>
                   )}
                   <div>

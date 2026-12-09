@@ -81,6 +81,7 @@ export function TransactionDialog({
 
   const selectedType = watch('type')
   const [formattedAmount, setFormattedAmount] = React.useState('')
+  const [submitError, setSubmitError] = React.useState('')
 
   React.useEffect(() => {
     if (initialData) {
@@ -116,6 +117,7 @@ export function TransactionDialog({
   }
 
   const handleTypeSelect = (type: TransactionType) => {
+    setSubmitError('')
     setValue('type', type)
     if (type !== 'transfer') {
       const defaultCat = categories.find((c) => c.type === type)?.id || ''
@@ -124,8 +126,13 @@ export function TransactionDialog({
   }
 
   const handleFormSubmit = async (data: TransactionFormValues) => {
-    await onSubmit(data)
-    onClose()
+    setSubmitError('')
+    try {
+      await onSubmit(data)
+      onClose()
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Không thể lưu giao dịch. Vui lòng thử lại.')
+    }
   }
 
   const filteredCategories = categories.filter((c) => c.type === selectedType)
@@ -185,6 +192,7 @@ export function TransactionDialog({
             />
           </MoneyInputFrame>
           {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
+          {submitError && <p role="alert" className="text-xs text-destructive">{submitError}</p>}
         </div>
 
         {/* Danh mục (chỉ hiện khi Thu hoặc Chi) */}
@@ -212,6 +220,7 @@ export function TransactionDialog({
           <Label htmlFor="tx-account">{selectedType === 'transfer' ? 'Từ ví *' : 'Ví thanh toán *'}</Label>
           <select
             id="tx-account"
+            onFocus={() => setSubmitError('')}
             className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
             {...register('accountId')}
           >
@@ -232,6 +241,7 @@ export function TransactionDialog({
             <Label htmlFor="tx-to-account">Đến ví *</Label>
             <select
               id="tx-to-account"
+              onFocus={() => setSubmitError('')}
               className="block h-11 w-full min-w-0 max-w-full box-border rounded-lg border border-input bg-background px-3 py-2 text-base touch-target"
               {...register('toAccountId')}
             >

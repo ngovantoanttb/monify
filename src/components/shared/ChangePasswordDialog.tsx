@@ -178,7 +178,7 @@ export function ChangePasswordDialog({ isOpen, onClose }: ChangePasswordDialogPr
               variant="outline"
               onClick={handleClose}
               disabled={isLoading}
-              className="h-10 px-6 rounded-lg bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm border-transparent transition-all active:scale-95"
+              className="h-10 px-6 rounded-lg bg-white hover:bg-slate-100 text-slate-900 hover:text-slate-900 font-semibold text-sm border-transparent transition-all active:scale-95"
             >
               Đóng
             </Button>

@@ -97,9 +97,11 @@ export const savingsService = {
         })
       })
 
-      const through = wallet.archived && wallet.closedDate && wallet.closedDate < completedThrough
-        ? wallet.closedDate
-        : wallet.endDate < completedThrough ? wallet.endDate : completedThrough
+      let through = completedThrough
+      if (wallet.endDate && wallet.endDate < through) through = wallet.endDate
+      if (wallet.archived && wallet.closedDate && wallet.closedDate < through) {
+        through = wallet.closedDate
+      }
       if (through < wallet.startDate) continue
 
       const accrued = calculateDailyWalletYield({

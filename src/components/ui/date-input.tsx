@@ -18,7 +18,8 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
         onChange={onChange}
         placeholder="dd/mm/yyyy"
         className={cn(
-          'block h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 pr-10 text-base text-foreground appearance-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
+          'block h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground appearance-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
+          value ? 'pr-16 sm:pr-20' : 'pr-10',
           className
         )}
         {...props}

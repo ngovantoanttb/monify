@@ -205,4 +205,49 @@ describe('savings plan account synchronization', () => {
     expect(payoutTransactions.length).toBe(interestPayout === 'monthly_cash' ? 2 : 0)
     expect(calculateAccountBalance(0, 'savings', transactions)).toBe(0)
   })
+
+  it('records interest through yesterday for an open-ended wallet with a past start date', async () => {
+    const userData = (state.database.financial as Record<string, unknown>).user_1 as Record<string, unknown>
+    userData.dailyWallets = {
+      wallet_1: {
+        name: 'Túi Thần Tài',
+        accountId: 'wallet_account',
+        annualRatePercent: 36.5,
+        startDate: '2026-01-01',
+        endDate: '',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    }
+    userData.accounts = {
+      wallet_account: {
+        name: 'Túi Thần Tài',
+        type: 'savings',
+        openingBalance: 0,
+        managedBy: 'dailyWallet',
+      },
+    }
+    userData.transactions = {
+      initial_deposit: {
+        type: 'transfer',
+        amount: 1_000_000,
+        date: new Date('2026-01-01T10:00:00+07:00').getTime(),
+        accountId: 'source',
+        toAccountId: 'wallet_account',
+      },
+    }
+
+    await savingsService.ensureDailyWalletInterestRecorded('user_1', '2026-01-04')
+
+    const transactions = Object.entries(userData.transactions as Record<string, Record<string, unknown>>)
+      .map(([id, value]) => ({ id, ...value })) as Transaction[]
+    const interestTransactions = transactions.filter((transaction) => transaction.kind === 'daily_wallet_interest')
+
+    expect(interestTransactions.map((transaction) => transaction.id).sort()).toEqual([
+      'dailyWalletInterest_wallet_1_2026-01-01',
+      'dailyWalletInterest_wallet_1_2026-01-02',
+      'dailyWalletInterest_wallet_1_2026-01-03',
+    ])
+    expect(calculateAccountBalance(0, 'wallet_account', transactions)).toBe(1_003_003)
+  })
 })

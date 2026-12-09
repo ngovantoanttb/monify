@@ -111,7 +111,7 @@ textarea {
 }
 
 /* Icon-only buttons keep their surface transparent on hover. */
-button[aria-label]:has(> svg:only-child):hover {
+button[aria-label]:not([data-hover-background]):has(> svg:only-child):hover {
   background-color: transparent !important;
 }
 
@@ -224,4 +224,21 @@ button:focus-visible,
 .dark input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
 .dark input[type="month"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
+}
+
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"] {
+  position: relative;
+  padding-left: 3rem !important;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  margin: 0;
+  transform: translateY(-50%);
 }

@@ -1,10 +1,8 @@
 import { database } from '@/lib/firebase/client'
 import { ref, get, set, update, remove, push } from 'firebase/database'
 import type { Category } from '@shared/types'
-import { DEFAULT_SYSTEM_CATEGORIES } from '@shared/constants'
 import type { CategoryFormValues } from '../schemas/categorySchema'
 import { withTimeout } from '@/lib/firebase/timeout'
-import { toSlug } from '@/lib/slug'
 
 export const categoriesService = {
   /**
@@ -13,31 +11,7 @@ export const categoriesService = {
   async getCategories(uid: string): Promise<Category[]> {
     const snap = await withTimeout(get(ref(database, `financial/${uid}/categories`)), null, 3000)
     if (!snap || !snap.exists()) {
-      // Khởi tạo các danh mục mặc định nếu người dùng chưa có
-      try {
-        const now = Date.now()
-        const initUpdates: Record<string, unknown> = {}
-        const list: Category[] = []
-        DEFAULT_SYSTEM_CATEGORIES.forEach((cat) => {
-          const catId = toSlug(cat.name)
-          const catData = {
-            name: cat.name,
-            type: cat.type,
-            icon: cat.icon,
-            color: cat.color,
-            isDefault: true,
-            createdAt: now,
-            updatedAt: now,
-          }
-          initUpdates[`categories/${catId}`] = catData
-          list.push({ id: catId, ...catData })
-        })
-
-        await update(ref(database, `financial/${uid}`), initUpdates)
-        return list
-      } catch {
-        return []
-      }
+      return []
     }
 
     const list: Category[] = []

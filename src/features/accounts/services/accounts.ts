@@ -1,10 +1,8 @@
 import { database } from '@/lib/firebase/client'
 import { ref, get, set, update, remove, push } from 'firebase/database'
 import type { Account } from '@shared/types'
-import { DEFAULT_ACCOUNTS } from '@shared/constants'
 import type { AccountFormValues } from '../schemas/accountSchema'
 import { withTimeout } from '@/lib/firebase/timeout'
-import { toSlug } from '@/lib/slug'
 
 export const accountsService = {
   /**
@@ -13,29 +11,7 @@ export const accountsService = {
   async getAccounts(uid: string): Promise<Account[]> {
     const snap = await withTimeout(get(ref(database, `financial/${uid}/accounts`)), null, 3000)
     if (!snap || !snap.exists()) {
-      // Khởi tạo các ví mặc định nếu người dùng chưa có ví nào
-      try {
-        const now = Date.now()
-        const initUpdates: Record<string, unknown> = {}
-        const list: Account[] = []
-        DEFAULT_ACCOUNTS.forEach((acc) => {
-          const accId = toSlug(acc.name)
-          const accData = {
-            name: acc.name,
-            type: acc.type,
-            openingBalance: acc.openingBalance,
-            note: '',
-            createdAt: now,
-            updatedAt: now,
-          }
-          initUpdates[`accounts/${accId}`] = accData
-          list.push({ id: accId, ...accData })
-        })
-        await update(ref(database, `financial/${uid}`), initUpdates)
-        return list
-      } catch {
-        return []
-      }
+      return []
     }
 
     const list: Account[] = []

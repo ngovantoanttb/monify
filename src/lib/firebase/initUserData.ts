@@ -39,6 +39,7 @@ export async function ensureUserDataInitialized(
 
   try {
     const snap = await get(userRef)
+    const isNewUser = !snap.exists()
 
     // Bước 1: Ghi hồ sơ users/$uid nếu chưa tồn tại (Đăng ký mới)
     if (!snap.exists()) {
@@ -92,7 +93,7 @@ export async function ensureUserDataInitialized(
     const accountsRef = ref(database, `financial/${uid}/accounts`)
     const accountsSnap = await get(accountsRef).catch(() => null)
 
-    if (!accountsSnap || !accountsSnap.exists()) {
+    if (isNewUser && (!accountsSnap || !accountsSnap.exists())) {
       const financialUpdates: Record<string, unknown> = {}
 
       // Tạo 4 ví mặc định

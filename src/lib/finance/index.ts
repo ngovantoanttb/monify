@@ -286,14 +286,6 @@ export function isDebtTransaction(
 
 export type DebtCashFlowKind = 'borrowed' | 'lent' | 'repaid' | 'collected' | 'other'
 
-export const DEBT_CASH_FLOW_LABELS: Record<DebtCashFlowKind, string> = {
-  borrowed: 'Vay nhận',
-  lent: 'Cho vay',
-  repaid: 'Đã trả nợ',
-  collected: 'Thu hồi cho vay',
-  other: 'Công nợ khác',
-}
-
 export const DEBT_TRANSACTION_LABELS: Record<DebtCashFlowKind, string> = {
   borrowed: 'Vay',
   lent: 'Cho vay',
@@ -301,6 +293,8 @@ export const DEBT_TRANSACTION_LABELS: Record<DebtCashFlowKind, string> = {
   collected: 'Thu hồi',
   other: 'Công nợ',
 }
+
+export const DEBT_CASH_FLOW_LABELS = DEBT_TRANSACTION_LABELS
 
 export interface DebtCashFlowTotal {
   amount: number

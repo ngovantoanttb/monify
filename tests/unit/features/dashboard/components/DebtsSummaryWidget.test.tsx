@@ -92,7 +92,7 @@ describe('DebtsSummaryWidget Component Test', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Thống kê Công nợ (Vay & Trả)')).toBeInTheDocument()
+    expect(screen.getByText('Thống kê Công nợ')).toBeInTheDocument()
     expect(screen.getByText('40% đã trả')).toBeInTheDocument()
     expect(screen.getByText('42% đã thu')).toBeInTheDocument()
     expect(screen.getByText(/10\.000\.000/)).toBeInTheDocument() // tổng đã vay

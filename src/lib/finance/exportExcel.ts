@@ -530,7 +530,7 @@ export function exportFinancialReportToXlsx(
     })
   }
   addSectionTitle('DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)')
-  for (const kind of ['lent', 'repaid', 'collected', 'borrowed', 'other'] as const) {
+  for (const kind of ['borrowed', 'repaid', 'lent', 'collected', 'other'] as const) {
     const total = debtCashFlows[kind]
     s1Rows.push({
       height: 22,

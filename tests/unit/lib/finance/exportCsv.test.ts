@@ -269,13 +269,22 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     expect(csv).toContain('"Tổng số dư hiện tại",51000150,"2 ví"')
     expect(csv).not.toContain('"Tổng chuyển ví"')
     expect(csv).toContain('"Cho vay",500,"1 giao dịch"')
-    expect(csv).toContain('"Đã trả nợ",200,"1 giao dịch"')
-    expect(csv).toContain('"Thu hồi cho vay",250,"1 giao dịch"')
-    expect(csv).toContain('"Vay nhận",400,"1 giao dịch"')
+    expect(csv).toContain('"Trả nợ",200,"1 giao dịch"')
+    expect(csv).toContain('"Thu hồi",250,"1 giao dịch"')
+    expect(csv).toContain('"Vay",400,"1 giao dịch"')
     expect(csv).toContain('"Công nợ","Cho vay",500')
     expect(csv).toContain('"Công nợ","Trả nợ",200')
     expect(csv).toContain('"Công nợ","Thu hồi",250')
     expect(csv).toContain('"Công nợ","Vay",400')
+    expect(csv.indexOf('"Vay",400,"1 giao dịch"')).toBeLessThan(
+      csv.indexOf('"Trả nợ",200,"1 giao dịch"')
+    )
+    expect(csv.indexOf('"Trả nợ",200,"1 giao dịch"')).toBeLessThan(
+      csv.indexOf('"Cho vay",500,"1 giao dịch"')
+    )
+    expect(csv.indexOf('"Cho vay",500,"1 giao dịch"')).toBeLessThan(
+      csv.indexOf('"Thu hồi",250,"1 giao dịch"')
+    )
   })
 
   it('bao phủ nhánh trống, chưa phân loại, fallback, chuyển ví, ngân sách, mục tiêu và công nợ', () => {

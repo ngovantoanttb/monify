@@ -541,10 +541,10 @@ export function ReportsPage() {
           </h3>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
             {([
-              ['lent', DEBT_CASH_FLOW_LABELS.lent],
-              ['repaid', DEBT_CASH_FLOW_LABELS.repaid],
-              ['collected', DEBT_CASH_FLOW_LABELS.collected],
               ['borrowed', DEBT_CASH_FLOW_LABELS.borrowed],
+              ['repaid', DEBT_CASH_FLOW_LABELS.repaid],
+              ['lent', DEBT_CASH_FLOW_LABELS.lent],
+              ['collected', DEBT_CASH_FLOW_LABELS.collected],
             ] as const).map(([kind, label]) => (
               <Card key={kind} className="p-4 space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{label}</span>

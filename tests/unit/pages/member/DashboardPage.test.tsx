@@ -63,7 +63,9 @@ vi.mock('@/features/budgets/services/budgets', () => ({
 
 vi.mock('@/features/savings/services/savings', () => ({
   savingsService: {
+    syncBeforePageLoad: vi.fn().mockResolvedValue({ ok: true, warnings: [] }),
     getDailyWallets: vi.fn().mockResolvedValue([]),
+    getPlans: vi.fn().mockResolvedValue([]),
     ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
     ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
   },

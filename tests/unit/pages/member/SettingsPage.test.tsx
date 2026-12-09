@@ -141,13 +141,26 @@ describe('SettingsPage Component Test', () => {
     const confirmDeleteBtn = screen.getByRole('button', { name: /Xác nhận xóa vĩnh viễn/i })
     expect(confirmDeleteBtn).toBeDisabled()
 
-    // Nhập đúng 'XÓA DỮ LIỆU' -> Nút kích hoạt và gọi remove
+    // Nhập đúng 'XÓA DỮ LIỆU' -> Nút kích hoạt và xóa từng nhánh bằng update
     fireEvent.change(confirmInput, { target: { value: 'XÓA DỮ LIỆU' } })
     expect(confirmDeleteBtn).not.toBeDisabled()
     fireEvent.click(confirmDeleteBtn)
 
     await waitFor(() => {
-      expect(firebaseDatabase.remove).toHaveBeenCalled()
+      expect(firebaseDatabase.update).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({
+          accounts: null,
+          transactions: null,
+          budgets: null,
+          goals: null,
+          debts: null,
+          debtHistories: null,
+          savingsPlans: null,
+          dailyWallets: null,
+        })
+      )
+      expect(firebaseDatabase.remove).not.toHaveBeenCalled()
     })
   })
 

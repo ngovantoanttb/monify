@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { MonthSelector } from '@/features/dashboard/components/MonthSelector'
 import { useViewPeriodStore } from '@/stores/viewPeriod'
 
 describe('MonthSelector Component Test', () => {
   it('hiển thị nút chọn tháng với tháng và năm hiện tại', () => {
     useViewPeriodStore.setState({ year: 2026, month: 11 })
-    render(<MonthSelector />)
+    render(
+      <MemoryRouter>
+        <MonthSelector />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText('Tháng 11/2026')).toBeInTheDocument()
   })
@@ -16,7 +21,11 @@ describe('MonthSelector Component Test', () => {
     const user = userEvent.setup()
     useViewPeriodStore.setState({ year: 2026, month: 11 })
 
-    render(<MonthSelector />)
+    render(
+      <MemoryRouter>
+        <MonthSelector />
+      </MemoryRouter>
+    )
 
     const selectorBtn = screen.getByRole('button', { name: /chọn kỳ tháng xem/i })
     await user.click(selectorBtn)

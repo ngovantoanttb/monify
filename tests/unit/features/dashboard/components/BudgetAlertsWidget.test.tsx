@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { BudgetAlertsWidget, type BudgetAlertItem } from '@/features/dashboard/components/BudgetAlertsWidget'
 
 describe('BudgetAlertsWidget Component Test', () => {
@@ -28,7 +29,11 @@ describe('BudgetAlertsWidget Component Test', () => {
       },
     ]
 
-    render(<BudgetAlertsWidget alerts={alerts} />)
+    render(
+      <MemoryRouter>
+        <BudgetAlertsWidget alerts={alerts} />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText('Cảnh báo hạn mức ngân sách')).toBeInTheDocument()
     expect(screen.getByText('Ăn uống')).toBeInTheDocument()

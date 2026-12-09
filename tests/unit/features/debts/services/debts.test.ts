@@ -346,6 +346,39 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     expect(settle.debt.paidAmount).toBe(10_000_000)
   })
 
+  it('phân loại lãi thu hồi cho vay vào danh mục lãi cho vay', async () => {
+    mockDb.financial.user_1.debts.debt_lent_interest = {
+      kind: 'lent',
+      personName: 'Bạn Tuấn',
+      content: 'Cho vay có lãi',
+      principal: 10_000_000,
+      paidAmount: 0,
+      createdAt: 1000,
+      updatedAt: 1000,
+      interest: {
+        type: 'simple',
+        rate: 120_000,
+        rateUnit: 'percent_year',
+        dayCountBasis: 365,
+        startDate: '2026-01-01',
+      },
+    }
+
+    const result = await debtsService.executeDebtCashflow({
+      uid: 'user_1',
+      debtId: 'debt_lent_interest',
+      accountId: 'acc_cash',
+      amount: 1_000_000,
+      mode: 'payment',
+      paymentDate: '2026-04-01',
+    })
+
+    const interestTx = mockDb.financial.user_1.transactions[result.interestTransactionId!]
+    expect(interestTx.type).toBe('income')
+    expect(interestTx.categoryId).toBe('cat_sys_debt_interest_income')
+    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_income.type).toBe('income')
+  })
+
   it('2 & 11. Tất toán nợ phải trả (trả nợ toàn bộ): đưa công nợ về 0 và kiểm tra số dư ví sau tất toán', async () => {
     const result = await debtsService.executeDebtCashflow({
       uid: 'user_1',

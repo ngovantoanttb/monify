@@ -48,6 +48,25 @@ const inFlightCashflowRequests = new Map<string, Promise<DebtCashflowResult>>()
 const inFlightCreateRequests = new Map<string, Promise<Debt>>()
 
 const PAYMENT_HISTORY_TYPES = new Set<DebtHistoryType>(['repay', 'collect', 'settle_repay', 'settle_collect'])
+const DEBT_INTEREST_CATEGORIES = {
+  expense: {
+    id: 'cat_sys_debt_interest_expense',
+    name: 'Lãi vay',
+    type: 'expense',
+    icon: 'TrendingDown',
+    color: '#EF4444',
+  },
+  income: {
+    id: 'cat_sys_debt_interest_income',
+    name: 'Lãi cho vay',
+    type: 'income',
+    icon: 'TrendingUp',
+    color: '#16A34A',
+  },
+} as const
+const DEBT_INTEREST_CATEGORY_IDS: Set<string> = new Set(
+  Object.values(DEBT_INTEREST_CATEGORIES).map((category) => category.id)
+)
 
 function assertDueDateIsNotBeforeToday(dueDate?: number | null): void {
   if (!dueDate) return
@@ -423,7 +442,12 @@ export const debtsService = {
           const preferredCatId = isBorrowed ? 'cat_13' : 'cat_8'
           let categoryId = preferredCatId
           if (categoriesObj[preferredCatId]?.type !== txType) {
-            const matched = Object.entries(categoriesObj).find(([, c]) => c && c.type === txType)
+            const matched = Object.entries(categoriesObj).find(
+              ([id, category]) =>
+                !DEBT_INTEREST_CATEGORY_IDS.has(id) &&
+                category &&
+                category.type === txType
+            )
             if (matched) {
               categoryId = matched[0]
             }
@@ -846,12 +870,20 @@ export const debtsService = {
         const preferredCatId = isBorrowed ? 'cat_8' : 'cat_13'
         let categoryId = preferredCatId
         if (categoriesObj[preferredCatId]?.type !== txType) {
-          const matched = Object.entries(categoriesObj).find(([, c]) => c && c.type === txType)
+          const matched = Object.entries(categoriesObj).find(
+            ([id, category]) =>
+              !DEBT_INTEREST_CATEGORY_IDS.has(id) &&
+              category &&
+              category.type === txType
+          )
           if (matched) {
             categoryId = matched[0]
           }
         }
-        const interestCategoryId = categoryId
+        const interestCategory = isBorrowed
+          ? DEBT_INTEREST_CATEGORIES.expense
+          : DEBT_INTEREST_CATEGORIES.income
+        const interestCategoryId = interestCategory.id
 
         const principalAfter = before.principal - allocation.principal
         const interestDueAfter = before.interest - allocation.interest
@@ -885,6 +917,22 @@ export const debtsService = {
         const interestAmount = allocation.interest + allocation.penalty
         const transactionDate = vnDateToTimestampNoon(effectivePaymentDate)
         const now = Date.now()
+        const nextCategories = { ...categoriesObj }
+        if (interestAmount > 0) {
+          for (const category of Object.values(DEBT_INTEREST_CATEGORIES)) {
+            if (!nextCategories[category.id]) {
+              nextCategories[category.id] = {
+                name: category.name,
+                type: category.type,
+                icon: category.icon,
+                color: category.color,
+                isDefault: true,
+                createdAt: now,
+                updatedAt: now,
+              }
+            }
+          }
+        }
 
         const newTransactions: Record<string, unknown> = {}
         if (principalAmount > 0) {
@@ -967,6 +1015,7 @@ export const debtsService = {
 
         const nextFinancialData = {
           ...currentData,
+          categories: nextCategories,
           transactions: {
             ...transactionsObj,
             ...newTransactions,

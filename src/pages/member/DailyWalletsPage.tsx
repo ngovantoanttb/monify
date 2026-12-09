@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { useSearchParams } from 'react-router-dom'
 
 type FlowType = 'deposit' | 'withdrawal'
+type WalletStatusTab = 'active' | 'archived'
 
 function formatMoneyInput(value: string): string {
   const amount = parseVndInput(value)
@@ -57,6 +58,7 @@ export function DailyWalletsPage() {
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedWalletId, setSelectedWalletId] = React.useState('')
+  const [walletStatusTab, setWalletStatusTab] = React.useState<WalletStatusTab>('active')
   const [walletName, setWalletName] = React.useState('')
   const [rate, setRate] = React.useState('4')
   const [initialAmount, setInitialAmount] = React.useState('')
@@ -77,7 +79,10 @@ export function DailyWalletsPage() {
   const walletsPageSize = 5
   const searchQuery = searchParams.get('q') || ''
   const walletsPage = Math.max(1, Number(searchParams.get('page')) || 1)
+  const activeWalletCount = wallets.filter((wallet) => !wallet.archived).length
+  const archivedWalletCount = wallets.filter((wallet) => wallet.archived).length
   const filteredWallets = wallets.filter((wallet) => {
+    if ((walletStatusTab === 'archived') !== Boolean(wallet.archived)) return false
     const accountName = accounts.find((account) => account.id === wallet.accountId)?.name || ''
     const query = searchQuery.trim().toLocaleLowerCase('vi')
     return !query || `${wallet.name} ${accountName}`.toLocaleLowerCase('vi').includes(query)
@@ -329,7 +334,7 @@ export function DailyWalletsPage() {
       ) : (
         <section className="space-y-3" aria-label="Các mục Túi Thần Tài">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-semibold">Các mục đã lưu ({filteredWallets.length})</h2>
+            <h2 className="text-lg font-semibold">Túi Thần Tài</h2>
             <Input
               type="search"
               aria-label="Tìm Túi Thần Tài"
@@ -339,7 +344,27 @@ export function DailyWalletsPage() {
               className="sm:max-w-xs"
             />
           </div>
-          {filteredWallets.length === 0 && <p className="rounded-lg border border-border/60 p-4 text-sm text-muted-foreground">Không tìm thấy túi phù hợp với “{searchQuery}”.</p>}
+          <div role="tablist" aria-label="Trạng thái túi Thần Tài" className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={walletStatusTab === 'active'}
+              onClick={() => { setWalletStatusTab('active'); updateWalletQuery(searchQuery, 1) }}
+              className={`rounded-full px-5 py-3 text-xs font-medium transition-colors ${walletStatusTab === 'active' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-card text-muted-foreground hover:text-foreground'}`}
+            >
+              Đang hoạt động <span className="ml-1 text-xs">{activeWalletCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={walletStatusTab === 'archived'}
+              onClick={() => { setWalletStatusTab('archived'); updateWalletQuery(searchQuery, 1) }}
+              className={`rounded-full px-5 py-3 text-xs font-medium transition-colors ${walletStatusTab === 'archived' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-card text-muted-foreground hover:text-foreground'}`}
+            >
+              Đã lưu trữ <span className="ml-1 text-xs">{archivedWalletCount}</span>
+            </button>
+          </div>
+          {filteredWallets.length === 0 && <p className="rounded-lg border border-border/60 p-4 text-sm text-muted-foreground text-center">{searchQuery.trim() ? `Không tìm thấy túi phù hợp với “${searchQuery}”.` : 'Không có túi Thần Tài nào.'}</p>}
           {visibleWallets.map((wallet) => {
             const account = accounts.find((item) => item.id === wallet.accountId)
             const history = transactions

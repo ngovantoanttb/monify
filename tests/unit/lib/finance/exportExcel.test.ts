@@ -152,6 +152,88 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(sheet2).toContain('TỔNG CỘNG')
   })
 
+  it('hiển thị tên giao dịch tiết kiệm nhưng không gộp vào cơ cấu danh mục', () => {
+    const date = new Date('2026-12-01T10:00:00Z').getTime()
+    const savingsTransactions: Transaction[] = [
+      { id: 'savings-tax', type: 'expense', amount: 5000, date, accountId: 'acc_wallet', kind: 'savings_tax', createdAt: 1, updatedAt: 1 },
+      { id: 'savings-fee', type: 'expense', amount: 2000, date, accountId: 'acc_wallet', kind: 'savings_fee', createdAt: 1, updatedAt: 1 },
+    ]
+    const interestTransactions: Transaction[] = [
+      { id: 'daily-interest', type: 'income', amount: 1000, date, accountId: 'acc_wallet', kind: 'daily_wallet_interest', createdAt: 1, updatedAt: 1 },
+      { id: 'savings-interest', type: 'income', amount: 50000, date, accountId: 'acc_wallet', kind: 'savings_interest', createdAt: 1, updatedAt: 1 },
+    ]
+    const files = readZipEntries(exportFinancialReportToXlsx(savingsTransactions, [], accounts, {
+      receivedInterest: { dailyWallet: 1000, savingsPlan: 50000 },
+      interestTransactions,
+    }))
+    const sheet1 = files['xl/worksheets/sheet1.xml']!
+
+    expect(sheet1).toContain('Danh mục / Tên giao dịch')
+    expect(sheet1).toContain('Lãi Túi Thần Tài')
+    expect(sheet1).toContain('Lãi tiết kiệm')
+    expect(sheet1).toContain('Thuế lãi tiết kiệm')
+    expect(sheet1).toContain('Phí tất toán tiết kiệm')
+    expect(sheet1).toContain('LÃI NHẬN TRONG KỲ')
+    expect(sheet1).toContain('Túi Thần Tài')
+    expect(sheet1).toContain('Gửi tiết kiệm')
+    expect(sheet1).not.toContain('Chưa phân loại')
+  })
+
+  it('xuất lãi gửi tiết kiệm bằng 0 khi kỳ báo cáo chưa nhận lãi', () => {
+    const files = readZipEntries(exportFinancialReportToXlsx([], [], accounts, {
+      receivedInterest: { dailyWallet: 0, savingsPlan: 0 },
+    }))
+    const summaryRows = files['xl/worksheets/sheet1.xml']!.split('<row')
+    const savingsInterestRow = summaryRows.find((row) => row.includes('Gửi tiết kiệm'))
+
+    expect(savingsInterestRow).toContain('<v>0</v>')
+  })
+
+  it('hiển thị và sắp xếp giờ công nợ theo thời điểm thực hiện trong Excel', () => {
+    const debtLater = new Date(2026, 11, 9, 16, 59).getTime()
+    const ordinary = new Date(2026, 11, 9, 16, 57).getTime()
+    const debtEarlier = new Date(2026, 11, 9, 16, 55).getTime()
+    const files = readZipEntries(exportFinancialReportToXlsx([
+      {
+        id: 'debt-later',
+        type: 'income',
+        amount: 100,
+        date: new Date(2026, 11, 9, 12).getTime(),
+        accountId: 'acc_wallet',
+        note: '[Thu hồi nợ] A',
+        createdAt: debtLater,
+        updatedAt: debtLater,
+      },
+      {
+        id: 'ordinary',
+        type: 'expense',
+        amount: 100,
+        date: ordinary,
+        accountId: 'acc_wallet',
+        createdAt: ordinary,
+        updatedAt: ordinary,
+      },
+      {
+        id: 'debt-earlier',
+        type: 'expense',
+        amount: 100,
+        date: new Date(2026, 11, 9, 12).getTime(),
+        accountId: 'acc_wallet',
+        note: '[Vay tiền] A',
+        createdAt: debtEarlier,
+        updatedAt: debtEarlier,
+      },
+    ], [], accounts))
+    const detailRows = files['xl/worksheets/sheet2.xml']!.split('<row')
+    const laterRowIndex = detailRows.findIndex((row) => row.includes('debt-later'))
+    const ordinaryRowIndex = detailRows.findIndex((row) => row.includes('ordinary'))
+    const earlierRowIndex = detailRows.findIndex((row) => row.includes('debt-earlier'))
+
+    expect(laterRowIndex).toBeLessThan(ordinaryRowIndex)
+    expect(ordinaryRowIndex).toBeLessThan(earlierRowIndex)
+    expect(detailRows[laterRowIndex]).toContain('16:59')
+  })
+
   it('tách số liệu công nợ khỏi tổng thu chi và phân loại giao dịch trong Excel', () => {
     const date = new Date('2026-12-01T10:00:00Z').getTime()
     const debtTransactions: Transaction[] = [
@@ -176,10 +258,12 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(getSummaryRow('Đã trả nợ')).toContain('<v>200</v>')
     expect(getSummaryRow('Thu hồi cho vay')).toContain('<v>250</v>')
     expect(getSummaryRow('Vay nhận')).toContain('<v>400</v>')
+    expect(sheet1).toContain('Thu hồi cho vay')
+    expect(sheet2.match(/<t xml:space="preserve">Công nợ<\/t>/g)).toHaveLength(4)
     expect(sheet2).toContain('Cho vay')
     expect(sheet2).toContain('Trả nợ')
-    expect(sheet2).toContain('Thu hồi cho vay')
-    expect(sheet2).toContain('Vay nhận')
+    expect(sheet2).toContain('Thu hồi')
+    expect(sheet2).toContain('Vay')
   })
 
   it('bao phủ nhánh trống, không phân loại, fallback, chuyển ví, ngân sách, mục tiêu, công nợ và escape XML', () => {
@@ -248,13 +332,13 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
 
   it('bao phủ không có chi/thu, tổng 0, netSavings dương/âm/bằng 0 và số không hữu hạn', () => {
     const empty = exportFinancialReportToXlsx([], categories, accounts)
-    expect(readZipEntries(empty)['xl/worksheets/sheet1.xml']!).toContain('Không có khoản chi nào trong kỳ')
+    expect(readZipEntries(empty)['xl/worksheets/sheet1.xml']!).toContain('Không có khoản chi theo danh mục nào trong kỳ')
     expect(readZipEntries(empty)['xl/worksheets/sheet1.xml']!).toContain('Không có giao dịch nào trong kỳ')
 
     const date = new Date('2026-12-01T10:00:00Z').getTime()
     const zeroExpense: Transaction[] = [{ id: 'z', type: 'expense', amount: 0, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 }]
     const zeroSheet = readZipEntries(exportFinancialReportToXlsx(zeroExpense, categories, accounts))['xl/worksheets/sheet1.xml']!
-    expect(zeroSheet).not.toContain('Không có khoản chi nào trong kỳ')
+    expect(zeroSheet).not.toContain('Không có khoản chi theo danh mục nào trong kỳ')
 
     const netZero: Transaction[] = [
       { id: 'i', type: 'income', amount: 1000, date, accountId: 'acc_wallet', createdAt: 1, updatedAt: 1 },

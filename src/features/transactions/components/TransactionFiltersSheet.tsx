@@ -3,8 +3,8 @@ import { BottomSheet } from '@/components/shared/BottomSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { Account, Category, TransactionType } from '@shared/types'
 import type { TransactionFilter } from '@/types'
+import type { Account, Category } from '@shared/types'
 
 interface TransactionFiltersSheetProps {
   isOpen: boolean
@@ -222,16 +222,17 @@ export function TransactionFiltersSheet({
         <div className="space-y-2.5">
           <Label className="text-sm font-semibold">Loại giao dịch</Label>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-xs">
-            {[
+            {([
               { label: 'Tất cả', val: undefined },
               { label: 'Chi tiêu', val: 'expense' },
               { label: 'Thu nhập', val: 'income' },
               { label: 'Chuyển ví', val: 'transfer' },
-            ].map((item) => (
+              { label: 'Công nợ', val: 'debt' },
+            ] as { label: string; val: TransactionFilter['type'] }[]).map((item) => (
               <button
                 key={item.label}
                 type="button"
-                onClick={() => onApplyFilters({ type: item.val as TransactionType })}
+                onClick={() => onApplyFilters({ type: item.val })}
                 className={`py-2 px-1 text-center font-medium rounded-lg border transition-colors ${
                   filters.type === item.val
                     ? 'border-primary bg-primary/10 text-primary font-bold'

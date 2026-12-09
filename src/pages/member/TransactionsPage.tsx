@@ -4,7 +4,11 @@ import { transactionsService } from '@/features/transactions/services/transactio
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
 import { savingsService } from '@/features/savings/services/savings'
-import { isDebtTransaction, isSavingsOrDailyWalletTransaction, sortTransactionsNewestFirst } from '@/lib/finance'
+import {
+  isDebtTransaction,
+  isSavingsOrDailyWalletTransaction,
+  sortTransactionsByDisplayTimestampNewestFirst,
+} from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
 import { TransactionDialog } from '@/features/transactions/components/TransactionDialog'
 import { TransactionFiltersSheet } from '@/features/transactions/components/TransactionFiltersSheet'
@@ -304,7 +308,9 @@ export function TransactionsPage() {
 
   const filteredTransactions = React.useMemo(() => {
     let result = ledgerTransactions
-    if (filters.type) {
+    if (filters.type === 'debt') {
+      result = result.filter((t) => isDebtTransaction(t))
+    } else if (filters.type) {
       result = result.filter((t) => t.type === filters.type)
     }
     if (filters.accountId) {
@@ -323,7 +329,7 @@ export function TransactionsPage() {
     if (filters.endDate) {
       result = result.filter((t) => t.date <= filters.endDate!)
     }
-    return sortTransactionsNewestFirst(result)
+    return sortTransactionsByDisplayTimestampNewestFirst(result)
   }, [ledgerTransactions, filters])
 
   const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE))
@@ -422,7 +428,15 @@ export function TransactionsPage() {
           )}
           {filters.type && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground text-xs font-medium border border-border">
-              <span>{filters.type === 'expense' ? 'Chi tiêu' : filters.type === 'income' ? 'Thu nhập' : 'Chuyển ví'}</span>
+              <span>
+                {filters.type === 'debt'
+                  ? 'Công nợ'
+                  : filters.type === 'expense'
+                    ? 'Chi tiêu'
+                    : filters.type === 'income'
+                      ? 'Thu nhập'
+                      : 'Chuyển ví'}
+              </span>
               <button
                 type="button"
                 onClick={() => setFilters({ type: undefined })}

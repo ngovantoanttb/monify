@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { TransactionsPage } from '@/pages/member/TransactionsPage'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { savingsService } from '@/features/savings/services/savings'
+import { useTransactionFilterStore } from '@/stores/transactionFilter'
 
 const { txDate } = vi.hoisted(() => ({
   txDate: new Date().getTime(),
@@ -124,8 +125,8 @@ vi.mock('@/features/transactions/services/transactions', () => ({
         accountId: 'acc_1',
         categoryId: 'cat_8',
         note: '[Cho vay] Bạn A',
-        createdAt: 3,
-        updatedAt: 3,
+        createdAt: txDate - 30000,
+        updatedAt: txDate - 30000,
       },
       {
         id: 'tx_repay_debt_id',
@@ -135,9 +136,9 @@ vi.mock('@/features/transactions/services/transactions', () => ({
         accountId: 'acc_1',
         categoryId: 'cat_8',
         debtId: 'debt_1',
-        note: 'Trả phần gốc',
-        createdAt: 4,
-        updatedAt: 4,
+        note: '[Trả nợ] Bạn A - Trả phần gốc',
+        createdAt: txDate - 20000,
+        updatedAt: txDate - 20000,
       },
       {
         id: 'dailyWalletInterest_w1_2026-12-05',
@@ -260,6 +261,7 @@ vi.mock('@/features/savings/services/savings', () => ({
 describe('TransactionsPage transaction visibility tests', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useTransactionFilterStore.getState().resetFilters()
   })
 
   it('hiển thị lãi và nạp/rút Túi Thần Tài, Tiết kiệm; không tính chuyển tiền vào chi tiêu', async () => {
@@ -283,29 +285,32 @@ describe('TransactionsPage transaction visibility tests', () => {
     expect(screen.getByText('Bún bò')).toBeInTheDocument()
     expect(screen.getByText('Lương tháng 12')).toBeInTheDocument()
     expect(
-      screen.getByText('Bún bò').compareDocumentPosition(
-        screen.getByText('Gửi ban đầu vào kế hoạch Quỹ học phí')
-      ) & Node.DOCUMENT_POSITION_FOLLOWING
+      screen.getByText('Lương tháng 12').compareDocumentPosition(screen.getByText('Bún bò')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
 
-    // Không hiển thị giao dịch công nợ
-    expect(screen.queryByText('[Cho vay] Bạn A')).not.toBeInTheDocument()
-    expect(screen.queryByText('Trả phần gốc')).not.toBeInTheDocument()
+    // Giao dịch công nợ hiển thị tên theo đúng loại nghiệp vụ, không lấy tên danh mục tùy ý.
+    expect(screen.getByRole('heading', { name: 'Cho vay' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Trả nợ' })).toBeInTheDocument()
+    expect(screen.getByText('[Cho vay] Bạn A')).toBeInTheDocument()
+    expect(screen.getByText('[Trả nợ] Bạn A - Trả phần gốc')).toBeInTheDocument()
     expect(screen.queryByText('Chi phí khác')).not.toBeInTheDocument()
 
     // Tiền lãi và các khoản nạp/rút của hai loại ví đều hiển thị.
-    expect(screen.getAllByText(/Lãi Túi Thần Tài/)).toHaveLength(2)
+    expect(screen.getAllByRole('heading', { name: 'Lãi Túi Thần Tài' })).toHaveLength(2)
     expect(screen.getByText(/Nạp ban đầu vào Quỹ khẩn cấp/)).toBeInTheDocument()
     expect(screen.getByText(/Rút tiền từ Quỹ khẩn cấp/)).toBeInTheDocument()
     expect(screen.getByText('2.000.000 ₫')).toBeInTheDocument()
     expect(screen.getByText(/Hoàn vốn kế hoạch Quỹ học phí/)).toBeInTheDocument()
     expect(screen.getByText(/Lãi kỳ 1 · Quỹ học phí/)).toBeInTheDocument()
-    expect(screen.getByText(/Gửi ban đầu vào kế hoạch Quỹ học phí/)).toBeInTheDocument()
-    expect(screen.getByText('3.000.000 ₫')).toBeInTheDocument()
 
     // Chuyển tiền không làm tăng chi tiêu; tiền lãi được tính vào thu nhập.
-    expect(screen.getAllByText('-50.000 ₫')).toHaveLength(2)
+    expect(screen.getByText('-50.000 ₫')).toBeInTheDocument()
     expect(screen.getByText('+10.006.000 ₫')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+    expect(screen.getByText(/Gửi ban đầu vào kế hoạch Quỹ học phí/)).toBeInTheDocument()
+    expect(screen.getByText('3.000.000 ₫')).toBeInTheDocument()
   })
 
   it('xóa nhanh nội dung tìm kiếm trong sổ giao dịch', async () => {
@@ -338,5 +343,23 @@ describe('TransactionsPage transaction visibility tests', () => {
     fireEvent.compositionEnd(searchInput, { data: 'tét' })
 
     await waitFor(() => expect(searchInput).toHaveValue('tét'))
+  })
+
+  it('lọc Công nợ để hiện tất cả giao dịch vay, cho vay và trả nợ', async () => {
+    render(
+      <MemoryRouter>
+        <TransactionsPage />
+      </MemoryRouter>
+    )
+
+    await screen.findByText('Bún bò')
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Công nợ' }))
+
+    expect(await screen.findByRole('heading', { name: 'Cho vay' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Trả nợ' })).toBeInTheDocument()
+    expect(screen.getByText('[Cho vay] Bạn A')).toBeInTheDocument()
+    expect(screen.getByText(/\[Trả nợ\].*Trả phần gốc/)).toBeInTheDocument()
+    expect(screen.queryByText('Bún bò')).not.toBeInTheDocument()
   })
 })

@@ -6,12 +6,16 @@ import {
   calculateTotalExpense,
   calculateTotalIncome,
   DEBT_CASH_FLOW_LABELS,
+  DEBT_TRANSACTION_LABELS,
   evaluateBudgetStatus,
   evaluateDebtStatus,
   filterRegularTransactions,
   evaluateGoalProgress,
   formatCurrency,
   getDebtCashFlowKind,
+  getTransactionDisplayTimestamp,
+  getSavingsTransactionLabel,
+  sortTransactionsByDisplayTimestampNewestFirst,
   summarizeDebtCashFlows,
 } from './index'
 import {
@@ -29,6 +33,8 @@ export interface ExportReportOptions {
   userName?: string
   userEmail?: string
   allTransactions?: Transaction[]
+  receivedInterest?: { dailyWallet: number; savingsPlan: number }
+  interestTransactions?: Transaction[]
   budgets?: Budget[]
   goals?: Goal[]
   debts?: Debt[]
@@ -69,12 +75,24 @@ export function exportTransactionsToCsv(
     0
   )
 
+  const transactionIds = new Set(transactions.map((transaction) => transaction.id))
+  const detailInterestTransactions = (options.interestTransactions || []).filter(
+    (transaction) =>
+      transaction.type === 'income' &&
+      (transaction.kind === 'daily_wallet_interest' || transaction.kind === 'savings_interest') &&
+      !transactionIds.has(transaction.id)
+  )
+  const detailTransactions = sortTransactionsByDisplayTimestampNewestFirst([
+    ...transactions,
+    ...detailInterestTransactions,
+  ])
+  const detailIncome = calculateTotalIncome(detailTransactions)
+  const detailExpense = calculateTotalExpense(detailTransactions)
+  const detailNetCashFlow = calculateNetBalance(detailIncome, detailExpense)
+
   const regularTransactions = filterRegularTransactions(transactions)
   const totalIncome = calculateTotalIncome(regularTransactions)
   const totalExpense = calculateTotalExpense(regularTransactions)
-  const cashIncome = calculateTotalIncome(transactions)
-  const cashExpense = calculateTotalExpense(transactions)
-  const netCashFlow = calculateNetBalance(cashIncome, cashExpense)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRatePct = Math.round(calculateSavingsRate(totalIncome, netSavings) * 1000) / 10
 
@@ -102,6 +120,21 @@ export function exportTransactionsToCsv(
   lines.push(csvRow(['Chỉ tiêu', 'Giá trị', 'Đơn vị / Ghi chú', 'Hiển thị']))
   lines.push(csvRow(['Tổng thu nhập', totalIncome, 'VND', formatCurrency(totalIncome)]))
   lines.push(csvRow(['Tổng chi tiêu', totalExpense, 'VND', formatCurrency(totalExpense)]))
+  if (options.receivedInterest) {
+    lines.push(csvRow(['LÃI NHẬN TRONG KỲ']))
+    lines.push(csvRow([
+      'Túi Thần Tài',
+      options.receivedInterest.dailyWallet,
+      'VND',
+      formatCurrency(options.receivedInterest.dailyWallet),
+    ]))
+    lines.push(csvRow([
+      'Gửi tiết kiệm',
+      options.receivedInterest.savingsPlan,
+      'VND',
+      formatCurrency(options.receivedInterest.savingsPlan),
+    ]))
+  }
   lines.push(csvRow(['DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)']))
   for (const kind of ['lent', 'repaid', 'collected', 'borrowed', 'other'] as const) {
     const total = debtCashFlows[kind]
@@ -113,9 +146,9 @@ export function exportTransactionsToCsv(
   lines.push(
     csvRow([
       'Tổng số giao dịch',
-      transactions.length,
-      `Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount}`,
-      `${transactions.length} giao dịch`,
+      detailTransactions.length,
+      `Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount} | Lãi nhận: ${detailInterestTransactions.length}`,
+      `${detailTransactions.length} giao dịch`,
     ])
   )
   lines.push(csvRow([SECTION_DIVIDER]))
@@ -125,6 +158,7 @@ export function exportTransactionsToCsv(
   const incomeByCat = new Map<string, { amount: number; count: number }>()
 
   for (const tx of regularTransactions) {
+    if (getSavingsTransactionLabel(tx.kind)) continue
     if (tx.type === 'expense') {
       const key = tx.categoryId || 'uncategorized'
       const prev = expenseByCat.get(key) || { amount: 0, count: 0 }
@@ -136,18 +170,29 @@ export function exportTransactionsToCsv(
     }
   }
 
+  const categoryExpenseTotal = Array.from(expenseByCat.values()).reduce((sum, item) => sum + item.amount, 0)
+  const categoryExpenseCount = Array.from(expenseByCat.values()).reduce((sum, item) => sum + item.count, 0)
+  const categoryIncomeTotal = Array.from(incomeByCat.values()).reduce((sum, item) => sum + item.amount, 0)
+  const categoryIncomeCount = Array.from(incomeByCat.values()).reduce((sum, item) => sum + item.count, 0)
+
   lines.push(csvRow(['II. CƠ CẤU CHI TIÊU THEO DANH MỤC']))
   lines.push(csvRow(['Danh mục', 'Số tiền hiển thị', 'Số tiền (VND)', 'Tỷ trọng (%)', 'Số giao dịch']))
   if (expenseByCat.size === 0) {
-    lines.push(csvRow(['Không có khoản chi nào trong kỳ', formatCurrency(0), 0, '0.0%', 0]))
+    lines.push(csvRow(['Không có khoản chi theo danh mục nào trong kỳ', formatCurrency(0), 0, '0.0%', 0]))
   } else {
     const sortedExpenseCats = Array.from(expenseByCat.entries()).sort((a, b) => b[1].amount - a[1].amount)
     for (const [catId, stat] of sortedExpenseCats) {
       const catName = catId === 'uncategorized' ? 'Chưa phân loại' : categoryMap.get(catId)?.name || 'Khác'
-      const pct = totalExpense > 0 ? ((stat.amount / totalExpense) * 100).toFixed(1) : '0.0'
+      const pct = categoryExpenseTotal > 0 ? ((stat.amount / categoryExpenseTotal) * 100).toFixed(1) : '0.0'
       lines.push(csvRow([catName, formatCurrency(stat.amount), stat.amount, `${pct}%`, stat.count]))
     }
-    lines.push(csvRow(['Tổng chi tiêu', formatCurrency(totalExpense), totalExpense, '100.0%', expenseCount]))
+    lines.push(csvRow([
+      'Tổng chi tiêu theo danh mục',
+      formatCurrency(categoryExpenseTotal),
+      categoryExpenseTotal,
+      '100.0%',
+      categoryExpenseCount,
+    ]))
   }
   lines.push(csvRow([SECTION_DIVIDER]))
 
@@ -158,10 +203,16 @@ export function exportTransactionsToCsv(
     const sortedIncomeCats = Array.from(incomeByCat.entries()).sort((a, b) => b[1].amount - a[1].amount)
     for (const [catId, stat] of sortedIncomeCats) {
       const catName = catId === 'uncategorized' ? 'Chưa phân loại' : categoryMap.get(catId)?.name || 'Khác'
-      const pct = totalIncome > 0 ? ((stat.amount / totalIncome) * 100).toFixed(1) : '0.0'
+      const pct = categoryIncomeTotal > 0 ? ((stat.amount / categoryIncomeTotal) * 100).toFixed(1) : '0.0'
       lines.push(csvRow([catName, formatCurrency(stat.amount), stat.amount, `${pct}%`, stat.count]))
     }
-    lines.push(csvRow(['Tổng thu nhập', formatCurrency(totalIncome), totalIncome, '100.0%', incomeCount]))
+    lines.push(csvRow([
+      'Tổng thu nhập theo danh mục',
+      formatCurrency(categoryIncomeTotal),
+      categoryIncomeTotal,
+      '100.0%',
+      categoryIncomeCount,
+    ]))
     lines.push(csvRow([SECTION_DIVIDER]))
   }
 
@@ -360,7 +411,7 @@ export function exportTransactionsToCsv(
     'Mã giao dịch',
     'Ngày',
     'Loại',
-    'Danh mục',
+    'Danh mục / Tên giao dịch',
     'Số tiền (VND)',
     'Ví nguồn',
     'Ví đích',
@@ -373,34 +424,38 @@ export function exportTransactionsToCsv(
   ]
   lines.push(csvRow(headers))
 
-  if (transactions.length === 0) {
+  if (detailTransactions.length === 0) {
     lines.push(csvRow(['Không có giao dịch nào trong kỳ']))
   } else {
-    transactions.forEach((tx, idx) => {
-      const dateStr = formatDateVi(tx.date)
-      const timeStr = formatTimeVi(tx.date)
+    detailTransactions.forEach((tx, idx) => {
+      const displayTimestamp = getTransactionDisplayTimestamp(tx)
+      const dateStr = formatDateVi(displayTimestamp)
+      const timeStr = formatTimeVi(displayTimestamp)
 
       let typeStr = 'Chi tiêu'
       let netFlow = -Math.round(tx.amount)
       const debtKind = getDebtCashFlowKind(tx)
-      if (debtKind) {
-        typeStr = DEBT_CASH_FLOW_LABELS[debtKind]
+      const debtTypeLabel = debtKind ? 'Công nợ' : undefined
+      if (debtTypeLabel) {
+        typeStr = debtTypeLabel
       }
       if (tx.type === 'income') {
-        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Thu nhập'
+        typeStr = debtTypeLabel || 'Thu nhập'
         netFlow = Math.round(tx.amount)
       } else if (tx.type === 'transfer') {
-        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Chuyển ví'
+        typeStr = debtTypeLabel || 'Chuyển ví'
         netFlow = 0
       } else if (!debtKind) {
         typeStr = 'Chi tiêu'
       }
 
-      const categoryName = tx.categoryId
-        ? categoryMap.get(tx.categoryId)?.name || 'Khác'
-        : tx.type === 'transfer'
-          ? 'Chuyển tiền'
-          : 'Chưa phân loại'
+      const categoryName = debtKind
+        ? DEBT_TRANSACTION_LABELS[debtKind]
+        : tx.categoryId
+          ? categoryMap.get(tx.categoryId)?.name || 'Khác'
+          : tx.type === 'transfer'
+            ? 'Chuyển tiền'
+            : getSavingsTransactionLabel(tx.kind) || 'Chưa phân loại'
       const fromAccount = accountMap.get(tx.accountId)?.name || 'Ví không xác định'
       const toAccount = tx.toAccountId ? accountMap.get(tx.toAccountId)?.name || 'Ví không xác định' : ''
 
@@ -427,17 +482,17 @@ export function exportTransactionsToCsv(
       csvRow([
         'TỔNG CỘNG',
         '',
-        `${transactions.length} GD`,
+        `${detailTransactions.length} GD`,
         '',
-        netCashFlow,
-        `Thu: ${formatCurrency(cashIncome)}`,
-        `Chi: ${formatCurrency(cashExpense)}`,
+        detailNetCashFlow,
+        `Thu: ${formatCurrency(detailIncome)}`,
+        `Chi: ${formatCurrency(detailExpense)}`,
         '',
         '',
         '',
-        formatCurrency(netCashFlow),
-        formatSignedCurrency(netCashFlow),
-        netCashFlow,
+        formatCurrency(detailNetCashFlow),
+        formatSignedCurrency(detailNetCashFlow),
+        detailNetCashFlow,
       ])
     )
   }

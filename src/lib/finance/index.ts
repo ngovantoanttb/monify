@@ -21,6 +21,36 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
   )
 }
 
+export function getTransactionDisplayTimestamp(transaction: Transaction): number {
+  return getDebtCashFlowKind(transaction) && transaction.createdAt > 0
+    ? transaction.createdAt
+    : transaction.date
+}
+
+export function sortTransactionsByDisplayTimestampNewestFirst(transactions: Transaction[]): Transaction[] {
+  return [...transactions].sort(
+    (a, b) =>
+      getTransactionDisplayTimestamp(b) - getTransactionDisplayTimestamp(a) ||
+      b.createdAt - a.createdAt ||
+      b.id.localeCompare(a.id)
+  )
+}
+
+export function getSavingsTransactionLabel(kind: Transaction['kind']): string | undefined {
+  switch (kind) {
+    case 'daily_wallet_interest':
+      return 'Lãi Túi Thần Tài'
+    case 'savings_interest':
+      return 'Lãi tiết kiệm'
+    case 'savings_tax':
+      return 'Thuế lãi tiết kiệm'
+    case 'savings_fee':
+      return 'Phí tất toán tiết kiệm'
+    default:
+      return undefined
+  }
+}
+
 /**
  * Rút gọn số tiền lớn cho các thẻ hiển thị nhỏ
  * @example formatCompactCurrency(1500000) => "1,5 tr"
@@ -262,6 +292,14 @@ export const DEBT_CASH_FLOW_LABELS: Record<DebtCashFlowKind, string> = {
   repaid: 'Đã trả nợ',
   collected: 'Thu hồi cho vay',
   other: 'Công nợ khác',
+}
+
+export const DEBT_TRANSACTION_LABELS: Record<DebtCashFlowKind, string> = {
+  borrowed: 'Vay',
+  lent: 'Cho vay',
+  repaid: 'Trả nợ',
+  collected: 'Thu hồi',
+  other: 'Công nợ',
 }
 
 export interface DebtCashFlowTotal {

@@ -241,6 +241,32 @@ export function ReportsPage() {
     }
   }, [transactions])
 
+  const receivedInterest = React.useMemo(() => {
+    let dailyWallet = 0
+    let savingsPlan = 0
+    const transactions: Transaction[] = []
+
+    for (const transaction of allTransactions) {
+      if (
+        transaction.type !== 'income' ||
+        transaction.date < dateRange.start ||
+        transaction.date > dateRange.end
+      ) {
+        continue
+      }
+
+      if (transaction.kind === 'daily_wallet_interest') {
+        dailyWallet += transaction.amount
+        transactions.push(transaction)
+      } else if (transaction.kind === 'savings_interest') {
+        savingsPlan += transaction.amount
+        transactions.push(transaction)
+      }
+    }
+
+    return { dailyWallet, savingsPlan, transactions }
+  }, [allTransactions, dateRange.start, dateRange.end])
+
   const totalCurrentBalance = React.useMemo(
     () =>
       accounts.reduce(
@@ -281,6 +307,8 @@ export function ReportsPage() {
     userName: user?.displayName || undefined,
     userEmail: user?.email || undefined,
     allTransactions,
+    receivedInterest,
+    interestTransactions: receivedInterest.transactions,
     budgets,
     goals,
     debts,
@@ -402,7 +430,8 @@ export function ReportsPage() {
 
       {/* Thẻ tóm tắt */}
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
+          <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
@@ -410,7 +439,7 @@ export function ReportsPage() {
           <Skeleton className="h-28 rounded-xl" />
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
           {/* Tổng thu */}
           <Card className="p-4 space-y-1.5">
             <div className="flex items-center justify-between text-muted-foreground">
@@ -478,6 +507,29 @@ export function ReportsPage() {
               {formatCurrency(totalCurrentBalance)}
             </div>
             <span className="text-xs text-muted-foreground">{accounts.length} ví</span>
+          </Card>
+
+          <Card className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-xs font-medium">Lãi nhận trong kỳ</span>
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">Túi Thần Tài</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatCurrency(receivedInterest.dailyWallet)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">Gửi tiết kiệm</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatCurrency(receivedInterest.savingsPlan)}
+                </span>
+              </div>
+            </div>
           </Card>
         </div>
       )}

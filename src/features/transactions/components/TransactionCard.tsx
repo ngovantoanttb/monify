@@ -1,6 +1,12 @@
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { formatCurrency } from '@/lib/finance'
+import {
+  DEBT_TRANSACTION_LABELS,
+  formatCurrency,
+  getDebtCashFlowKind,
+  getTransactionDisplayTimestamp,
+  getSavingsTransactionLabel,
+} from '@/lib/finance'
 import { format } from 'date-fns'
 import { ArrowUpRight, ArrowDownLeft, ArrowRightLeft, Edit2, Trash2 } from 'lucide-react'
 import type { Transaction, Account, Category } from '@shared/types'
@@ -29,22 +35,13 @@ export function TransactionCard({
   const fromAccount = accounts.find((a) => a.id === transaction.accountId)
   const toAccount = transaction.toAccountId ? accounts.find((a) => a.id === transaction.toAccountId) : null
   const category = transaction.categoryId ? categories.find((c) => c.id === transaction.categoryId) : null
-
-  const formattedDate = format(new Date(transaction.date), 'HH:mm dd/MM/yyyy')
-
+  const debtKind = getDebtCashFlowKind(transaction)
+  const formattedDate = format(new Date(getTransactionDisplayTimestamp(transaction)), 'HH:mm dd/MM/yyyy')
   const isIncome = transaction.type === 'income'
   const isExpense = transaction.type === 'expense'
   const isTransfer = transaction.type === 'transfer'
-  const isSavingsInterest =
-    transaction.kind === 'daily_wallet_interest' || transaction.kind === 'savings_interest'
-  const systemTransactionName =
-    transaction.kind === 'savings_tax'
-      ? 'Thuế lãi'
-      : transaction.kind === 'savings_fee'
-        ? 'Phí tất toán'
-        : isSavingsInterest
-          ? 'Tiền lãi'
-          : undefined
+  const debtTransactionName = debtKind ? DEBT_TRANSACTION_LABELS[debtKind] : undefined
+  const systemTransactionName = getSavingsTransactionLabel(transaction.kind)
 
   return (
     <Card
@@ -73,9 +70,7 @@ export function TransactionCard({
           <h4 className="font-semibold text-sm sm:text-base text-foreground truncate leading-tight">
             {isTransfer
               ? `Chuyển: ${fromAccount?.name || 'Ví'} ➔ ${toAccount?.name || 'Ví'}`
-              : systemTransactionName
-                ? systemTransactionName
-                : category?.name || 'Chưa phân loại'}
+              : debtTransactionName || systemTransactionName || category?.name || 'Chưa phân loại'}
           </h4>
 
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 min-w-0">

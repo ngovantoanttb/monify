@@ -19,6 +19,7 @@ import {
   isSavingsOrDailyWalletTransaction,
   filterLedgerTransactions,
   sortTransactionsNewestFirst,
+  sortTransactionsByDisplayTimestampNewestFirst,
 } from '@/lib/finance/index'
 import type { Transaction } from '@shared/types'
 
@@ -31,6 +32,48 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
       ])
 
       expect(sorted.map((transaction) => transaction.id)).toEqual(['tx_1', 'savingsPlanInitial_1'])
+    })
+  })
+
+  describe('sortTransactionsByDisplayTimestampNewestFirst', () => {
+    it('sorts debt cashflows by their actual created time to match the transaction card', () => {
+      const sorted = sortTransactionsByDisplayTimestampNewestFirst([
+        {
+          id: 'debt-later',
+          type: 'expense',
+          amount: 100,
+          date: new Date(2026, 11, 9, 12).getTime(),
+          accountId: 'a',
+          note: '[Thu hồi nợ] A',
+          createdAt: new Date(2026, 11, 9, 16, 59).getTime(),
+          updatedAt: 1,
+        },
+        {
+          id: 'regular',
+          type: 'expense',
+          amount: 100,
+          date: new Date(2026, 11, 9, 16, 57).getTime(),
+          accountId: 'a',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: 'debt-earlier',
+          type: 'expense',
+          amount: 100,
+          date: new Date(2026, 11, 9, 12).getTime(),
+          accountId: 'a',
+          note: '[Vay tiền] A',
+          createdAt: new Date(2026, 11, 9, 16, 55).getTime(),
+          updatedAt: 1,
+        },
+      ])
+
+      expect(sorted.map((transaction) => transaction.id)).toEqual([
+        'debt-later',
+        'regular',
+        'debt-earlier',
+      ])
     })
   })
 

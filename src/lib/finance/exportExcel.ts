@@ -6,12 +6,16 @@ import {
   calculateTotalExpense,
   calculateTotalIncome,
   DEBT_CASH_FLOW_LABELS,
+  DEBT_TRANSACTION_LABELS,
   evaluateBudgetStatus,
   evaluateDebtStatus,
   evaluateGoalProgress,
   filterRegularTransactions,
   formatCurrency,
   getDebtCashFlowKind,
+  getTransactionDisplayTimestamp,
+  getSavingsTransactionLabel,
+  sortTransactionsByDisplayTimestampNewestFirst,
   summarizeDebtCashFlows,
 } from './index'
 import {
@@ -380,12 +384,24 @@ export function exportFinancialReportToXlsx(
     0
   )
 
+  const transactionIds = new Set(transactions.map((transaction) => transaction.id))
+  const detailInterestTransactions = (options.interestTransactions || []).filter(
+    (transaction) =>
+      transaction.type === 'income' &&
+      (transaction.kind === 'daily_wallet_interest' || transaction.kind === 'savings_interest') &&
+      !transactionIds.has(transaction.id)
+  )
+  const detailTransactions = sortTransactionsByDisplayTimestampNewestFirst([
+    ...transactions,
+    ...detailInterestTransactions,
+  ])
+  const detailIncome = calculateTotalIncome(detailTransactions)
+  const detailExpense = calculateTotalExpense(detailTransactions)
+  const detailNetCashFlow = calculateNetBalance(detailIncome, detailExpense)
+
   const regularTransactions = filterRegularTransactions(transactions)
   const totalIncome = calculateTotalIncome(regularTransactions)
   const totalExpense = calculateTotalExpense(regularTransactions)
-  const cashIncome = calculateTotalIncome(transactions)
-  const cashExpense = calculateTotalExpense(transactions)
-  const netCashFlow = calculateNetBalance(cashIncome, cashExpense)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRate = calculateSavingsRate(totalIncome, netSavings)
 
@@ -494,6 +510,25 @@ export function exportFinancialReportToXlsx(
       textCell(`${expenseCount} giao dịch chi`, STYLE.TEXT_ZEBRA),
     ],
   })
+  if (options.receivedInterest) {
+    addSectionTitle('LÃI NHẬN TRONG KỲ')
+    s1Rows.push({
+      height: 22,
+      cells: [
+        textCell('Túi Thần Tài', STYLE.TEXT),
+        numCell(options.receivedInterest.dailyWallet, STYLE.CURRENCY_INCOME),
+        textCell('Lãi đã nhận', STYLE.TEXT),
+      ],
+    })
+    s1Rows.push({
+      height: 22,
+      cells: [
+        textCell('Gửi tiết kiệm', STYLE.TEXT_ZEBRA),
+        numCell(options.receivedInterest.savingsPlan, STYLE.CURRENCY_INCOME),
+        textCell('Lãi đã nhận', STYLE.TEXT_ZEBRA),
+      ],
+    })
+  }
   addSectionTitle('DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)')
   for (const kind of ['lent', 'repaid', 'collected', 'borrowed', 'other'] as const) {
     const total = debtCashFlows[kind]
@@ -534,8 +569,8 @@ export function exportFinancialReportToXlsx(
     height: 22,
     cells: [
       textCell('Tổng số giao dịch', STYLE.TEXT),
-      numCell(transactions.length, STYLE.INT),
-      textCell(`Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount}`, STYLE.TEXT),
+      numCell(detailTransactions.length, STYLE.INT),
+      textCell(`Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount} | Lãi nhận: ${detailInterestTransactions.length}`, STYLE.TEXT),
     ],
   })
 
@@ -546,6 +581,7 @@ export function exportFinancialReportToXlsx(
   const incomeByCat = new Map<string, { amount: number; count: number }>()
 
   for (const tx of regularTransactions) {
+    if (getSavingsTransactionLabel(tx.kind)) continue
     if (tx.type === 'expense') {
       const key = tx.categoryId || 'uncategorized'
       const prev = expenseByCat.get(key) || { amount: 0, count: 0 }
@@ -556,6 +592,11 @@ export function exportFinancialReportToXlsx(
       incomeByCat.set(key, { amount: prev.amount + Math.round(tx.amount), count: prev.count + 1 })
     }
   }
+
+  const categoryExpenseTotal = Array.from(expenseByCat.values()).reduce((sum, item) => sum + item.amount, 0)
+  const categoryExpenseCount = Array.from(expenseByCat.values()).reduce((sum, item) => sum + item.count, 0)
+  const categoryIncomeTotal = Array.from(incomeByCat.values()).reduce((sum, item) => sum + item.amount, 0)
+  const categoryIncomeCount = Array.from(incomeByCat.values()).reduce((sum, item) => sum + item.count, 0)
 
   addSectionTitle('II. CƠ CẤU CHI TIÊU THEO DANH MỤC')
   s1Rows.push({
@@ -571,7 +612,7 @@ export function exportFinancialReportToXlsx(
     s1Rows.push({
       height: 21,
       cells: [
-        textCell('Không có khoản chi nào trong kỳ', STYLE.TEXT),
+        textCell('Không có khoản chi theo danh mục nào trong kỳ', STYLE.TEXT),
         numCell(0, STYLE.CURRENCY),
         numCell(0, STYLE.PERCENT),
         numCell(0, STYLE.INT),
@@ -582,7 +623,7 @@ export function exportFinancialReportToXlsx(
     sortedExpenses.forEach(([catId, stat], idx) => {
       const zebra = idx % 2 === 1
       const catName = catId === 'uncategorized' ? 'Chưa phân loại' : categoryMap.get(catId)?.name || 'Khác'
-      const pct = totalExpense > 0 ? stat.amount / totalExpense : 0
+      const pct = categoryExpenseTotal > 0 ? stat.amount / categoryExpenseTotal : 0
       s1Rows.push({
         height: 21,
         cells: [
@@ -596,10 +637,10 @@ export function exportFinancialReportToXlsx(
     s1Rows.push({
       height: 22,
       cells: [
-        textCell('Tổng chi tiêu', STYLE.TOTAL_LABEL),
-        numCell(totalExpense, STYLE.TOTAL_CURRENCY),
+        textCell('Tổng chi tiêu theo danh mục', STYLE.TOTAL_LABEL),
+        numCell(categoryExpenseTotal, STYLE.TOTAL_CURRENCY),
         textCell('100.0%', STYLE.TOTAL_TEXT),
-        numCell(expenseCount, STYLE.TOTAL_TEXT),
+        numCell(categoryExpenseCount, STYLE.TOTAL_TEXT),
       ],
     })
   }
@@ -622,7 +663,7 @@ export function exportFinancialReportToXlsx(
     sortedIncomes.forEach(([catId, stat], idx) => {
       const zebra = idx % 2 === 1
       const catName = catId === 'uncategorized' ? 'Chưa phân loại' : categoryMap.get(catId)?.name || 'Khác'
-      const pct = totalIncome > 0 ? stat.amount / totalIncome : 0
+      const pct = categoryIncomeTotal > 0 ? stat.amount / categoryIncomeTotal : 0
       s1Rows.push({
         height: 21,
         cells: [
@@ -636,10 +677,10 @@ export function exportFinancialReportToXlsx(
     s1Rows.push({
       height: 22,
       cells: [
-        textCell('Tổng thu nhập', STYLE.TOTAL_LABEL),
-        numCell(totalIncome, STYLE.TOTAL_CURRENCY),
+        textCell('Tổng thu nhập theo danh mục', STYLE.TOTAL_LABEL),
+        numCell(categoryIncomeTotal, STYLE.TOTAL_CURRENCY),
         textCell('100.0%', STYLE.TOTAL_TEXT),
-        numCell(incomeCount, STYLE.TOTAL_TEXT),
+        numCell(categoryIncomeCount, STYLE.TOTAL_TEXT),
       ],
     })
     addBlankRow()
@@ -863,7 +904,7 @@ export function exportFinancialReportToXlsx(
             textCell('Ngày', STYLE.TH),
             textCell('Giờ', STYLE.TH),
             textCell('Loại giao dịch', STYLE.TH),
-            textCell('Danh mục', STYLE.TH),
+            textCell('Danh mục / Tên giao dịch', STYLE.TH),
             textCell('Số tiền (VND)', STYLE.TH_RIGHT),
             textCell('Dòng tiền ròng (VND)', STYLE.TH_RIGHT),
             textCell('Ví nguồn', STYLE.TH),
@@ -875,7 +916,7 @@ export function exportFinancialReportToXlsx(
             textCell('Ngày', STYLE.TH),
             textCell('Giờ', STYLE.TH),
             textCell('Loại giao dịch', STYLE.TH),
-            textCell('Danh mục', STYLE.TH),
+            textCell('Danh mục / Tên giao dịch', STYLE.TH),
             textCell('Số tiền (VND)', STYLE.TH_RIGHT),
             textCell('Dòng tiền ròng (VND)', STYLE.TH_RIGHT),
             textCell('Ví nguồn', STYLE.TH),
@@ -884,7 +925,7 @@ export function exportFinancialReportToXlsx(
           ],
     })
 
-    if (transactions.length === 0) {
+    if (detailTransactions.length === 0) {
       out.push({
         height: 21,
         cells: padRow(
@@ -896,26 +937,28 @@ export function exportFinancialReportToXlsx(
       return out
     }
 
-    transactions.forEach((tx, idx) => {
+    detailTransactions.forEach((tx, idx) => {
       const zebra = idx % 2 === 1
+      const displayTimestamp = getTransactionDisplayTimestamp(tx)
       let typeStr = 'Chi tiêu'
       let amountStyle: StyleId = STYLE.CURRENCY_EXPENSE
       let netFlow = -Math.round(tx.amount)
       let netStyle: StyleId = STYLE.NET_NEG
       let typeBadgeStyle: StyleId = STYLE.STATUS_ERR
       const debtKind = getDebtCashFlowKind(tx)
-      if (debtKind) {
-        typeStr = DEBT_CASH_FLOW_LABELS[debtKind]
+      const debtTypeLabel = debtKind ? 'Công nợ' : undefined
+      if (debtTypeLabel) {
+        typeStr = debtTypeLabel
       }
 
       if (tx.type === 'income') {
-        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Thu nhập'
+        typeStr = debtTypeLabel || 'Thu nhập'
         amountStyle = STYLE.CURRENCY_INCOME
         netFlow = Math.round(tx.amount)
         netStyle = STYLE.NET_POS
         typeBadgeStyle = STYLE.STATUS_OK
       } else if (tx.type === 'transfer') {
-        typeStr = debtKind ? DEBT_CASH_FLOW_LABELS[debtKind] : 'Chuyển ví'
+        typeStr = debtTypeLabel || 'Chuyển ví'
         amountStyle = STYLE.CURRENCY_TRANSFER
         netFlow = 0
         netStyle = STYLE.NET_ZERO
@@ -924,17 +967,19 @@ export function exportFinancialReportToXlsx(
         typeStr = 'Chi tiêu'
       }
 
-      const categoryName = tx.categoryId
-        ? categoryMap.get(tx.categoryId)?.name || 'Khác'
-        : tx.type === 'transfer'
-          ? 'Chuyển tiền'
-          : 'Chưa phân loại'
+      const categoryName = debtKind
+        ? DEBT_TRANSACTION_LABELS[debtKind]
+        : tx.categoryId
+          ? categoryMap.get(tx.categoryId)?.name || 'Khác'
+          : tx.type === 'transfer'
+            ? 'Chuyển tiền'
+            : getSavingsTransactionLabel(tx.kind) || 'Chưa phân loại'
       const fromAccount = accountMap.get(tx.accountId)?.name || 'Ví không xác định'
       const toAccount = tx.toAccountId ? accountMap.get(tx.toAccountId)?.name || 'Ví không xác định' : ''
 
       const baseCells: CellSpec[] = [
-        textCell(formatDateVi(tx.date), zebra ? STYLE.CENTER_ZEBRA : STYLE.CENTER),
-        textCell(formatTimeVi(tx.date), zebra ? STYLE.CENTER_ZEBRA : STYLE.CENTER),
+        textCell(formatDateVi(displayTimestamp), zebra ? STYLE.CENTER_ZEBRA : STYLE.CENTER),
+        textCell(formatTimeVi(displayTimestamp), zebra ? STYLE.CENTER_ZEBRA : STYLE.CENTER),
         textCell(typeStr, typeBadgeStyle),
         textCell(categoryName, zebra ? STYLE.TEXT_ZEBRA : STYLE.TEXT),
         numCell(Math.round(tx.amount), amountStyle),
@@ -963,11 +1008,11 @@ export function exportFinancialReportToXlsx(
             textCell('', STYLE.TOTAL_LABEL),
             textCell('TỔNG CỘNG', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
-            textCell(`${transactions.length} GD`, STYLE.TOTAL_LABEL),
+            textCell(`${detailTransactions.length} GD`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
-            textCell(`Thu: ${formatCurrency(cashIncome)}`, STYLE.TOTAL_TEXT),
-            numCell(netCashFlow, STYLE.TOTAL_CURRENCY),
-            textCell(`Chi: ${formatCurrency(cashExpense)}`, STYLE.TOTAL_LABEL),
+            textCell(`Thu: ${formatCurrency(detailIncome)}`, STYLE.TOTAL_TEXT),
+            numCell(detailNetCashFlow, STYLE.TOTAL_CURRENCY),
+            textCell(`Chi: ${formatCurrency(detailExpense)}`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
@@ -975,11 +1020,11 @@ export function exportFinancialReportToXlsx(
         : [
             textCell('TỔNG CỘNG', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
-            textCell(`${transactions.length} GD`, STYLE.TOTAL_LABEL),
+            textCell(`${detailTransactions.length} GD`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
-            textCell(`Thu: ${formatCurrency(cashIncome)}`, STYLE.TOTAL_TEXT),
-            numCell(netCashFlow, STYLE.TOTAL_CURRENCY),
-            textCell(`Chi: ${formatCurrency(cashExpense)}`, STYLE.TOTAL_LABEL),
+            textCell(`Thu: ${formatCurrency(detailIncome)}`, STYLE.TOTAL_TEXT),
+            numCell(detailNetCashFlow, STYLE.TOTAL_CURRENCY),
+            textCell(`Chi: ${formatCurrency(detailExpense)}`, STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
             textCell('', STYLE.TOTAL_LABEL),
           ],

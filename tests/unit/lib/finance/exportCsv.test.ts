@@ -89,7 +89,7 @@ describe('CSV Export with UTF-8 BOM Test', () => {
 
   it('chứa đầy đủ các cột tiêu đề tiếng Việt', () => {
     const csv = exportTransactionsToCsv(transactions, categories, accounts)
-    expect(csv).toContain('"Mã giao dịch","Ngày","Loại","Danh mục","Số tiền (VND)","Ví nguồn","Ví đích","Ghi chú"')
+    expect(csv).toContain('"Mã giao dịch","Ngày","Loại","Danh mục / Tên giao dịch","Số tiền (VND)","Ví nguồn","Ví đích","Ghi chú"')
   })
 
   it('ánh xạ đúng tên danh mục và tên ví tiếng Việt', () => {
@@ -171,6 +171,87 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     expect(csv).toContain('-45.000')
   })
 
+  it('hiển thị tên giao dịch tiết kiệm nhưng không gộp vào cơ cấu danh mục', () => {
+    const date = new Date('2026-12-01T10:00:00Z').getTime()
+    const savingsTransactions: Transaction[] = [
+      { id: 'savings-tax', type: 'expense', amount: 5000, date, accountId: 'acc_wallet', kind: 'savings_tax', createdAt: 1, updatedAt: 1 },
+      { id: 'savings-fee', type: 'expense', amount: 2000, date, accountId: 'acc_wallet', kind: 'savings_fee', createdAt: 1, updatedAt: 1 },
+    ]
+    const interestTransactions: Transaction[] = [
+      { id: 'daily-interest', type: 'income', amount: 1000, date, accountId: 'acc_wallet', kind: 'daily_wallet_interest', createdAt: 1, updatedAt: 1 },
+      { id: 'savings-interest', type: 'income', amount: 50000, date, accountId: 'acc_wallet', kind: 'savings_interest', createdAt: 1, updatedAt: 1 },
+    ]
+
+    const csv = exportTransactionsToCsv(savingsTransactions, [], accounts, {
+      receivedInterest: { dailyWallet: 1000, savingsPlan: 50000 },
+      interestTransactions,
+    })
+    const expenseCategories = csv
+      .split('"II. CƠ CẤU CHI TIÊU THEO DANH MỤC"')[1]
+      ?.split('"------------------------------------------------------------"')[0] || ''
+
+    expect(csv).toContain('"Danh mục / Tên giao dịch"')
+    expect(csv).toContain('"Lãi Túi Thần Tài"')
+    expect(csv).toContain('"Lãi tiết kiệm"')
+    expect(csv).toContain('"Thuế lãi tiết kiệm"')
+    expect(csv).toContain('"Phí tất toán tiết kiệm"')
+    expect(csv).toContain('"LÃI NHẬN TRONG KỲ"')
+    expect(csv).toContain('"Túi Thần Tài",1000,"VND","1.000\u00a0₫"')
+    expect(csv).toContain('"Gửi tiết kiệm",50000,"VND","50.000\u00a0₫"')
+    expect(expenseCategories).not.toContain('Thuế lãi tiết kiệm')
+    expect(expenseCategories).not.toContain('Phí tất toán tiết kiệm')
+    expect(csv).not.toContain('"Chưa phân loại"')
+  })
+
+  it('xuất lãi gửi tiết kiệm bằng 0 khi kỳ báo cáo chưa nhận lãi', () => {
+    const csv = exportTransactionsToCsv([], [], accounts, {
+      receivedInterest: { dailyWallet: 0, savingsPlan: 0 },
+    })
+
+    expect(csv).toContain('"Gửi tiết kiệm",0,"VND","0\u00a0₫"')
+  })
+
+  it('hiển thị và sắp xếp giờ công nợ theo thời điểm thực hiện trong CSV', () => {
+    const debtLater = new Date(2026, 11, 9, 16, 59).getTime()
+    const ordinary = new Date(2026, 11, 9, 16, 57).getTime()
+    const debtEarlier = new Date(2026, 11, 9, 16, 55).getTime()
+    const csv = exportTransactionsToCsv([
+      {
+        id: 'debt-later',
+        type: 'income',
+        amount: 100,
+        date: new Date(2026, 11, 9, 12).getTime(),
+        accountId: 'acc_wallet',
+        note: '[Thu hồi nợ] A',
+        createdAt: debtLater,
+        updatedAt: debtLater,
+      },
+      {
+        id: 'ordinary',
+        type: 'expense',
+        amount: 100,
+        date: ordinary,
+        accountId: 'acc_wallet',
+        createdAt: ordinary,
+        updatedAt: ordinary,
+      },
+      {
+        id: 'debt-earlier',
+        type: 'expense',
+        amount: 100,
+        date: new Date(2026, 11, 9, 12).getTime(),
+        accountId: 'acc_wallet',
+        note: '[Vay tiền] A',
+        createdAt: debtEarlier,
+        updatedAt: debtEarlier,
+      },
+    ], [], accounts)
+
+    expect(csv.indexOf('"debt-later"')).toBeLessThan(csv.indexOf('"ordinary"'))
+    expect(csv.indexOf('"ordinary"')).toBeLessThan(csv.indexOf('"debt-earlier"'))
+    expect(csv.split(/\r?\n/).find((row) => row.includes('"debt-later"'))).toContain('"16:59"')
+  })
+
   it('tách giao dịch công nợ khỏi tổng thu chi và ghi rõ từng loại trong CSV', () => {
     const debtTransactions: Transaction[] = [
       { id: 'expense', type: 'expense', amount: 100, date: 1, accountId: 'acc_wallet', categoryId: 'cat_food', createdAt: 1, updatedAt: 1 },
@@ -191,14 +272,16 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     expect(csv).toContain('"Đã trả nợ",200,"1 giao dịch"')
     expect(csv).toContain('"Thu hồi cho vay",250,"1 giao dịch"')
     expect(csv).toContain('"Vay nhận",400,"1 giao dịch"')
-    expect(csv).toContain('"Cho vay","Ăn uống & Cà phê",500')
-    expect(csv).toContain('"Đã trả nợ","Ăn uống & Cà phê",200')
+    expect(csv).toContain('"Công nợ","Cho vay",500')
+    expect(csv).toContain('"Công nợ","Trả nợ",200')
+    expect(csv).toContain('"Công nợ","Thu hồi",250')
+    expect(csv).toContain('"Công nợ","Vay",400')
   })
 
   it('bao phủ nhánh trống, chưa phân loại, fallback, chuyển ví, ngân sách, mục tiêu và công nợ', () => {
     // Không có chi tiêu / thu nhập / giao dịch
     const empty = exportTransactionsToCsv([], [], [], { periodLabel: 'Trống', exportedAt: 1000 })
-    expect(empty).toContain('Không có khoản chi nào trong kỳ')
+    expect(empty).toContain('Không có khoản chi theo danh mục nào trong kỳ')
     expect(empty).toContain('Không có giao dịch nào trong kỳ')
 
     const mixedTransactions: Transaction[] = [

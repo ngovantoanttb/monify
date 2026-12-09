@@ -7,7 +7,7 @@ export type ViewPeriod = {
 }
 
 export type TransactionFilter = {
-  type?: 'income' | 'expense' | 'transfer'
+  type?: 'income' | 'expense' | 'transfer' | 'debt'
   categoryId?: string
   accountId?: string
   search?: string

@@ -238,6 +238,10 @@ describe('ReportsPage Component Test', () => {
       expect(screen.getAllByText(/5\.000\.000/i).length).toBeGreaterThanOrEqual(2) // Tổng chi & Danh mục
       expect(screen.getByText(/15\.000\.000/i)).toBeInTheDocument() // Tiết kiệm ròng
       expect(screen.getByText('75%')).toBeInTheDocument() // Tỷ lệ tiết kiệm (15/20)
+      expect(screen.getByText('Túi Thần Tài')).toBeInTheDocument()
+      expect(screen.getByText('Gửi tiết kiệm')).toBeInTheDocument()
+      expect(screen.getByText('1.000 ₫')).toBeInTheDocument()
+      expect(screen.getByText('50.000 ₫')).toBeInTheDocument()
     })
     expect(savingsService.syncBeforePageLoad).toHaveBeenCalledWith('user_1', {
       dailyWalletInterest: true,
@@ -245,6 +249,35 @@ describe('ReportsPage Component Test', () => {
     })
     expect(vi.mocked(savingsService.syncBeforePageLoad).mock.invocationCallOrder[0]!)
       .toBeLessThan(vi.mocked(transactionsService.getAllTransactions).mock.invocationCallOrder[0]!)
+  })
+
+  it('hiện lãi gửi tiết kiệm bằng 0 khi kỳ này chưa nhận được lãi', async () => {
+    vi.mocked(transactionsService.getAllTransactions).mockResolvedValue([
+      {
+        id: 'tx_daily_wallet_interest',
+        type: 'income',
+        amount: 2000,
+        date: Date.now(),
+        accountId: 'acc_daily',
+        kind: 'daily_wallet_interest',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ])
+
+    render(
+      <MemoryRouter>
+        <ReportsPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Túi Thần Tài')).toBeInTheDocument()
+      expect(screen.getByText('2.000 ₫')).toBeInTheDocument()
+    })
+    const savingsInterestRow = screen.getByText('Gửi tiết kiệm').parentElement
+    expect(savingsInterestRow).not.toBeNull()
+    expect(savingsInterestRow?.textContent).toContain('0 ₫')
   })
 
   it('hiển thị danh mục chi tiêu theo tỷ lệ', async () => {
@@ -276,7 +309,15 @@ describe('ReportsPage Component Test', () => {
     expect(exportExcelBtn).not.toBeDisabled()
     fireEvent.click(exportExcelBtn)
     expect(exportExcelModule.downloadXlsx).toHaveBeenCalled()
-    const excelTransactions = exportExcelSpy.mock.calls.slice(-1)[0]?.[0] || []
+    const excelCall = exportExcelSpy.mock.calls.slice(-1)[0]
+    const excelTransactions = excelCall?.[0] || []
+    expect(excelCall?.[3]).toMatchObject({
+      receivedInterest: { dailyWallet: 1000, savingsPlan: 50000 },
+      interestTransactions: expect.arrayContaining([
+        expect.objectContaining({ id: 'tx_daily_wallet_interest' }),
+        expect.objectContaining({ id: 'tx_savings_interest' }),
+      ]),
+    })
     expect(excelTransactions).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'tx_savings_deposit' }),
       expect.objectContaining({ id: 'tx_daily_wallet_deposit' }),
@@ -290,11 +331,16 @@ describe('ReportsPage Component Test', () => {
     fireEvent.click(exportCsvBtn)
     expect(exportCsvModule.downloadCsv).toHaveBeenCalled()
     const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.slice(-1)[0]?.[0] || ''
+    expect(csv).toContain('LÃI NHẬN TRONG KỲ')
+    expect(csv).toContain('"Túi Thần Tài",1000,"VND","1.000\u00a0₫"')
+    expect(csv).toContain('"Gửi tiết kiệm",50000,"VND","50.000\u00a0₫"')
+    expect(csv).toContain('"Lãi Túi Thần Tài"')
+    expect(csv).toContain('"Lãi tiết kiệm"')
     expect(csv).toContain('Nộp vào kế hoạch Quỹ học phí')
     expect(csv).toContain('Nạp vào Túi Thần Tài')
     expect(csv).toContain('Rút từ Túi Thần Tài')
-    expect(csv).not.toContain('Lãi kỳ 1 · Quỹ học phí')
-    expect(csv).not.toContain('Lãi Túi Thần Tài')
+    expect(csv).toContain('Lãi kỳ 1 · Quỹ học phí')
+    expect(csv).toContain('Lãi Túi Thần Tài')
     expect(csv.indexOf('tx_1')).toBeLessThan(csv.indexOf('tx_savings_deposit'))
   })
 })

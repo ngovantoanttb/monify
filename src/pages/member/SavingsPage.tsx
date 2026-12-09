@@ -2,6 +2,7 @@ import React from 'react'
 import { ChevronDown, Loader2, PiggyBank, Settings2, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { addMonthsToDate, calculateAccountBalance, calculateSavingsFutureValue, calculateSavingsSchedule } from '@/lib/finance'
@@ -71,7 +72,7 @@ export function SavingsPage() {
   const visiblePlans = filteredPlans.slice((plansPage - 1) * plansPerPage, plansPage * plansPerPage)
   const updateSearch = (value: string) => {
     const next = new URLSearchParams(searchParams)
-    if (value.trim()) next.set('q', value.trim())
+    if (value.trim()) next.set('q', value)
     else next.delete('q')
     setSearchParams(next)
     setPlansPage(1)
@@ -327,7 +328,7 @@ export function SavingsPage() {
             <CardTitle className="text-base">Kế hoạch đã lưu</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            <Input type="search" aria-label="Tìm kế hoạch tiết kiệm" placeholder="Tìm theo tên kế hoạch…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
+            <SearchInput aria-label="Tìm kế hoạch tiết kiệm" placeholder="Tìm theo tên kế hoạch…" value={searchQuery} onValueChange={updateSearch} />
             {visiblePlans.map((plan) => {
               const planInput = {
                 initialDeposit: plan.initialDeposit,

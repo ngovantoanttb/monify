@@ -11,6 +11,7 @@ import { FilterPills } from '@/components/shared/FilterPills'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCurrency } from '@/lib/finance'
 import { Target, Plus } from 'lucide-react'
@@ -18,7 +19,6 @@ import { toast } from 'sonner'
 import type { Goal } from '@shared/types'
 import type { GoalFormValues } from '@/features/goals/schemas/goalSchema'
 import { useSearchParams } from 'react-router-dom'
-import { Input } from '@/components/ui/input'
 
 type GoalFilterTab = 'all' | 'active' | 'completed'
 
@@ -138,7 +138,7 @@ export function GoalsPage() {
 
   const updateSearch = (value: string) => {
     const next = new URLSearchParams(searchParams)
-    if (value.trim()) next.set('q', value.trim())
+    if (value.trim()) next.set('q', value)
     else next.delete('q')
     setSearchParams(next)
     setCurrentPage(1)
@@ -275,7 +275,7 @@ export function GoalsPage() {
           )}
 
           {/* Filter Tabs */}
-          <Input type="search" aria-label="Tìm mục tiêu" placeholder="Tìm theo tên mục tiêu…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
+          <SearchInput aria-label="Tìm mục tiêu" placeholder="Tìm theo tên mục tiêu…" value={searchQuery} onValueChange={updateSearch} />
           <FilterPills
             selected={activeTab}
             onSelect={updateTab}

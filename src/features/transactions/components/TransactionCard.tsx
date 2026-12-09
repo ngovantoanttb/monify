@@ -35,6 +35,16 @@ export function TransactionCard({
   const isIncome = transaction.type === 'income'
   const isExpense = transaction.type === 'expense'
   const isTransfer = transaction.type === 'transfer'
+  const isSavingsInterest =
+    transaction.kind === 'daily_wallet_interest' || transaction.kind === 'savings_interest'
+  const systemTransactionName =
+    transaction.kind === 'savings_tax'
+      ? 'Thuế lãi'
+      : transaction.kind === 'savings_fee'
+        ? 'Phí tất toán'
+        : isSavingsInterest
+          ? 'Tiền lãi'
+          : undefined
 
   return (
     <Card
@@ -63,7 +73,9 @@ export function TransactionCard({
           <h4 className="font-semibold text-sm sm:text-base text-foreground truncate leading-tight">
             {isTransfer
               ? `Chuyển: ${fromAccount?.name || 'Ví'} ➔ ${toAccount?.name || 'Ví'}`
-              : category?.name || 'Chưa phân loại'}
+              : systemTransactionName
+                ? systemTransactionName
+                : category?.name || 'Chưa phân loại'}
           </h4>
 
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 min-w-0">

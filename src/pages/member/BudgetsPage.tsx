@@ -13,13 +13,13 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { FilterPills } from '@/components/shared/FilterPills'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { SearchInput } from '@/components/ui/search-input'
 import { getMonthInterval, evaluateBudgetStatus, filterRegularTransactions } from '@/lib/finance'
 import { Plus, WalletCards } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Category, Budget, Transaction } from '@shared/types'
 import type { BudgetFormValues } from '@/features/budgets/schemas/budgetSchema'
 import { useSearchParams } from 'react-router-dom'
-import { Input } from '@/components/ui/input'
 
 type BudgetFilterTab = 'all' | 'budgeted' | 'attention' | 'unbudgeted'
 
@@ -227,7 +227,7 @@ export function BudgetsPage() {
   })
   const updateSearch = (value: string) => {
     const next = new URLSearchParams(searchParams)
-    if (value.trim()) next.set('q', value.trim())
+    if (value.trim()) next.set('q', value)
     else next.delete('q')
     setSearchParams(next)
   }
@@ -297,7 +297,7 @@ export function BudgetsPage() {
           <BudgetSummaryCard {...summaryStats} />
 
           {/* Filter Tabs */}
-          <Input type="search" aria-label="Tìm ngân sách" placeholder="Tìm theo tên danh mục…" value={searchQuery} onChange={(event) => updateSearch(event.target.value)} />
+          <SearchInput aria-label="Tìm ngân sách" placeholder="Tìm theo tên danh mục…" value={searchQuery} onValueChange={updateSearch} />
           <FilterPills
             scrollable
             selected={activeTab}

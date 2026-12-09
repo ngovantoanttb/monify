@@ -13,12 +13,12 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Pagination } from '@/components/shared/Pagination'
 import { FilterPills } from '@/components/shared/FilterPills'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/auth'
 import { useTransactionFilterStore } from '@/stores/transactionFilter'
 import { formatCurrency } from '@/lib/finance'
-import { Plus, ReceiptText, SlidersHorizontal, Search, Calendar, X } from 'lucide-react'
+import { Plus, ReceiptText, SlidersHorizontal, Calendar, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Transaction, Account, Category } from '@shared/types'
 import type { TransactionFormValues } from '@/features/transactions/schemas/transactionSchema'
@@ -372,15 +372,13 @@ export function TransactionsPage() {
       {/* Sticky Search & Filter Bar */}
       <div className="sticky top-[57px] lg:top-0 z-20 bg-background/95 backdrop-blur py-2 space-y-4">
         <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Tìm theo ghi chú..."
-              value={filters.search || ''}
-              onChange={(e) => setFilters({ search: e.target.value })}
-              className="pl-9 h-11 text-sm bg-card"
-            />
-          </div>
+          <SearchInput
+            aria-label="Tìm theo ghi chú"
+            placeholder="Tìm theo ghi chú..."
+            value={filters.search || ''}
+            onValueChange={(search) => setFilters({ search })}
+            wrapperClassName="min-w-0 flex-1"
+          />
           <Button
             variant="outline"
             onClick={() => setIsFilterSheetOpen(true)}

@@ -3,6 +3,7 @@ import { Archive, ArrowDownLeft, ArrowUpRight, ChevronRight, CircleDollarSign, L
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { MoneyInputFrame } from '@/components/shared/MoneyInputFrame'
@@ -94,7 +95,7 @@ export function DailyWalletsPage() {
   const visibleWallets = filteredWallets.slice((walletsPage - 1) * walletsPageSize, walletsPage * walletsPageSize)
   const updateWalletQuery = (query: string, page = 1) => {
     const next = new URLSearchParams(searchParams)
-    if (query.trim()) next.set('q', query.trim())
+    if (query.trim()) next.set('q', query)
     else next.delete('q')
     if (page > 1) next.set('page', String(page))
     else next.delete('page')
@@ -344,13 +345,12 @@ export function DailyWalletsPage() {
         <section className="space-y-3" aria-label="Các mục Túi Thần Tài">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-lg font-semibold">Túi Thần Tài</h2>
-            <Input
-              type="search"
+            <SearchInput
               aria-label="Tìm Túi Thần Tài"
               placeholder="Tìm theo tên túi hoặc ví liên kết…"
               value={searchQuery}
-              onChange={(event) => updateWalletQuery(event.target.value)}
-              className="sm:max-w-xs"
+              onValueChange={(query) => updateWalletQuery(query)}
+              wrapperClassName="sm:max-w-xs"
             />
           </div>
           <div role="tablist" aria-label="Trạng thái túi Thần Tài" className="flex flex-wrap gap-2">

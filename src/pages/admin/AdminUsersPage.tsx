@@ -4,12 +4,12 @@ import { useAuthStore } from '@/stores/auth'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Pagination } from '@/components/shared/Pagination'
-import { Users, Search, Lock, Unlock, Shield, ShieldAlert, ArrowLeft } from 'lucide-react'
+import { Users, Lock, Unlock, Shield, ShieldAlert, ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { UserProfile, UserRole, UserStatus } from '@shared/types'
@@ -36,7 +36,7 @@ export function AdminUsersPage() {
       const res = await adminApi.getUsers({
         page,
         size: 15,
-        search,
+        search: search.trim(),
         role: roleFilter,
         status: statusFilter,
       })
@@ -111,18 +111,17 @@ export function AdminUsersPage() {
 
       {/* Bộ lọc và tìm kiếm */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-muted-foreground pointer-events-none" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Tìm theo tên, email, uid..."
-            className="pl-9 h-10 rounded-xl text-sm"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onValueChange={(value) => {
+            setSearch(value)
+            setPage(1)
+          }}
+          placeholder="Tìm theo tên, email, uid..."
+          aria-label="Tìm người dùng"
+          className="h-10 rounded-xl text-sm"
+          wrapperClassName="min-w-0 flex-1"
+        />
 
         <div className="flex items-center gap-2">
           {/* Lọc vai trò */}

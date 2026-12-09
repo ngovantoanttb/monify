@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TransactionsPage } from '@/pages/member/TransactionsPage'
 import { transactionsService } from '@/features/transactions/services/transactions'
@@ -306,5 +306,37 @@ describe('TransactionsPage transaction visibility tests', () => {
     // Chuyển tiền không làm tăng chi tiêu; tiền lãi được tính vào thu nhập.
     expect(screen.getAllByText('-50.000 ₫')).toHaveLength(2)
     expect(screen.getByText('+10.006.000 ₫')).toBeInTheDocument()
+  })
+
+  it('xóa nhanh nội dung tìm kiếm trong sổ giao dịch', async () => {
+    render(
+      <MemoryRouter>
+        <TransactionsPage />
+      </MemoryRouter>
+    )
+
+    const searchInput = await screen.findByPlaceholderText('Tìm theo ghi chú...')
+    fireEvent.change(searchInput, { target: { value: 'ghi chú cần xóa' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa nội dung tìm kiếm' }))
+
+    expect(searchInput).toHaveValue('')
+  })
+
+  it('giữ đúng nội dung khi nhập tiếng Việt bằng bộ gõ IME', async () => {
+    render(
+      <MemoryRouter>
+        <TransactionsPage />
+      </MemoryRouter>
+    )
+
+    const searchInput = await screen.findByPlaceholderText('Tìm theo ghi chú...')
+    fireEvent.compositionStart(searchInput)
+    fireEvent.change(searchInput, { target: { value: 't' } })
+    fireEvent.change(searchInput, { target: { value: 'te' } })
+    fireEvent.change(searchInput, { target: { value: 'tét' } })
+    fireEvent.compositionEnd(searchInput, { data: 'tét' })
+
+    await waitFor(() => expect(searchInput).toHaveValue('tét'))
   })
 })

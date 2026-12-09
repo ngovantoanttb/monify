@@ -333,6 +333,35 @@ export function summarizeDebtCashFlows(transactions: Transaction[]): DebtCashFlo
   return summary
 }
 
+export interface DebtInterestSummary {
+  received: number
+  paid: number
+}
+
+export function getDebtInterestTransactionLabel(
+  transaction: Pick<Transaction, 'id' | 'note' | 'debtId' | 'kind' | 'type'>
+): string | undefined {
+  if (transaction.kind !== 'interest' || !isDebtTransaction(transaction)) return undefined
+  if (transaction.type === 'income') return 'Lãi cho vay'
+  if (transaction.type === 'expense') return 'Lãi đi vay'
+  return undefined
+}
+
+export function summarizeDebtInterest(transactions: Transaction[]): DebtInterestSummary {
+  const summary: DebtInterestSummary = { received: 0, paid: 0 }
+
+  for (const transaction of transactions) {
+    const label = getDebtInterestTransactionLabel(transaction)
+    if (label === 'Lãi cho vay') {
+      summary.received += Math.round(transaction.amount)
+    } else if (label === 'Lãi đi vay') {
+      summary.paid += Math.round(transaction.amount)
+    }
+  }
+
+  return summary
+}
+
 /**
  * Lọc danh sách giao dịch để chỉ giữ lại các giao dịch thu/chi/chuyển ví thông thường (không tính công nợ)
  */

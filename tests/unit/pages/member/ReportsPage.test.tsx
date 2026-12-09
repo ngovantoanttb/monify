@@ -161,6 +161,30 @@ describe('ReportsPage Component Test', () => {
         createdAt: 7000,
         updatedAt: 7000,
       },
+      {
+        id: 'tx_debt_interest_paid',
+        type: 'expense',
+        amount: 12000,
+        date: Date.now(),
+        accountId: 'acc_1',
+        debtId: 'debt_borrowed',
+        kind: 'interest',
+        note: '[Trả nợ] Ngân hàng',
+        createdAt: 8000,
+        updatedAt: 8000,
+      },
+      {
+        id: 'tx_debt_interest_received',
+        type: 'income',
+        amount: 7000,
+        date: Date.now(),
+        accountId: 'acc_1',
+        debtId: 'debt_lent',
+        kind: 'interest',
+        note: '[Thu hồi nợ] Bạn Tuấn',
+        createdAt: 9000,
+        updatedAt: 9000,
+      },
     ])
 
     vi.mocked(categoriesService.getCategories).mockResolvedValue([
@@ -293,6 +317,20 @@ describe('ReportsPage Component Test', () => {
     })
   })
 
+  it('hiển thị lãi đã nhận từ cho vay và lãi đã trả khi đi vay', async () => {
+    render(
+      <MemoryRouter>
+        <ReportsPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Lãi công nợ trong kỳ')).toBeInTheDocument()
+      expect(screen.getByText('Lãi cho vay đã nhận').parentElement).toHaveTextContent('7.000')
+      expect(screen.getByText('Lãi đi vay đã trả').parentElement).toHaveTextContent('12.000')
+    })
+  })
+
   it('gọi hàm downloadXlsx và downloadCsv khi nhấn các nút xuất báo cáo', async () => {
     const exportExcelSpy = vi.spyOn(exportExcelModule, 'exportFinancialReportToXlsx')
     render(
@@ -336,6 +374,10 @@ describe('ReportsPage Component Test', () => {
     expect(csv).toContain('"Gửi tiết kiệm",50000,"VND","50.000\u00a0₫"')
     expect(csv).toContain('"Lãi Túi Thần Tài"')
     expect(csv).toContain('"Lãi tiết kiệm"')
+    expect(csv).toContain('"Lãi cho vay đã nhận",7000,"VND"')
+    expect(csv).toContain('"Lãi đi vay đã trả",12000,"VND"')
+    expect(csv).toContain('"Lãi cho vay"')
+    expect(csv).toContain('"Lãi đi vay"')
     expect(csv).toContain('Nộp vào kế hoạch Quỹ học phí')
     expect(csv).toContain('Nạp vào Túi Thần Tài')
     expect(csv).toContain('Rút từ Túi Thần Tài')

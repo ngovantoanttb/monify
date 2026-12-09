@@ -15,7 +15,9 @@ import {
   isDebtTransaction,
   filterRegularTransactions,
   getDebtCashFlowKind,
+  getDebtInterestTransactionLabel,
   summarizeDebtCashFlows,
+  summarizeDebtInterest,
   isSavingsOrDailyWalletTransaction,
   filterLedgerTransactions,
   sortTransactionsNewestFirst,
@@ -404,6 +406,21 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
         collected: { amount: 1000, count: 1 },
         borrowed: { amount: 3000, count: 1 },
       })
+    })
+
+    it('tổng hợp riêng lãi đã nhận từ cho vay và lãi đã trả khi đi vay', () => {
+      const interestTransactions: Transaction[] = [
+        { id: 'paid-interest', type: 'expense', amount: 200, date: 1, accountId: 'acc1', debtId: 'd1', kind: 'interest', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
+        { id: 'received-interest', type: 'income', amount: 300, date: 2, accountId: 'acc1', debtId: 'd2', kind: 'interest', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
+        { id: 'unrelated-interest', type: 'income', amount: 500, date: 3, accountId: 'acc1', kind: 'interest', note: 'Khoản khác', createdAt: 1, updatedAt: 1 },
+      ]
+
+      expect(interestTransactions.map(getDebtInterestTransactionLabel)).toEqual([
+        'Lãi đi vay',
+        'Lãi cho vay',
+        undefined,
+      ])
+      expect(summarizeDebtInterest(interestTransactions)).toEqual({ received: 300, paid: 200 })
     })
 
     it('nhận diện và loại trừ cả giao dịch Túi Thần Tài / Tiết kiệm trên Sổ giao dịch', () => {

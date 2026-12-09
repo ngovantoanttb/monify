@@ -15,6 +15,7 @@ import {
   DEBT_CASH_FLOW_LABELS,
   filterRegularTransactions,
   formatCurrency,
+  summarizeDebtInterest,
   sortTransactionsNewestFirst,
   summarizeDebtCashFlows,
 } from '@/lib/finance'
@@ -237,6 +238,7 @@ export function ReportsPage() {
       savingsRate,
       expenseByCategory,
       incomeByCategory,
+      debtInterest: summarizeDebtInterest(transactions),
       debtCashFlows: summarizeDebtCashFlows(transactions),
     }
   }, [transactions])
@@ -556,6 +558,26 @@ export function ReportsPage() {
                 </span>
               </Card>
             ))}
+          </div>
+        </section>
+      )}
+
+      {!isLoading && (
+        <section className="space-y-3" aria-label="Lãi công nợ trong kỳ">
+          <h3 className="text-sm font-semibold text-foreground">Lãi công nợ trong kỳ</h3>
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
+            <Card className="p-4 space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Lãi cho vay đã nhận</span>
+              <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(summary.debtInterest.received)}
+              </div>
+            </Card>
+            <Card className="p-4 space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Lãi đi vay đã trả</span>
+              <div className="text-lg font-bold text-destructive">
+                {formatCurrency(summary.debtInterest.paid)}
+              </div>
+            </Card>
           </div>
         </section>
       )}

@@ -257,8 +257,8 @@ describe('CSV Export with UTF-8 BOM Test', () => {
       { id: 'expense', type: 'expense', amount: 100, date: 1, accountId: 'acc_wallet', categoryId: 'cat_food', createdAt: 1, updatedAt: 1 },
       { id: 'income', type: 'income', amount: 300, date: 2, accountId: 'acc_wallet', categoryId: 'cat_salary', createdAt: 1, updatedAt: 1 },
       { id: 'lent', type: 'expense', amount: 500, date: 3, accountId: 'acc_wallet', categoryId: 'cat_food', note: '[Cho vay] B', createdAt: 1, updatedAt: 1 },
-      { id: 'repaid', type: 'expense', amount: 200, date: 4, accountId: 'acc_wallet', categoryId: 'cat_food', debtId: 'd1', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
-      { id: 'collected', type: 'income', amount: 250, date: 5, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
+      { id: 'repaid', type: 'expense', amount: 200, date: 4, accountId: 'acc_wallet', categoryId: 'cat_food', debtId: 'd1', kind: 'interest', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
+      { id: 'collected', type: 'income', amount: 250, date: 5, accountId: 'acc_wallet', categoryId: 'cat_salary', kind: 'interest', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
       { id: 'borrowed', type: 'income', amount: 400, date: 6, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Vay tiền] A', createdAt: 1, updatedAt: 1 },
     ]
 
@@ -272,9 +272,13 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     expect(csv).toContain('"Trả nợ",200,"1 giao dịch"')
     expect(csv).toContain('"Thu hồi",250,"1 giao dịch"')
     expect(csv).toContain('"Vay",400,"1 giao dịch"')
+    expect(csv).toContain('"LÃI CÔNG NỢ TRONG KỲ"')
+    expect(csv).toContain('"Lãi cho vay đã nhận",250,"VND"')
+    expect(csv).toContain('"Lãi đi vay đã trả",200,"VND"')
+    expect(csv).not.toContain('"Công nợ",0,"0 giao dịch"')
     expect(csv).toContain('"Công nợ","Cho vay",500')
-    expect(csv).toContain('"Công nợ","Trả nợ",200')
-    expect(csv).toContain('"Công nợ","Thu hồi",250')
+    expect(csv).toContain('"Công nợ","Lãi đi vay",200')
+    expect(csv).toContain('"Công nợ","Lãi cho vay",250')
     expect(csv).toContain('"Công nợ","Vay",400')
     expect(csv.indexOf('"Vay",400,"1 giao dịch"')).toBeLessThan(
       csv.indexOf('"Trả nợ",200,"1 giao dịch"')

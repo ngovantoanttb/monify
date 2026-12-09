@@ -13,9 +13,11 @@ import {
   filterRegularTransactions,
   formatCurrency,
   getDebtCashFlowKind,
+  getDebtInterestTransactionLabel,
   getTransactionDisplayTimestamp,
   getSavingsTransactionLabel,
   sortTransactionsByDisplayTimestampNewestFirst,
+  summarizeDebtInterest,
   summarizeDebtCashFlows,
 } from './index'
 import {
@@ -409,6 +411,7 @@ export function exportFinancialReportToXlsx(
   const expenseCount = regularTransactions.filter((t) => t.type === 'expense').length
   const transferCount = transactions.filter((t) => t.type === 'transfer').length
   const debtCashFlows = summarizeDebtCashFlows(transactions)
+  const debtInterest = summarizeDebtInterest(transactions)
 
   // ==========================================================================
   // Sheet 1: Tổng quan báo cáo (9 columns A..I)
@@ -530,7 +533,7 @@ export function exportFinancialReportToXlsx(
     })
   }
   addSectionTitle('DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)')
-  for (const kind of ['borrowed', 'repaid', 'lent', 'collected', 'other'] as const) {
+  for (const kind of ['borrowed', 'repaid', 'lent', 'collected'] as const) {
     const total = debtCashFlows[kind]
     s1Rows.push({
       height: 22,
@@ -541,6 +544,23 @@ export function exportFinancialReportToXlsx(
       ],
     })
   }
+  addSectionTitle('LÃI CÔNG NỢ TRONG KỲ')
+  s1Rows.push({
+    height: 22,
+    cells: [
+      textCell('Lãi cho vay đã nhận', STYLE.TEXT),
+      numCell(debtInterest.received, STYLE.CURRENCY_INCOME),
+      textCell('Lãi đã nhận', STYLE.TEXT),
+    ],
+  })
+  s1Rows.push({
+    height: 22,
+    cells: [
+      textCell('Lãi đi vay đã trả', STYLE.TEXT_ZEBRA),
+      numCell(debtInterest.paid, STYLE.CURRENCY_EXPENSE),
+      textCell('Lãi đã trả', STYLE.TEXT_ZEBRA),
+    ],
+  })
   s1Rows.push({
     height: 22,
     cells: [
@@ -967,8 +987,11 @@ export function exportFinancialReportToXlsx(
         typeStr = 'Chi tiêu'
       }
 
-      const categoryName = debtKind
-        ? DEBT_TRANSACTION_LABELS[debtKind]
+      const debtInterestLabel = getDebtInterestTransactionLabel(tx)
+      const categoryName = debtInterestLabel
+        ? debtInterestLabel
+        : debtKind
+          ? DEBT_TRANSACTION_LABELS[debtKind]
         : tx.categoryId
           ? categoryMap.get(tx.categoryId)?.name || 'Khác'
           : tx.type === 'transfer'

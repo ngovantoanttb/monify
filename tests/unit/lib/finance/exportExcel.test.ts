@@ -240,8 +240,8 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
       { id: 'expense', type: 'expense', amount: 100, date, accountId: 'acc_wallet', categoryId: 'cat_food', createdAt: 1, updatedAt: 1 },
       { id: 'income', type: 'income', amount: 300, date, accountId: 'acc_wallet', categoryId: 'cat_salary', createdAt: 1, updatedAt: 1 },
       { id: 'lent', type: 'expense', amount: 500, date, accountId: 'acc_wallet', categoryId: 'cat_food', note: '[Cho vay] B', createdAt: 1, updatedAt: 1 },
-      { id: 'repaid', type: 'expense', amount: 200, date, accountId: 'acc_wallet', categoryId: 'cat_food', debtId: 'd1', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
-      { id: 'collected', type: 'income', amount: 250, date, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
+      { id: 'repaid', type: 'expense', amount: 200, date, accountId: 'acc_wallet', categoryId: 'cat_food', debtId: 'd1', kind: 'interest', note: '[Trả nợ] A', createdAt: 1, updatedAt: 1 },
+      { id: 'collected', type: 'income', amount: 250, date, accountId: 'acc_wallet', categoryId: 'cat_salary', kind: 'interest', note: '[Thu hồi nợ] B', createdAt: 1, updatedAt: 1 },
       { id: 'borrowed', type: 'income', amount: 400, date, accountId: 'acc_wallet', categoryId: 'cat_salary', note: '[Vay tiền] A', createdAt: 1, updatedAt: 1 },
     ]
     const files = readZipEntries(exportFinancialReportToXlsx(debtTransactions, categories, accounts))
@@ -249,6 +249,7 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     const sheet2 = files['xl/worksheets/sheet2.xml']!
     const getSummaryRow = (label: string) =>
       sheet1.match(new RegExp(`<row r="\\d+"[^>]*>.*?<t xml:space="preserve">${label}</t>.*?</row>`))?.[0]
+    const sheet1Rows = Array.from(sheet1.matchAll(/<row\b[^>]*>.*?<\/row>/g), ([row]) => row)
 
     expect(getSummaryRow('Tổng thu nhập')).toContain('<v>300</v>')
     expect(getSummaryRow('Tổng chi tiêu')).toContain('<v>100</v>')
@@ -258,13 +259,22 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(getSummaryRow('Trả nợ')).toContain('<v>200</v>')
     expect(getSummaryRow('Cho vay')).toContain('<v>500</v>')
     expect(getSummaryRow('Thu hồi')).toContain('<v>250</v>')
+    expect(getSummaryRow('Lãi cho vay đã nhận')).toContain('<v>250</v>')
+    expect(getSummaryRow('Lãi đi vay đã trả')).toContain('<v>200</v>')
+    expect(
+      sheet1Rows.some(
+        (row) =>
+          row.includes('<t xml:space="preserve">Công nợ</t>') &&
+          row.includes('0 giao dịch công nợ')
+      )
+    ).toBe(false)
     expect(sheet1).not.toContain('Vay nhận')
     expect(sheet1).not.toContain('Đã trả nợ')
     expect(sheet1).not.toContain('Thu hồi cho vay')
     expect(sheet2.match(/<t xml:space="preserve">Công nợ<\/t>/g)).toHaveLength(4)
     expect(sheet2).toContain('Cho vay')
-    expect(sheet2).toContain('Trả nợ')
-    expect(sheet2).toContain('Thu hồi')
+    expect(sheet2).toContain('Lãi đi vay')
+    expect(sheet2).toContain('Lãi cho vay')
     expect(sheet2).toContain('Vay')
   })
 

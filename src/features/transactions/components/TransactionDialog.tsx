@@ -188,7 +188,7 @@ export function TransactionDialog({
               placeholder="0"
               value={formattedAmount}
               onChange={handleAmountChange}
-              className="h-14 py-2 text-2xl font-bold tracking-tight text-foreground"
+              className="h-14 py-2 text-2xl tracking-tight text-foreground"
             />
           </MoneyInputFrame>
           {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}

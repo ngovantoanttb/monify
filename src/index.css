@@ -110,6 +110,11 @@ textarea {
   box-sizing: border-box;
 }
 
+/* Icon-only buttons keep their surface transparent on hover. */
+button:has(> svg:only-child):hover {
+  background-color: transparent !important;
+}
+
 /* Keep browser autofill from painting a contrasting background over dark inputs. */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,

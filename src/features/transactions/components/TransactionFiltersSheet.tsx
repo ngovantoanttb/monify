@@ -219,9 +219,9 @@ export function TransactionFiltersSheet({
         </div>
 
         {/* Lọc theo loại */}
-        <div className="space-y-1.5">
-          <Label>Loại giao dịch</Label>
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+        <div className="space-y-2.5">
+          <Label className="text-sm font-semibold">Loại giao dịch</Label>
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-xs">
             {[
               { label: 'Tất cả', val: undefined },
               { label: 'Chi tiêu', val: 'expense' },
@@ -232,9 +232,9 @@ export function TransactionFiltersSheet({
                 key={item.label}
                 type="button"
                 onClick={() => onApplyFilters({ type: item.val as TransactionType })}
-                className={`py-2 px-1 text-xs font-semibold rounded-lg border touch-target transition-colors truncate ${
+                className={`py-2 px-1 text-center font-medium rounded-lg border transition-colors ${
                   filters.type === item.val
-                    ? 'border-primary bg-primary/10 text-primary'
+                    ? 'border-primary bg-primary/10 text-primary font-bold'
                     : 'border-border text-muted-foreground hover:bg-accent'
                 }`}
               >

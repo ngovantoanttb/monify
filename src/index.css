@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --date-input-icon: #64748b;
     --background: 210 40% 98%; /* #F8FAFC */
     --foreground: 222 47% 11%; /* #0F172A */
 
@@ -41,6 +42,7 @@
   }
 
   .dark {
+    --date-input-icon: #cbd5e1;
     color-scheme: dark;
     --background: 222 47% 11%; /* #0F172A */
     --foreground: 210 40% 98%;
@@ -271,6 +273,13 @@ input[type="month"]::-webkit-calendar-picker-indicator {
 
 /* DateInput uses a Lucide icon in the component instead of the native indicator. */
 .date-input-native::-webkit-calendar-picker-indicator {
+  display: none;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.date-native-input::-webkit-calendar-picker-indicator {
   display: none;
   width: 0;
   height: 0;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'monify-static-v4'
+const CACHE_NAME = 'monify-static-v6'
 const STATIC_ASSETS = [
   '/',
   '/offline.html',

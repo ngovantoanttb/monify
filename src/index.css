@@ -268,3 +268,11 @@ input[type="month"]::-webkit-calendar-picker-indicator {
   opacity: 0.9;
   filter: none !important;
 }
+
+/* DateInput uses a Lucide icon in the component instead of the native indicator. */
+.date-input-native::-webkit-calendar-picker-indicator {
+  display: none;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}

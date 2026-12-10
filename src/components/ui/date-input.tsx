@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { X } from 'lucide-react'
+import { Calendar, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface DateInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
@@ -18,11 +18,15 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
         onChange={onChange}
         placeholder="dd/mm/yyyy"
         className={cn(
-          'block h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground appearance-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
+          'date-input-native block h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground appearance-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
           value ? 'pr-16 sm:pr-20' : 'pr-10',
           className
         )}
         {...props}
+      />
+      <Calendar
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground"
       />
       {value && (
         <button

@@ -3,14 +3,18 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { DashboardPage } from '@/pages/member/DashboardPage'
 
-const { year, month, txDate } = vi.hoisted(() => {
+const { year, month, txDate, overdueDueDate, upcomingDueDate } = vi.hoisted(() => {
   const now = new Date()
   const y = now.getFullYear()
   const m = now.getMonth() + 1
+  const overdueDueDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()
+  const upcomingDueDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
   return {
     year: y,
     month: m,
     txDate: new Date(y, m - 1, 10, 12, 0, 0).getTime(),
+    overdueDueDate,
+    upcomingDueDate,
   }
 })
 
@@ -81,6 +85,18 @@ vi.mock('@/features/debts/services/debts', () => ({
         content: 'Vay mua xe',
         principal: 5000000,
         paidAmount: 2000000,
+        dueDate: upcomingDueDate,
+        createdAt: txDate,
+        updatedAt: txDate,
+      },
+      {
+        id: 'd2',
+        kind: 'lent',
+        personName: 'Chị Lan',
+        content: 'Cho vay',
+        principal: 1000000,
+        paidAmount: 0,
+        dueDate: overdueDueDate,
         createdAt: txDate,
         updatedAt: txDate,
       },
@@ -127,5 +143,7 @@ describe('DashboardPage debt separation tests', () => {
     expect(screen.getAllByText(/14\.000\.000/).length).toBeGreaterThan(0)
     expect(screen.getByText('Quỹ học phí · Tiết kiệm')).toBeInTheDocument()
     expect(screen.getAllByText('3.000.000 ₫').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /khoản vay sắp đến hạn/ })).toHaveAttribute('href', '/debts?tab=upcoming')
+    expect(screen.getByRole('link', { name: /khoản vay đã quá hạn/ })).toHaveAttribute('href', '/debts?tab=overdue')
   })
 })

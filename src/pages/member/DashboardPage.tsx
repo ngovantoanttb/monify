@@ -29,6 +29,11 @@ import {
 import { TrendingUp, TrendingDown, Wallet, PiggyBank } from 'lucide-react'
 import type { Account, Budget, Category, Debt, DebtHistory, Transaction, Goal } from '@shared/types'
 
+type DeadlineAlert = {
+  message: string
+  to: string
+}
+
 const CategoryPieChart = React.lazy(() =>
   import('@/features/dashboard/components/CategoryPieChart').then((module) => ({
     default: module.CategoryPieChart,
@@ -54,7 +59,7 @@ export function DashboardPage() {
   const [debts, setDebts] = React.useState<Debt[]>([])
   const [debtHistories, setDebtHistories] = React.useState<DebtHistory[]>([])
   const [debtTransactionIds, setDebtTransactionIds] = React.useState<Set<string>>(() => new Set())
-  const [deadlineAlerts, setDeadlineAlerts] = React.useState<string[]>([])
+  const [deadlineAlerts, setDeadlineAlerts] = React.useState<DeadlineAlert[]>([])
 
   const loadDashboardData = React.useCallback(async () => {
     if (!user?.uid) return
@@ -90,16 +95,16 @@ export function DashboardPage() {
       const dueTodayDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate >= todayStart && debt.dueDate < todayStart + 24 * 60 * 60 * 1000 && debt.paidAmount < debt.principal)
       const soonDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate >= todayStart + 24 * 60 * 60 * 1000 && debt.dueDate <= threeDaysEnd && debt.paidAmount < debt.principal)
       const overdueDebts = debtList.filter((debt) => debt.dueDate && debt.dueDate < todayStart && debt.paidAmount < debt.principal)
-      const nextDeadlineAlerts: string[] = []
-      if (overdueDebts.length) nextDeadlineAlerts.push(`${overdueDebts.length} khoản vay đã quá hạn.`)
-      if (dueTodayDebts.length) nextDeadlineAlerts.push(`${dueTodayDebts.length} khoản vay đến hạn.`)
-      if (soonDebts.length) nextDeadlineAlerts.push(`${soonDebts.length} khoản vay sắp đến hạn trong 3 ngày.`)
+      const nextDeadlineAlerts: DeadlineAlert[] = []
+      if (overdueDebts.length) nextDeadlineAlerts.push({ message: `${overdueDebts.length} khoản vay đã quá hạn.`, to: '/debts?tab=overdue' })
+      if (dueTodayDebts.length) nextDeadlineAlerts.push({ message: `${dueTodayDebts.length} khoản vay đến hạn.`, to: '/debts?tab=due' })
+      if (soonDebts.length) nextDeadlineAlerts.push({ message: `${soonDebts.length} khoản vay sắp đến hạn.`, to: '/debts?tab=upcoming' })
       const maturityPlans = savingsPlans.filter((plan) => {
         const maturity = new Date(`${plan.startDate}T00:00:00`).setMonth(new Date(`${plan.startDate}T00:00:00`).getMonth() + plan.termMonths)
         return maturity >= now && maturity <= now + 30 * 24 * 60 * 60 * 1000
       })
       if (maturityPlans.length) {
-        nextDeadlineAlerts.push(`${maturityPlans.length} kế hoạch tiết kiệm sắp đáo hạn trong 30 ngày.`)
+        nextDeadlineAlerts.push({ message: `${maturityPlans.length} kế hoạch tiết kiệm sắp đáo hạn trong 30 ngày.`, to: '/savings?status=upcoming' })
       }
       setDeadlineAlerts(nextDeadlineAlerts)
 
@@ -331,15 +336,15 @@ export function DashboardPage() {
       {deadlineAlerts.length > 0 && (
         <Card className="border-amber-300/70 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20">
           <div className="p-4">
-            <h2 className="font-semibold text-amber-800 dark:text-amber-300">Nhắc hạn tài chính</h2>
+            <h2 className="font-semibold text-amber-800 dark:text-amber-300">Nhắc hạn công nợ</h2>
             <ul className="mt-2 space-y-1 text-sm text-amber-900/80 dark:text-amber-200/80">
               {deadlineAlerts.map((alert) => (
-                <li key={alert}>
+                <li key={alert.message}>
                   <Link
-                    to={alert.includes('quá hạn') ? '/debts?tab=overdue' : alert.includes('đến hạn') ? '/debts?tab=due' : alert.includes('sắp đến hạn') ? '/debts?tab=upcoming' : '/savings?status=upcoming'}
+                    to={alert.to}
                     className="block px-1 py-0.5 hover:underline"
                   >
-                    • {alert}
+                    • {alert.message}
                   </Link>
                 </li>
               ))}

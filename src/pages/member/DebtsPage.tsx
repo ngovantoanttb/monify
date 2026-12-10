@@ -253,9 +253,7 @@ export function DebtsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Quản lý Công nợ
-          </h2>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Quản lý Công nợ</h2>
           <p className="text-xs sm:text-sm text-muted-foreground">
             Theo dõi các khoản tiền bạn cho vay và các khoản bạn đang vay
           </p>
@@ -309,15 +307,11 @@ export function DebtsPage() {
               <CardContent className="space-y-1.5">
                 <div className="flex justify-between items-baseline text-xs text-muted-foreground">
                   <span>Tổng tiền cho vay:</span>
-                  <span className="font-semibold text-foreground">
-                    {formatCurrency(summaryStats.lentPrincipal)}
-                  </span>
+                  <span className="font-semibold text-foreground">{formatCurrency(summaryStats.lentPrincipal)}</span>
                 </div>
                 <div className="flex justify-between items-baseline text-xs text-muted-foreground">
                   <span>Đã thu hồi:</span>
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(summaryStats.lentPaid)}
-                  </span>
+                  <span className="font-medium text-foreground">{formatCurrency(summaryStats.lentPaid)}</span>
                 </div>
                 <div className="flex justify-between items-baseline pt-1 border-t border-border/40">
                   <span className="text-xs font-semibold text-foreground">Còn phải thu:</span>
@@ -351,9 +345,7 @@ export function DebtsPage() {
                 </div>
                 <div className="flex justify-between items-baseline text-xs text-muted-foreground">
                   <span>Đã thanh toán:</span>
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(summaryStats.borrowedPaid)}
-                  </span>
+                  <span className="font-medium text-foreground">{formatCurrency(summaryStats.borrowedPaid)}</span>
                 </div>
                 <div className="flex justify-between items-baseline pt-1 border-t border-border/40">
                   <span className="text-xs font-semibold text-foreground">Còn phải trả:</span>
@@ -366,18 +358,53 @@ export function DebtsPage() {
           </div>
 
           {/* Filter Tabs */}
-          <SearchInput aria-label="Tìm khoản nợ" placeholder="Tìm theo người hoặc nội dung khoản nợ…" value={searchQuery} onValueChange={updateSearch} />
+          <SearchInput
+            aria-label="Tìm khoản nợ"
+            placeholder="Tìm theo người hoặc nội dung khoản nợ…"
+            value={searchQuery}
+            onValueChange={updateSearch}
+          />
           <FilterPills
             selected={activeTab}
             onSelect={updateTab}
             options={[
               { value: 'all', label: `Tất cả (${debts.length})` },
-              { value: 'unsettled', label: 'Chưa tất toán' },
-              ...(summaryStats.overdueCount > 0 ? [{ value: 'overdue' as const, label: <><AlertCircle className="inline h-3.5 w-3.5 mr-1" />Quá hạn ({summaryStats.overdueCount})</> }] : []),
+
+              ...(summaryStats.overdueCount > 0
+                ? [
+                    {
+                      value: 'overdue' as const,
+                      label: (
+                        <>
+                          <AlertCircle className="inline h-3.5 w-3.5 mr-1" />
+                          Quá hạn ({summaryStats.overdueCount})
+                        </>
+                      ),
+                    },
+                  ]
+                : []),
+              { value: 'upcoming' as const, label: 'Sắp đến hạn' },
               { value: 'due' as const, label: 'Đến hạn' },
-              { value: 'upcoming' as const, label: 'Sắp đến hạn (3 ngày)' },
-              { value: 'lent', label: <><span className="sm:hidden">Cho vay</span><span className="hidden sm:inline">Tôi cho vay</span></> },
-              { value: 'borrowed', label: <><span className="sm:hidden">Đi vay</span><span className="hidden sm:inline">Tôi vay</span></> },
+              { value: 'overdue' as const, label: 'Quá hạn' },
+              {
+                value: 'lent',
+                label: (
+                  <>
+                    <span className="sm:hidden">Cho vay</span>
+                    <span className="hidden sm:inline">Cho vay</span>
+                  </>
+                ),
+              },
+              {
+                value: 'borrowed',
+                label: (
+                  <>
+                    <span className="sm:hidden">Đi vay</span>
+                    <span className="hidden sm:inline">Vay</span>
+                  </>
+                ),
+              },
+              { value: 'unsettled', label: 'Chưa tất toán' },
               { value: 'settled', label: 'Đã tất toán' },
             ]}
           />

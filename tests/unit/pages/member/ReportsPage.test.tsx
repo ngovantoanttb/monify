@@ -12,6 +12,7 @@ import { debtsService } from '@/features/debts/services/debts'
 import { savingsService } from '@/features/savings/services/savings'
 import * as exportCsvModule from '@/lib/finance/exportCsv'
 import * as exportExcelModule from '@/lib/finance/exportExcel'
+import { createAuthState } from '../../helpers/authState'
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: vi.fn(),
@@ -60,7 +61,7 @@ vi.mock('@/features/savings/services/savings', () => ({
 }))
 
 vi.mock('@/lib/finance/exportCsv', async () => {
-  const actual = await vi.importActual<any>('@/lib/finance/exportCsv')
+  const actual = await vi.importActual<typeof import('@/lib/finance/exportCsv')>('@/lib/finance/exportCsv')
   return {
     ...actual,
     downloadCsv: vi.fn(),
@@ -68,7 +69,7 @@ vi.mock('@/lib/finance/exportCsv', async () => {
 })
 
 vi.mock('@/lib/finance/exportExcel', async () => {
-  const actual = await vi.importActual<any>('@/lib/finance/exportExcel')
+  const actual = await vi.importActual<typeof import('@/lib/finance/exportExcel')>('@/lib/finance/exportExcel')
   return {
     ...actual,
     downloadXlsx: vi.fn(),
@@ -79,9 +80,17 @@ describe('ReportsPage Component Test', () => {
   beforeEach(() => {
     vi.clearAllMocks()
 
-    vi.mocked(useAuthStore).mockReturnValue({
-      user: { uid: 'user_1', email: 'test@monify.vn', displayName: 'Test User' },
-    } as any)
+    vi.mocked(useAuthStore).mockReturnValue(createAuthState({
+      user: {
+        uid: 'user_1',
+        email: 'test@monify.vn',
+        displayName: 'Test User',
+        role: 'member',
+        status: 'active',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    }))
 
     vi.mocked(transactionsService.getAllTransactions).mockResolvedValue([
       {
@@ -258,10 +267,10 @@ describe('ReportsPage Component Test', () => {
     expect(screen.getByText('Năm nay')).toBeInTheDocument()
 
     await waitFor(() => {
-      expect(screen.getByText(/20\.000\.000/i)).toBeInTheDocument() // Tổng thu
+      expect(screen.getByText(/20\.051\.000/i)).toBeInTheDocument() // Tổng thu gồm lãi
       expect(screen.getAllByText(/5\.000\.000/i).length).toBeGreaterThanOrEqual(2) // Tổng chi & Danh mục
-      expect(screen.getByText(/15\.000\.000/i)).toBeInTheDocument() // Tiết kiệm ròng
-      expect(screen.getByText('75%')).toBeInTheDocument() // Tỷ lệ tiết kiệm (15/20)
+      expect(screen.getByText(/15\.051\.000/i)).toBeInTheDocument() // Tiết kiệm ròng
+      expect(screen.getByText('75.1%')).toBeInTheDocument() // Tỷ lệ tiết kiệm
       expect(screen.getByText('Túi Thần Tài')).toBeInTheDocument()
       expect(screen.getByText('Gửi tiết kiệm')).toBeInTheDocument()
       expect(screen.getByText('1.000 ₫')).toBeInTheDocument()
@@ -297,7 +306,7 @@ describe('ReportsPage Component Test', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Túi Thần Tài')).toBeInTheDocument()
-      expect(screen.getByText('2.000 ₫')).toBeInTheDocument()
+      expect(screen.getAllByText('2.000 ₫').length).toBeGreaterThan(0)
     })
     const savingsInterestRow = screen.getByText('Gửi tiết kiệm').parentElement
     expect(savingsInterestRow).not.toBeNull()
@@ -340,7 +349,7 @@ describe('ReportsPage Component Test', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('20.000.000 ₫')).toBeInTheDocument()
+      expect(screen.getByText('20.051.000 ₫')).toBeInTheDocument()
     })
 
     const exportExcelBtn = screen.getByRole('button', { name: /Xuất file Excel/i })
@@ -369,6 +378,7 @@ describe('ReportsPage Component Test', () => {
     fireEvent.click(exportCsvBtn)
     expect(exportCsvModule.downloadCsv).toHaveBeenCalled()
     const csv = vi.mocked(exportCsvModule.downloadCsv).mock.calls.slice(-1)[0]?.[0] || ''
+    expect(csv).toContain('"Tổng thu nhập",20051000,"VND"')
     expect(csv).toContain('LÃI NHẬN TRONG KỲ')
     expect(csv).toContain('"Túi Thần Tài",1000,"VND","1.000\u00a0₫"')
     expect(csv).toContain('"Gửi tiết kiệm",50000,"VND","50.000\u00a0₫"')

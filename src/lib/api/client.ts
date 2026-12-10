@@ -36,6 +36,16 @@ export interface ApiClientOptions extends RequestInit {
   retryOn401?: boolean
 }
 
+interface ApiError extends Error {
+  status: number
+  code?: string
+  data: unknown
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
 export async function apiClient<T>(endpoint: string, options: ApiClientOptions = {}): Promise<T> {
   const { retryOn401 = true, ...fetchOptions } = options
 
@@ -69,30 +79,35 @@ export async function apiClient<T>(endpoint: string, options: ApiClientOptions =
     }
   }
 
-  const data = await response.json().catch(() => null)
+  const data: unknown = await response.json().catch(() => null)
 
   if (!response.ok) {
-    const error = new Error(data?.message || 'Yêu cầu máy chủ thất bại')
-    ;(error as any).status = response.status
-    ;(error as any).code = data?.code
-    ;(error as any).data = data
+    const body = isRecord(data) ? data : {}
+    const error: ApiError = Object.assign(
+      new Error(typeof body.message === 'string' ? body.message : 'Yêu cầu máy chủ thất bại'),
+      {
+        status: response.status,
+        code: typeof body.code === 'string' ? body.code : undefined,
+        data,
+      }
+    )
     throw error
   }
 
-  return data?.data as T
+  return (isRecord(data) ? data.data : undefined) as T
 }
 
 apiClient.get = <T>(endpoint: string, options?: ApiClientOptions): Promise<T> =>
   apiClient<T>(endpoint, { ...options, method: 'GET' })
 
-apiClient.post = <T>(endpoint: string, body?: any, options?: ApiClientOptions): Promise<T> =>
+apiClient.post = <T>(endpoint: string, body?: unknown, options?: ApiClientOptions): Promise<T> =>
   apiClient<T>(endpoint, {
     ...options,
     method: 'POST',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
 
-apiClient.patch = <T>(endpoint: string, body?: any, options?: ApiClientOptions): Promise<T> =>
+apiClient.patch = <T>(endpoint: string, body?: unknown, options?: ApiClientOptions): Promise<T> =>
   apiClient<T>(endpoint, {
     ...options,
     method: 'PATCH',

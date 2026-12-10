@@ -8,6 +8,7 @@ import { AdminConfigPage } from '@/pages/admin/AdminConfigPage'
 import { AdminStatsPage } from '@/pages/admin/AdminStatsPage'
 import { adminApi } from '@/lib/api/admin'
 import { useAuthStore } from '@/stores/auth'
+import { createAuthState } from '../../helpers/authState'
 
 vi.mock('@/lib/api/admin', () => ({
   adminApi: {
@@ -32,7 +33,7 @@ describe('Admin Pages Component Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks()
 
-    vi.mocked(useAuthStore).mockReturnValue({
+    vi.mocked(useAuthStore).mockReturnValue(createAuthState({
       user: {
         uid: 'admin_test',
         email: 'admin@monify.vn',
@@ -42,12 +43,9 @@ describe('Admin Pages Component Tests', () => {
         createdAt: 1000,
         updatedAt: 1000,
       },
-      token: 'mock_token',
       isAuthenticated: true,
-      hasRole: (r: string) => r === 'admin',
-      setAuth: vi.fn(),
-      clearAuth: vi.fn(),
-    } as any)
+      hasRole: (role) => role === 'admin',
+    }))
 
     vi.mocked(adminApi.getStats).mockResolvedValue({
       stats: {

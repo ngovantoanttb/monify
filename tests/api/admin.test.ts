@@ -9,7 +9,11 @@ import { createSession } from '../../server/auth/session'
 import type { IncomingMessage, ServerResponse } from 'http'
 import type { UserProfile } from '@shared/types'
 
-const mockDbStore: Record<string, any> = {}
+const mockDbStore: Record<string, unknown> = {}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+}
 
 vi.mock('../../server/firebase/admin', () => {
   return {
@@ -23,7 +27,7 @@ vi.mock('../../server/firebase/admin', () => {
             return Object.keys(mockDbStore).some((k) => k.startsWith(path + '/'))
           },
           val: () => (path ? mockDbStore[path] : mockDbStore),
-          forEach: (cb: (child: any) => void) => {
+          forEach: (cb: (child: { key: string; val: () => unknown }) => void) => {
             if (!path) {
               Object.entries(mockDbStore).forEach(([k, v]) => cb({ key: k, val: () => v }))
               return
@@ -39,18 +43,19 @@ vi.mock('../../server/firebase/admin', () => {
             })
           },
         }),
-        set: async (val: any) => {
+        set: async (val: unknown) => {
           if (path) mockDbStore[path] = val
         },
-        update: async (val: any) => {
+        update: async (val: Record<string, unknown>) => {
           if (path) {
-            mockDbStore[path] = { ...mockDbStore[path], ...val }
+            mockDbStore[path] = { ...asRecord(mockDbStore[path]), ...val }
           } else {
             for (const [k, v] of Object.entries(val)) {
               if (k.startsWith('authSessions/') && k.endsWith('/revokedAt')) {
                 const sid = k.split('/')[1]
-                if (mockDbStore[`authSessions/${sid}`]) {
-                  mockDbStore[`authSessions/${sid}`].revokedAt = v
+                const session = asRecord(mockDbStore[`authSessions/${sid}`])
+                if (Object.keys(session).length > 0) {
+                  session.revokedAt = v
                 }
               }
               mockDbStore[k] = v
@@ -61,18 +66,18 @@ vi.mock('../../server/firebase/admin', () => {
           const newKey = `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
           return {
             key: newKey,
-            set: async (val: any) => {
+            set: async (val: unknown) => {
               mockDbStore[`adminAuditLogs/${newKey}`] = val
             },
           }
         },
         orderByChild: (_child: string) => ({
-          equalTo: (val: any) => ({
+          equalTo: (val: unknown) => ({
             get: async () => ({
-              exists: () => Object.values(mockDbStore).some((v: any) => v?.uid === val),
-              forEach: (cb: (child: any) => void) => {
-                Object.entries(mockDbStore).forEach(([k, v]: [string, any]) => {
-                  if (k.startsWith('authSessions/') && v?.uid === val) {
+              exists: () => Object.values(mockDbStore).some((v) => asRecord(v).uid === val),
+              forEach: (cb: (child: { key: string; val: () => unknown }) => void) => {
+                Object.entries(mockDbStore).forEach(([k, v]) => {
+                  if (k.startsWith('authSessions/') && asRecord(v).uid === val) {
                     cb({ key: k.replace('authSessions/', ''), val: () => v })
                   }
                 })
@@ -92,9 +97,9 @@ function createMockReqRes(options: {
   method?: string
   url?: string
   headers?: Record<string, string>
-  body?: any
+  body?: unknown
   query?: Record<string, string>
-}): { req: IncomingMessage; res: ServerResponse; getResult: () => { statusCode: number; data: any } } {
+}) {
   let statusCode = 200
   let responseData = ''
 
@@ -103,7 +108,7 @@ function createMockReqRes(options: {
     url: options.url || '/',
     headers: options.headers || {},
     query: options.query,
-    on: (event: string, callback: any) => {
+    on: (event: string, callback: (data?: string) => void) => {
       if (event === 'data' && options.body) {
         callback(typeof options.body === 'string' ? options.body : JSON.stringify(options.body))
       }
@@ -112,7 +117,7 @@ function createMockReqRes(options: {
       }
       return req
     },
-  } as any
+  } as unknown as IncomingMessage
 
   const res = {
     statusCode: 200,
@@ -121,11 +126,11 @@ function createMockReqRes(options: {
       statusCode = code
       return res
     },
-    end: (chunk?: any) => {
+    end: (chunk?: string) => {
       if (chunk) responseData = chunk.toString()
       return res
     },
-  } as any
+  } as unknown as ServerResponse
 
   return {
     req,
@@ -217,15 +222,15 @@ describe('Admin Serverless Functions Test', () => {
     expect(result.data.status).toBe('locked')
 
     // Trạng thái trong DB đổi thành locked
-    expect(mockDbStore[`users/${memberUid}`].status).toBe('locked')
+    expect(asRecord(mockDbStore[`users/${memberUid}`]).status).toBe('locked')
 
     // Phiên của member bị thu hồi
-    expect(mockDbStore[`authSessions/${memberSession.sid}`].revokedAt).toBeDefined()
+    expect(asRecord(mockDbStore[`authSessions/${memberSession.sid}`]).revokedAt).toBeDefined()
 
     // Nhật ký quản trị được ghi
-    const logs = Object.values(mockDbStore).filter((v: any) => v?.action === 'user.lock')
+    const logs = Object.values(mockDbStore).filter((v) => asRecord(v).action === 'user.lock')
     expect(logs.length).toBeGreaterThan(0)
-    expect(logs[0].targetUid).toBe(memberUid)
+    expect(asRecord(logs[0]).targetUid).toBe(memberUid)
   })
 
   it('PATCH /api/admin/users/[uid]/status: Chặn Admin tự khóa tài khoản chính mình', async () => {
@@ -264,9 +269,9 @@ describe('Admin Serverless Functions Test', () => {
     const result = getResult()
     expect(result.statusCode).toBe(200)
     expect(result.data.role).toBe('admin')
-    expect(mockDbStore[`users/${memberUid}`].role).toBe('admin')
+    expect(asRecord(mockDbStore[`users/${memberUid}`]).role).toBe('admin')
 
-    const logs = Object.values(mockDbStore).filter((v: any) => v?.action === 'user.setRole')
+    const logs = Object.values(mockDbStore).filter((v) => asRecord(v).action === 'user.setRole')
     expect(logs.length).toBeGreaterThan(0)
   })
 
@@ -330,7 +335,7 @@ describe('Admin Serverless Functions Test', () => {
       status: 'active',
     } as UserProfile
     // Nhưng ngay trước khi gọi, ta set role admin_system thành member trong DB để adminCount chỉ còn 1
-    mockDbStore[`users/admin_system`].role = 'member'
+    asRecord(mockDbStore['users/admin_system']).role = 'member'
 
     const sessionSys = await createSession('admin_system')
     const tokenSys = await signAccessToken({ uid: 'admin_system', role: 'admin', sid: sessionSys.sid })

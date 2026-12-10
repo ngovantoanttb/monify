@@ -199,7 +199,7 @@ export function DebtCard({
               variant="ghost"
               size="sm"
               onClick={() => onViewDetail(debt)}
-              className="h-8 px-2 rounded-lg text-xs text-muted-foreground hover:text-foreground touch-target"
+              className="h-8 px-2 rounded-lg text-xs text-muted-foreground hover:bg-transparent hover:text-foreground touch-target"
               aria-label={`Chi tiết và lịch sử khoản nợ với ${debt.personName}`}
             >
               <History className="w-3.5 h-3.5 mr-1" />

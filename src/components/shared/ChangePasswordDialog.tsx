@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { auth } from '@/lib/firebase/client'
 import { updatePassword } from 'firebase/auth'
 import { toast } from 'sonner'
+import { getErrorCode, getErrorMessage } from '@/lib/errors'
 
 interface ChangePasswordDialogProps {
   isOpen: boolean
@@ -59,13 +60,14 @@ export function ChangePasswordDialog({ isOpen, onClose }: ChangePasswordDialogPr
       await updatePassword(currentUser, password)
       toast.success('Đã đặt mật khẩu mới thành công!')
       handleClose()
-    } catch (err: any) {
-      if (err.code === 'auth/requires-recent-login') {
+    } catch (err) {
+      const code = getErrorCode(err)
+      if (code === 'auth/requires-recent-login') {
         toast.error('Phiên đăng nhập đã hết hạn bảo mật. Vui lòng đăng xuất và đăng nhập lại để đổi mật khẩu.')
-      } else if (err.code === 'auth/weak-password') {
+      } else if (code === 'auth/weak-password') {
         toast.error('Mật khẩu quá yếu, vui lòng chọn mật khẩu phức tạp hơn.')
       } else {
-        toast.error(err.message || 'Không thể đặt mật khẩu mới. Vui lòng thử lại.')
+        toast.error(getErrorMessage(err, 'Không thể đặt mật khẩu mới. Vui lòng thử lại.'))
       }
     } finally {
       setIsLoading(false)

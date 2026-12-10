@@ -2,10 +2,41 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { calculateAccountBalance } from '@/lib/finance'
 import type { Transaction } from '@shared/types'
 
-type DbTree = Record<string, any>
+type MockTransaction = Omit<Transaction, 'id'> & { id?: string }
+
+interface FinancialData {
+  accounts: Record<string, { openingBalance: number; [key: string]: unknown }>
+  categories: Record<string, { type?: string; [key: string]: unknown }>
+  transactions: Record<string, MockTransaction>
+  debts: Record<string, { paidAmount: number; [key: string]: unknown }>
+  debtHistories: Record<string, unknown>
+}
+
+interface DbTree {
+  [key: string]: unknown
+  users: Record<string, Record<string, unknown>>
+  financial: Record<string, FinancialData> & {
+    user_1: FinancialData
+    user_locked: FinancialData
+  }
+}
+
+interface MockSnapshot {
+  key: string | null
+  exists: () => boolean
+  val: () => unknown
+  forEach: (cb: (child: MockSnapshot) => void) => void
+}
 
 let mockAuthUid: string | null = 'user_1'
-let mockDb: DbTree = {}
+function emptyFinancialData(): FinancialData {
+  return { accounts: {}, categories: {}, transactions: {}, debts: {}, debtHistories: {} }
+}
+
+let mockDb: DbTree = {
+  users: {},
+  financial: { user_1: emptyFinancialData(), user_locked: emptyFinancialData() },
+}
 let simulateNullCacheOnFirstRun = false
 let failCommitError: Error | null = null
 let concurrentHook: (() => void) | null = null
@@ -15,26 +46,26 @@ function clone<T>(val: T): T {
   return val === undefined ? val : JSON.parse(JSON.stringify(val))
 }
 
-function getByPath(root: DbTree, path: string): any {
+function getByPath(root: DbTree, path: string): unknown {
   const parts = path.split('/').filter(Boolean)
-  let curr: any = root
+  let curr: unknown = root
   for (const p of parts) {
     if (curr == null || typeof curr !== 'object') return undefined
-    curr = curr[p]
+    curr = (curr as Record<string, unknown>)[p]
   }
   return curr
 }
 
-function setByPath(root: DbTree, path: string, val: any): void {
+function setByPath(root: DbTree, path: string, val: unknown): void {
   const parts = path.split('/').filter(Boolean)
   if (parts.length === 0) return
-  let curr: any = root
+  let curr: Record<string, unknown> = root
   for (let i = 0; i < parts.length - 1; i++) {
     const key = parts[i]!
-    if (curr[key] == null || typeof curr[key] !== 'object') {
+    if (curr[key] == null || typeof curr[key] !== 'object' || Array.isArray(curr[key])) {
       curr[key] = {}
     }
-    curr = curr[key]
+    curr = curr[key] as Record<string, unknown>
   }
   const lastKey = parts[parts.length - 1]!
   if (val === null || val === undefined) {
@@ -44,13 +75,13 @@ function setByPath(root: DbTree, path: string, val: any): void {
   }
 }
 
-function makeSnapshot(val: any, key: string | null = null) {
+function makeSnapshot(val: unknown, key: string | null = null): MockSnapshot {
   const exists = val !== undefined && val !== null
   return {
     key,
     exists: () => exists,
     val: () => (exists ? clone(val) : null),
-    forEach: (cb: (child: any) => void) => {
+    forEach: (cb: (child: MockSnapshot) => void) => {
       if (exists && typeof val === 'object') {
         for (const [k, v] of Object.entries(val)) {
           cb(makeSnapshot(v, k))
@@ -70,7 +101,7 @@ vi.mock('@/lib/firebase/client', () => ({
 }))
 
 vi.mock('firebase/database', () => ({
-  ref: (_db: any, path: string) => ({
+  ref: (_db: unknown, path: string) => ({
     path,
     key: path.split('/').filter(Boolean).pop() || null,
   }),
@@ -83,10 +114,10 @@ vi.mock('firebase/database', () => ({
     const val = getByPath(mockDb, refObj.path)
     return makeSnapshot(val, refObj.key)
   },
-  set: async (refObj: { path: string }, val: any) => {
+  set: async (refObj: { path: string }, val: unknown) => {
     setByPath(mockDb, refObj.path, val)
   },
-  update: async (refObj: { path: string }, updates: Record<string, any>) => {
+  update: async (refObj: { path: string }, updates: Record<string, unknown>) => {
     for (const [relPath, val] of Object.entries(updates)) {
       const fullPath = `${refObj.path}/${relPath}`
       setByPath(mockDb, fullPath, val)
@@ -95,7 +126,10 @@ vi.mock('firebase/database', () => ({
   remove: async (refObj: { path: string }) => {
     setByPath(mockDb, refObj.path, null)
   },
-  runTransaction: async (refObj: { path: string; key: string | null }, updater: (curr: any) => any) => {
+  runTransaction: async (
+    refObj: { path: string; key: string | null },
+    updater: (curr: unknown) => unknown
+  ) => {
     let attempts = 0
     while (attempts < 5) {
       attempts += 1
@@ -215,6 +249,8 @@ function seedBaseFinancialState() {
         accounts: {
           acc_1: { name: 'Ví', type: 'cash', openingBalance: 5000000, createdAt: 1000, updatedAt: 1000 },
         },
+        categories: {},
+        transactions: {},
         debts: {
           d1: {
             kind: 'borrowed',
@@ -226,17 +262,18 @@ function seedBaseFinancialState() {
             updatedAt: 1000,
           },
         },
+        debtHistories: {},
       },
     },
   }
 }
 
 function getMockAccountBalance(uid: string, accountId: string): number {
-  const fin = mockDb.financial[uid]
-  const opening = fin.accounts[accountId].openingBalance
-  const txs: Transaction[] = Object.entries(fin.transactions || {}).map(([id, v]: [string, any]) => ({
+  const fin = mockDb.financial[uid]!
+  const opening = fin.accounts[accountId]!.openingBalance
+  const txs: Transaction[] = Object.entries(fin.transactions || {}).map(([id, value]) => ({
+    ...value,
     id,
-    ...v,
   }))
   return calculateAccountBalance(opening, accountId, txs)
 }
@@ -270,7 +307,7 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     expect(result.history.note).toBe('Trả đợt 2')
 
     expect(getMockAccountBalance('user_1', 'acc_cash')).toBe(3000000)
-    expect(mockDb.financial.user_1.transactions[result.transactionId].type).toBe('expense')
+    expect(mockDb.financial.user_1.transactions[result.transactionId]!.type).toBe('expense')
   })
 
   it('khoản có lãi: phân bổ gốc/lãi, tách 2 transaction atomic, paymentDate/noon VN, snapshot và category lãi', async () => {
@@ -318,8 +355,8 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     expect(result.paymentId).toBe(result.history.id)
 
     const txs = mockDb.financial.user_1.transactions
-    const principalTx = txs[result.transactionId]
-    const interestTx = txs[result.interestTransactionId!]
+    const principalTx = txs[result.transactionId]!
+    const interestTx = txs[result.interestTransactionId!]!
     expect(principalTx.amount).toBe(704_110)
     expect(principalTx.kind).toBe('principal')
     expect(principalTx.debtId).toBe('debt_interest')
@@ -329,9 +366,9 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     expect(interestTx.kind).toBe('interest')
     expect(interestTx.categoryId).toBe('cat_sys_debt_interest_expense')
     expect(interestTx.paymentId).toBe(result.paymentId)
-    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_expense.type).toBe('expense')
-    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_income.type).toBe('income')
-    expect(Object.values(txs).every((t: any) => t.amount > 0)).toBe(true)
+    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_expense!.type).toBe('expense')
+    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_income!.type).toBe('income')
+    expect(Object.values(txs).every((t) => t.amount > 0)).toBe(true)
 
     const settle = await debtsService.executeDebtCashflow({
       uid: 'user_1',
@@ -373,10 +410,10 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
       paymentDate: '2026-04-01',
     })
 
-    const interestTx = mockDb.financial.user_1.transactions[result.interestTransactionId!]
+    const interestTx = mockDb.financial.user_1.transactions[result.interestTransactionId!]!
     expect(interestTx.type).toBe('income')
     expect(interestTx.categoryId).toBe('cat_sys_debt_interest_income')
-    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_income.type).toBe('income')
+    expect(mockDb.financial.user_1.categories.cat_sys_debt_interest_income!.type).toBe('income')
   })
 
   it('2 & 11. Tất toán nợ phải trả (trả nợ toàn bộ): đưa công nợ về 0 và kiểm tra số dư ví sau tất toán', async () => {
@@ -416,7 +453,7 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     expect(result.history.debtRemainingBefore).toBe(3500000)
     expect(result.history.debtRemainingAfter).toBe(2000000)
     expect(getMockAccountBalance('user_1', 'acc_empty')).toBe(1500000)
-    expect(mockDb.financial.user_1.transactions[result.transactionId].type).toBe('income')
+    expect(mockDb.financial.user_1.transactions[result.transactionId]!.type).toBe('income')
   })
 
   it('4. Thu hồi toàn bộ / Tất toán nợ phải thu: cộng phần còn lại vào ví và đưa công nợ về 0', async () => {
@@ -481,7 +518,7 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
       })
     ).rejects.toThrow(/không đủ/i)
 
-    expect(mockDb.financial.user_1.debts.debt_borrowed.paidAmount).toBe(1000000)
+    expect(mockDb.financial.user_1.debts.debt_borrowed!.paidAmount).toBe(1000000)
     expect(Object.keys(mockDb.financial.user_1.transactions)).toHaveLength(0)
     expect(Object.keys(mockDb.financial.user_1.debtHistories)).toHaveLength(0)
   })
@@ -550,7 +587,7 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }
-      mockDb.financial.user_1.debts.debt_borrowed.paidAmount = 4000000
+      mockDb.financial.user_1.debts.debt_borrowed!.paidAmount = 4000000
     }
 
     await expect(
@@ -615,7 +652,7 @@ describe('debtsService atomic cashflow, settlement, concurrency & history tests'
     ).rejects.toThrow('PERMISSION_DENIED')
 
     // Dữ liệu không đổi sau khi rollback
-    expect(mockDb.financial.user_1.debts.debt_borrowed.paidAmount).toBe(2000000)
+    expect(mockDb.financial.user_1.debts.debt_borrowed!.paidAmount).toBe(2000000)
     expect(getMockAccountBalance('user_1', 'acc_cash')).toBe(4000000)
   })
 

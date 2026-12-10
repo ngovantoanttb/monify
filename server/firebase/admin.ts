@@ -1,8 +1,19 @@
 import * as adminModule from 'firebase-admin'
 
-const admin = ((adminModule as any).default || adminModule) as typeof adminModule
+const adminWithDefault = adminModule as typeof adminModule & { default?: typeof adminModule }
+const admin = adminWithDefault.default ?? adminModule
 
-const devDbStore = new Map<string, any>()
+interface DevSnapshotChild {
+  key: string
+  val: () => unknown
+  exists: () => boolean
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const devDbStore = new Map<string, unknown>()
 
 /**
  * Giả lập nhẹ Firebase Realtime Database trong bộ nhớ cho môi trường dev cục bộ
@@ -11,7 +22,7 @@ const devDbStore = new Map<string, any>()
 class DevDatabaseRef {
   public key: string | null = null
 
-  constructor(private path: string = '', private store: Map<string, any> = devDbStore) {
+  constructor(private path: string = '', private store: Map<string, unknown> = devDbStore) {
     const clean = path.replace(/^\/+|\/+$/g, '')
     this.key = clean ? clean.split('/').pop() || null : null
   }
@@ -25,7 +36,7 @@ class DevDatabaseRef {
     return new DevDatabaseRef(this.normalizeKey(subPath), this.store)
   }
 
-  push(value?: any): DevDatabaseRef & { key: string } {
+  push(value?: unknown): DevDatabaseRef & { key: string } {
     const key = `push_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
     const ref = this.child(key)
     ref.key = key
@@ -35,7 +46,7 @@ class DevDatabaseRef {
     return ref as DevDatabaseRef & { key: string }
   }
 
-  async set(val: any): Promise<void> {
+  async set(val: unknown): Promise<void> {
     const k = this.normalizeKey()
     if (val === null) {
       this.store.delete(k)
@@ -44,7 +55,7 @@ class DevDatabaseRef {
     }
   }
 
-  async update(val: Record<string, any>): Promise<void> {
+  async update(val: Record<string, unknown>): Promise<void> {
     const base = this.normalizeKey()
     for (const [subKey, subVal] of Object.entries(val)) {
       const full = base
@@ -53,11 +64,11 @@ class DevDatabaseRef {
       if (subVal === null) {
         this.store.delete(full)
       } else {
-        const existing = this.store.get(full) || {}
+        const existing = this.store.get(full)
         this.store.set(
           full,
           typeof subVal === 'object' && subVal !== null && !Array.isArray(subVal)
-            ? { ...existing, ...subVal }
+            ? { ...(isRecord(existing) ? existing : {}), ...subVal }
             : subVal
         )
       }
@@ -76,8 +87,8 @@ class DevDatabaseRef {
 
   async get(): Promise<{
     exists: () => boolean
-    val: () => any
-    forEach: (cb: (child: any) => void) => void
+    val: () => unknown
+    forEach: (cb: (child: DevSnapshotChild) => void) => void
   }> {
     const k = this.normalizeKey()
     let data = this.store.get(k)
@@ -85,7 +96,7 @@ class DevDatabaseRef {
     // Nếu không tìm thấy key trực tiếp, kiểm tra các node con
     if (data === undefined) {
       const prefix = k ? `${k}/` : ''
-      const children: Record<string, any> = {}
+      const children: Record<string, unknown> = {}
       let hasChildren = false
 
       for (const [storedKey, val] of this.store.entries()) {
@@ -106,9 +117,9 @@ class DevDatabaseRef {
     return {
       exists: () => exists,
       val: () => (exists ? JSON.parse(JSON.stringify(data)) : null),
-      forEach: (cb: (child: any) => void) => {
+      forEach: (cb: (child: DevSnapshotChild) => void) => {
         if (data && typeof data === 'object') {
-          for (const [childKey, childVal] of Object.entries(data)) {
+          for (const [childKey, childVal] of Object.entries(data as Record<string, unknown>)) {
             cb({
               key: childKey,
               val: () => childVal,
@@ -122,13 +133,13 @@ class DevDatabaseRef {
 
   orderByChild(childKey: string) {
     return {
-      equalTo: (val: any) => ({
+      equalTo: (val: unknown) => ({
         get: async () => {
           const snap = await this.get()
-          const matched: Record<string, any> = {}
+          const matched: Record<string, unknown> = {}
           snap.forEach((child) => {
             const v = child.val()
-            if (v && v[childKey] === val) {
+            if (isRecord(v) && v[childKey] === val) {
               matched[child.key] = v
             }
           })
@@ -136,7 +147,7 @@ class DevDatabaseRef {
           return {
             exists: () => exists,
             val: () => (exists ? matched : null),
-            forEach: (cb: (child: any) => void) => {
+            forEach: (cb: (child: DevSnapshotChild) => void) => {
               for (const [k, v] of Object.entries(matched)) {
                 cb({ key: k, val: () => v, exists: () => true })
               }

@@ -24,7 +24,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!authUser) return
 
   // Trích xuất target uid từ query hoặc url
-  let targetUid = (req as any).query?.uid as string | undefined
+  const requestQuery = (req as IncomingMessage & { query?: Record<string, string | string[] | undefined> }).query
+  let targetUid = typeof requestQuery?.uid === 'string' ? requestQuery.uid : undefined
   if (!targetUid) {
     const match = req.url?.match(/\/api\/admin\/users\/([^/?]+)\/status/)
     targetUid = match ? match[1] : undefined

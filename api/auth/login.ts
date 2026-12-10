@@ -3,25 +3,9 @@ import { adminAuth, adminDb, hasServiceAccount } from '../../server/firebase/adm
 import { signAccessToken } from '../../server/auth/jwt'
 import { createSession } from '../../server/auth/session'
 import { setAuthCookies } from '../../server/auth/cookie'
-import { validateOrigin, sendError, sendSuccess } from '../../server/auth/origin'
+import { validateOrigin, sendError, sendSuccess, parseJsonBody } from '../../server/auth/origin'
 import { seedUserProfileAndDefaults } from '../../server/auth/seed'
 import type { UserProfile, UserRole } from '../../shared/types'
-
-async function parseBody(req: IncomingMessage): Promise<any> {
-  return new Promise((resolve) => {
-    let body = ''
-    req.on('data', (chunk) => {
-      body += chunk
-    })
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(body || '{}'))
-      } catch {
-        resolve({})
-      }
-    })
-  })
-}
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   try {
@@ -33,7 +17,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return
     }
 
-    const { idToken } = await parseBody(req)
+    const { idToken } = await parseJsonBody(req)
     if (!idToken || typeof idToken !== 'string') {
       return sendError(res, 400, 'BAD_REQUEST', 'Thiếu Firebase ID token')
     }
@@ -52,7 +36,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       displayName = decodedToken.name || email.split('@')[0] || 'Người dùng'
       photoURL = decodedToken.picture || null
       tokenRole = decodedToken.role as UserRole
-    } catch (authErr: any) {
+    } catch (authErr) {
       // Dự phòng an toàn cho môi trường dev cục bộ khi chưa cấu hình Service Account private key:
       // Phân giải payload từ Firebase ID token (JWT chuẩn được Google Firebase Auth ký)
       const parts = idToken.split('.')
@@ -90,9 +74,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         if (rtdbUrl) {
           const rtdbRes = await fetch(`${rtdbUrl}/users/${uid}.json?auth=${idToken}`)
           if (rtdbRes.ok) {
-            const data = (await rtdbRes.json()) as Record<string, any> | null
-            if (data && data.uid) {
-              profile = data as UserProfile
+            const data: unknown = await rtdbRes.json()
+            if (isRecord(data) && typeof data.uid === 'string') {
+              profile = data as unknown as UserProfile
             }
           }
         }
@@ -119,9 +103,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         if (rtdbUrl) {
           const res = await fetch(`${rtdbUrl}/users/${uid}.json?auth=${idToken}`)
           if (res.ok) {
-            const data = (await res.json()) as Record<string, any> | null
-            if (data && data.uid) {
-              profile = data as UserProfile
+            const data: unknown = await res.json()
+            if (isRecord(data) && typeof data.uid === 'string') {
+              profile = data as unknown as UserProfile
             }
           }
         }
@@ -203,10 +187,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
     // 7. Phản hồi thành công
     return sendSuccess(res, { user: profile })
-  } catch (error: any) {
-    if (error?.code === 'auth/id-token-revoked') {
+  } catch (error) {
+    const errorCode = isRecord(error) && typeof error.code === 'string' ? error.code : undefined
+    const errorMessage = error instanceof Error ? error.message : undefined
+    if (errorCode === 'auth/id-token-revoked') {
       return sendError(res, 401, 'TOKEN_REVOKED', 'ID token đã bị thu hồi')
     }
-    return sendError(res, 401, 'AUTH_FAILED', error?.message || 'Xác thực tài khoản thất bại')
+    return sendError(res, 401, 'AUTH_FAILED', errorMessage || 'Xác thực tài khoản thất bại')
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }

@@ -13,6 +13,7 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 import { formatCurrency, calculateAccountBalance } from '@/lib/finance'
 import { Plus, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/errors'
 import type { Account, Transaction } from '@shared/types'
 import type { AccountFormValues } from '@/features/accounts/schemas/accountSchema'
 import { useSearchParams } from 'react-router-dom'
@@ -63,8 +64,8 @@ export function AccountsPage() {
       } else {
         toast.success('Đã bỏ chọn ví mặc định')
       }
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể cập nhật ví mặc định')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể cập nhật ví mặc định'))
     }
   }
 
@@ -79,8 +80,8 @@ export function AccountsPage() {
         toast.success('Thêm ví mới thành công')
       }
       loadAccounts()
-    } catch (err: any) {
-      toast.error(err.message || 'Thao tác thất bại')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Thao tác thất bại'))
     }
   }
 
@@ -94,8 +95,8 @@ export function AccountsPage() {
       toast.success('Đã xóa ví')
       setDeletingAccount(null)
       loadAccounts()
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể xóa ví')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể xóa ví'))
     }
   }
 

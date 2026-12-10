@@ -9,7 +9,11 @@ import { createSession } from '../../server/auth/session'
 import type { IncomingMessage, ServerResponse } from 'http'
 import type { UserProfile } from '@shared/types'
 
-const mockDbStore: Record<string, any> = {}
+const mockDbStore: Record<string, unknown> = {}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+}
 
 vi.mock('../../server/firebase/admin', () => {
   return {
@@ -20,18 +24,19 @@ vi.mock('../../server/firebase/admin', () => {
           exists: () => (path ? mockDbStore[path] !== undefined : false),
           val: () => (path ? mockDbStore[path] : mockDbStore),
         }),
-        set: async (val: any) => {
+        set: async (val: unknown) => {
           if (path) mockDbStore[path] = val
         },
-        update: async (val: any) => {
+        update: async (val: Record<string, unknown>) => {
           if (path) {
-            mockDbStore[path] = { ...mockDbStore[path], ...val }
+            mockDbStore[path] = { ...asRecord(mockDbStore[path]), ...val }
           } else {
             for (const [k, v] of Object.entries(val)) {
               if (k.startsWith('authSessions/') && k.endsWith('/revokedAt')) {
                 const sid = k.split('/')[1]
-                if (mockDbStore[`authSessions/${sid}`]) {
-                  mockDbStore[`authSessions/${sid}`].revokedAt = v
+                const session = asRecord(mockDbStore[`authSessions/${sid}`])
+                if (Object.keys(session).length > 0) {
+                  session.revokedAt = v
                 }
               }
               mockDbStore[k] = v
@@ -39,12 +44,12 @@ vi.mock('../../server/firebase/admin', () => {
           }
         },
         orderByChild: (_child: string) => ({
-          equalTo: (val: any) => ({
+          equalTo: (val: unknown) => ({
             get: async () => ({
-              exists: () => Object.values(mockDbStore).some((v: any) => v?.uid === val),
-              forEach: (cb: (child: any) => void) => {
-                Object.entries(mockDbStore).forEach(([k, v]: [string, any]) => {
-                  if (k.startsWith('authSessions/') && v?.uid === val) {
+              exists: () => Object.values(mockDbStore).some((v) => asRecord(v).uid === val),
+              forEach: (cb: (child: { key: string; val: () => unknown }) => void) => {
+                Object.entries(mockDbStore).forEach(([k, v]) => {
+                  if (k.startsWith('authSessions/') && asRecord(v).uid === val) {
                     cb({ key: k.replace('authSessions/', ''), val: () => v })
                   }
                 })
@@ -60,9 +65,7 @@ vi.mock('../../server/firebase/admin', () => {
           return { uid: 'user_new', email: 'new@example.com', name: 'User New' }
         }
         if (token === 'revoked_token') {
-          const err: any = new Error('Token revoked')
-          err.code = 'auth/id-token-revoked'
-          throw err
+          throw Object.assign(new Error('Token revoked'), { code: 'auth/id-token-revoked' })
         }
         if (token === 'locked_token') {
           return { uid: 'user_locked', email: 'locked@example.com', name: 'User Locked' }
@@ -81,20 +84,20 @@ vi.mock('../../server/firebase/admin', () => {
 
 function createMockReqRes(options: {
   method?: string
-  body?: any
+  body?: unknown
   headers?: Record<string, string>
   url?: string
   rawBody?: string
 }) {
   let statusCode = 200
   let responseData = ''
-  const responseHeaders: Record<string, any> = {}
+  const responseHeaders: Record<string, string | string[]> = {}
 
   const req = {
     method: options.method || 'GET',
     headers: options.headers || {},
     url: options.url || '/',
-    on: (event: string, cb: (data?: any) => void) => {
+    on: (event: string, cb: (data?: string) => void) => {
       if (event === 'data') {
         if (options.rawBody !== undefined) {
           cb(options.rawBody)
@@ -115,7 +118,7 @@ function createMockReqRes(options: {
     get statusCode() {
       return statusCode
     },
-    setHeader: (name: string, value: any) => {
+    setHeader: (name: string, value: string | string[]) => {
       responseHeaders[name] = value
     },
     end: (chunk?: string) => {
@@ -208,8 +211,9 @@ describe('Auth API Endpoints Full Scenarios', () => {
 
       const setCookie = getHeaders()['Set-Cookie']
       expect(Array.isArray(setCookie)).toBe(true)
-      expect(setCookie.some((c: string) => c.includes('access_token='))).toBe(true)
-      expect(setCookie.some((c: string) => c.includes('refresh_token='))).toBe(true)
+      const cookies = Array.isArray(setCookie) ? setCookie : []
+      expect(cookies.some((cookie) => cookie.includes('access_token='))).toBe(true)
+      expect(cookies.some((cookie) => cookie.includes('refresh_token='))).toBe(true)
 
       expect(mockDbStore['financial/user_new/accounts/acc_1']).toBeDefined()
       expect(mockDbStore['financial/user_new/accounts/acc_2']).toBeDefined()
@@ -426,7 +430,7 @@ describe('Auth API Endpoints Full Scenarios', () => {
       await logoutHandler(req, res)
 
       expect(getStatusCode()).toBe(200)
-      expect(mockDbStore['authSessions/session_out'].revokedAt).toBeDefined()
+      expect(asRecord(mockDbStore['authSessions/session_out']).revokedAt).toBeDefined()
 
       const cookies = getHeaders()['Set-Cookie'] as string[]
       expect(cookies.some((c) => c.includes('access_token=;') || c.includes('Max-Age=0'))).toBe(true)
@@ -444,7 +448,7 @@ describe('Auth API Endpoints Full Scenarios', () => {
 
       await logoutHandler(req, res)
       expect(getStatusCode()).toBe(200)
-      expect(mockDbStore[`authSessions/${sRef.sid}`].revokedAt).toBeDefined()
+      expect(asRecord(mockDbStore[`authSessions/${sRef.sid}`]).revokedAt).toBeDefined()
     })
 
     it('đăng xuất mọi thiết bị (all=true) thu hồi toàn bộ phiên của người dùng', async () => {
@@ -463,8 +467,8 @@ describe('Auth API Endpoints Full Scenarios', () => {
 
       await logoutHandler(req, res)
       expect(getStatusCode()).toBe(200)
-      expect(mockDbStore['authSessions/sess_1'].revokedAt).toBeDefined()
-      expect(mockDbStore['authSessions/sess_2'].revokedAt).toBeDefined()
+      expect(asRecord(mockDbStore['authSessions/sess_1']).revokedAt).toBeDefined()
+      expect(asRecord(mockDbStore['authSessions/sess_2']).revokedAt).toBeDefined()
     })
   })
 

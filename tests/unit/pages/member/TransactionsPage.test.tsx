@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TransactionsPage } from '@/pages/member/TransactionsPage'
 import { transactionsService } from '@/features/transactions/services/transactions'
@@ -326,6 +326,41 @@ describe('TransactionsPage transaction visibility tests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xóa nội dung tìm kiếm' }))
 
     expect(searchInput).toHaveValue('')
+  })
+
+  it('bỏ qua kết quả tải cũ khi khoảng ngày thay đổi', async () => {
+    type Transactions = Awaited<ReturnType<typeof transactionsService.getAllTransactions>>
+    let resolveInitialRequest!: (transactions: Transactions) => void
+    const initialRequest = new Promise<Transactions>((resolve) => {
+      resolveInitialRequest = resolve
+    })
+    vi.mocked(transactionsService.getAllTransactions).mockImplementationOnce(() => initialRequest)
+
+    render(
+      <MemoryRouter>
+        <TransactionsPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(transactionsService.getAllTransactions).toHaveBeenCalledTimes(1)
+    })
+    await act(async () => {
+      useTransactionFilterStore.getState().setFilters({
+        startDate: txDate - 1000,
+        endDate: txDate + 1000,
+      })
+    })
+    await waitFor(() => {
+      expect(transactionsService.getAllTransactions).toHaveBeenCalledTimes(2)
+    })
+
+    expect(await screen.findByText('Bún bò')).toBeInTheDocument()
+    await act(async () => {
+      resolveInitialRequest([])
+      await initialRequest
+    })
+    expect(screen.getByText('Bún bò')).toBeInTheDocument()
   })
 
   it('giữ đúng nội dung khi nhập tiếng Việt bằng bộ gõ IME', async () => {

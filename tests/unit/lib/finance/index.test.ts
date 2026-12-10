@@ -7,6 +7,7 @@ import {
   calculateNetBalance,
   calculateSavingsRate,
   calculateAccountBalance,
+  calculateAccountBalances,
   evaluateBudgetStatus,
   evaluateGoalProgress,
   evaluateDebtStatus,
@@ -226,6 +227,20 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
 
       // acc2: 0 (đầu) + 2.000.000 (từ acc1) - 500.000 (về acc1) + 3.000.000 (thu) = 4.500.000
       expect(calculateAccountBalance(0, 'acc2', transactions)).toBe(4500000)
+    })
+
+    describe('calculateAccountBalances', () => {
+      it('calculates balances for multiple accounts in one pass and matches individual calculation', () => {
+        const accounts = [
+          { id: 'acc1', openingBalance: 1_000_000 },
+          { id: 'acc2', openingBalance: 0 },
+        ]
+
+        expect(calculateAccountBalances(accounts, transactions)).toEqual({
+          acc1: calculateAccountBalance(1_000_000, 'acc1', transactions),
+          acc2: calculateAccountBalance(0, 'acc2', transactions),
+        })
+      })
     })
 
     it('hỗ trợ số dư đầu âm', () => {

@@ -101,7 +101,7 @@ describe('ChangePasswordDialog Component Test', () => {
   })
 
   it('gọi updatePassword thành công khi thông tin hợp lệ', async () => {
-    vi.mocked(firebaseAuth.updatePassword).mockResolvedValueOnce(undefined as any)
+    vi.mocked(firebaseAuth.updatePassword).mockResolvedValueOnce(undefined)
     const onClose = vi.fn()
 
     render(<ChangePasswordDialog isOpen={true} onClose={onClose} />)

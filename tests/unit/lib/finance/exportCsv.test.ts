@@ -291,6 +291,33 @@ describe('CSV Export with UTF-8 BOM Test', () => {
     )
   })
 
+  it('cộng lãi Túi Thần Tài và tiết kiệm vào tổng thu nhập mà không tính trùng', () => {
+    const dailyInterest: Transaction = {
+      id: 'daily-interest',
+      type: 'income',
+      amount: 1000,
+      date: 1,
+      accountId: 'acc_wallet',
+      kind: 'daily_wallet_interest',
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const savingsInterest: Transaction = {
+      ...dailyInterest,
+      id: 'savings-interest',
+      amount: 50000,
+      kind: 'savings_interest',
+    }
+
+    const csv = exportTransactionsToCsv([dailyInterest], [], accounts, {
+      receivedInterest: { dailyWallet: 1000, savingsPlan: 50000 },
+      interestTransactions: [dailyInterest, savingsInterest],
+    })
+
+    expect(csv).toContain('"Tổng thu nhập",51000,"VND"')
+    expect(csv).toContain('"Thu thường: 2 | Chi thường: 0')
+  })
+
   it('bao phủ nhánh trống, chưa phân loại, fallback, chuyển ví, ngân sách, mục tiêu và công nợ', () => {
     // Không có chi tiêu / thu nhập / giao dịch
     const empty = exportTransactionsToCsv([], [], [], { periodLabel: 'Trống', exportedAt: 1000 })

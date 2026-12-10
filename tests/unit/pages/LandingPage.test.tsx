@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { LandingPage } from '@/pages/LandingPage'
 import { useAuthStore } from '@/stores/auth'
+import { createAuthState } from '../helpers/authState'
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: vi.fn(),
@@ -20,11 +21,7 @@ vi.mock('react-router-dom', async () => {
 describe('LandingPage Component Test', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useAuthStore).mockReturnValue({
-      user: null,
-      isAuthenticated: false,
-      isLoading: false,
-    } as any)
+    vi.mocked(useAuthStore).mockReturnValue(createAuthState())
   })
 
   it('hiển thị đầy đủ Hero banner, card nổi bật và nút Đăng nhập ngay (không có header hay footer)', () => {
@@ -72,11 +69,19 @@ describe('LandingPage Component Test', () => {
   })
 
   it('không tự ý chuyển hướng khi đã đăng nhập, chỉ chuyển tiếp khi người dùng bấm nút', () => {
-    vi.mocked(useAuthStore).mockReturnValue({
-      user: { uid: 'u1', email: 'test@monify.vn' },
-      isAuthenticated: true,
-      isLoading: false,
-    } as any)
+    vi.mocked(useAuthStore).mockReturnValue(
+      createAuthState({
+        user: {
+          uid: 'u1',
+          email: 'test@monify.vn',
+          displayName: 'Test',
+          role: 'member',
+          status: 'active',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      })
+    )
 
     render(
       <MemoryRouter>
@@ -94,11 +99,19 @@ describe('LandingPage Component Test', () => {
   })
 
   it('chuyển hướng người dùng admin đến /admin khi bấm nút Đăng nhập ngay', () => {
-    vi.mocked(useAuthStore).mockReturnValue({
-      user: { uid: 'u-admin', email: 'admin@monify.vn', role: 'admin' },
-      isAuthenticated: true,
-      isLoading: false,
-    } as any)
+    vi.mocked(useAuthStore).mockReturnValue(
+      createAuthState({
+        user: {
+          uid: 'u-admin',
+          email: 'admin@monify.vn',
+          displayName: 'Admin',
+          role: 'admin',
+          status: 'active',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      })
+    )
 
     render(
       <MemoryRouter>

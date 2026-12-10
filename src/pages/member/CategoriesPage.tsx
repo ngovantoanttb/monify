@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/auth'
 import { Plus, Tags } from 'lucide-react'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/errors'
 import type { Category, CategoryType } from '@shared/types'
 import type { CategoryFormValues } from '@/features/categories/schemas/categorySchema'
 import { useSearchParams } from 'react-router-dom'
@@ -79,8 +80,8 @@ export function CategoriesPage() {
         toast.success('Thêm danh mục mới thành công')
       }
       loadCategories()
-    } catch (err: any) {
-      toast.error(err.message || 'Thao tác thất bại')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Thao tác thất bại'))
     }
   }
 
@@ -91,8 +92,8 @@ export function CategoriesPage() {
       toast.success('Đã xóa danh mục')
       setDeletingCategory(null)
       loadCategories()
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể xóa danh mục')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể xóa danh mục'))
     }
   }
 

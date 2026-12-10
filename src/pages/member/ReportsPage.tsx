@@ -207,42 +207,6 @@ export function ReportsPage() {
     return sortTransactionsNewestFirst(filtered)
   }, [allTransactions, dateRange.start, dateRange.end, managedWalletAccountIds])
 
-  // Tổng hợp số liệu
-  const summary = React.useMemo(() => {
-    let totalIncome = 0
-    let totalExpense = 0
-
-    const expenseByCategory: Record<string, number> = {}
-    const incomeByCategory: Record<string, number> = {}
-    const regularTransactions = filterRegularTransactions(transactions)
-
-    for (const tx of regularTransactions) {
-      if (tx.type === 'income') {
-        totalIncome += tx.amount
-        const catId = tx.categoryId || 'other'
-        incomeByCategory[catId] = (incomeByCategory[catId] || 0) + tx.amount
-      } else if (tx.type === 'expense') {
-        totalExpense += tx.amount
-        const catId = tx.categoryId || 'other'
-        expenseByCategory[catId] = (expenseByCategory[catId] || 0) + tx.amount
-      }
-    }
-
-    const netSavings = totalIncome - totalExpense
-    const savingsRate = calculateSavingsRate(totalIncome, netSavings)
-
-    return {
-      totalIncome,
-      totalExpense,
-      netSavings,
-      savingsRate,
-      expenseByCategory,
-      incomeByCategory,
-      debtInterest: summarizeDebtInterest(transactions),
-      debtCashFlows: summarizeDebtCashFlows(transactions),
-    }
-  }, [transactions])
-
   const receivedInterest = React.useMemo(() => {
     let dailyWallet = 0
     let savingsPlan = 0
@@ -268,6 +232,46 @@ export function ReportsPage() {
 
     return { dailyWallet, savingsPlan, transactions }
   }, [allTransactions, dateRange.start, dateRange.end])
+
+  // Tổng hợp số liệu
+  const summary = React.useMemo(() => {
+    let totalIncome = 0
+    let totalExpense = 0
+
+    const expenseByCategory: Record<string, number> = {}
+    const incomeByCategory: Record<string, number> = {}
+    const regularTransactions = filterRegularTransactions(transactions)
+
+    for (const tx of regularTransactions) {
+      if (tx.type === 'income') {
+        totalIncome += Math.round(tx.amount)
+        const catId = tx.categoryId || 'other'
+        incomeByCategory[catId] = (incomeByCategory[catId] || 0) + Math.round(tx.amount)
+      } else if (tx.type === 'expense') {
+        totalExpense += Math.round(tx.amount)
+        const catId = tx.categoryId || 'other'
+        expenseByCategory[catId] = (expenseByCategory[catId] || 0) + Math.round(tx.amount)
+      }
+    }
+
+    totalIncome += receivedInterest.transactions.reduce(
+      (total, transaction) => total + Math.round(transaction.amount),
+      0
+    )
+    const netSavings = totalIncome - totalExpense
+    const savingsRate = calculateSavingsRate(totalIncome, netSavings)
+
+    return {
+      totalIncome,
+      totalExpense,
+      netSavings,
+      savingsRate,
+      expenseByCategory,
+      incomeByCategory,
+      debtInterest: summarizeDebtInterest(transactions),
+      debtCashFlows: summarizeDebtCashFlows(transactions),
+    }
+  }, [transactions, receivedInterest.transactions])
 
   const totalCurrentBalance = React.useMemo(
     () =>
@@ -494,7 +498,7 @@ export function ReportsPage() {
               </div>
             </div>
             <div className="text-lg md:text-xl font-bold text-blue-600 dark:text-blue-400">
-              {Math.round(summary.savingsRate * 100)}%
+              {(summary.savingsRate * 100).toFixed(1)}%
             </div>
           </Card>
 

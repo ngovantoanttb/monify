@@ -1,5 +1,5 @@
 import { startOfMonth, endOfMonth, isWithinInterval } from 'date-fns'
-import type { Transaction, Debt, Goal } from '@shared/types'
+import type { Account, Transaction, Debt, Goal } from '@shared/types'
 import { DEFAULT_BUDGET_WARNING_THRESHOLD } from '@shared/constants'
 import { getDebtOutstanding, toVnDate } from './debtInterest'
 
@@ -137,6 +137,35 @@ export function calculateAccountBalance(
   }
 
   return balance
+}
+
+export function calculateAccountBalances(
+  accounts: Pick<Account, 'id' | 'openingBalance'>[],
+  transactions: Transaction[]
+): Record<string, number> {
+  const balances: Record<string, number> = {}
+  for (const account of accounts) {
+    balances[account.id] = Math.round(account.openingBalance)
+  }
+
+  for (const transaction of transactions) {
+    const amount = Math.round(transaction.amount)
+    const sourceBalance = balances[transaction.accountId]
+    if (sourceBalance !== undefined) {
+      if (transaction.type === 'income') {
+        balances[transaction.accountId] = sourceBalance + amount
+      } else {
+        balances[transaction.accountId] = sourceBalance - amount
+      }
+    }
+
+    const destinationBalance = transaction.toAccountId ? balances[transaction.toAccountId] : undefined
+    if (transaction.type === 'transfer' && destinationBalance !== undefined && transaction.toAccountId) {
+      balances[transaction.toAccountId] = destinationBalance + amount
+    }
+  }
+
+  return balances
 }
 
 export type BudgetStatus = 'unbudgeted' | 'exceeded' | 'reached' | 'warning' | 'normal'

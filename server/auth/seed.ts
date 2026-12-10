@@ -74,10 +74,11 @@ export async function seedUserProfileAndDefaults(
         body: JSON.stringify(userProfile),
       })
       // Ghi financial/{uid}
-      const financialData: Record<string, any> = { accounts: {}, categories: {} }
+      const accounts: Record<string, unknown> = {}
+      const categories: Record<string, unknown> = {}
       DEFAULT_ACCOUNTS.forEach((acc, index) => {
         const accId = `acc_${index + 1}`
-        financialData.accounts[accId] = {
+        accounts[accId] = {
           name: acc.name,
           type: acc.type,
           openingBalance: acc.openingBalance,
@@ -87,7 +88,7 @@ export async function seedUserProfileAndDefaults(
       })
       DEFAULT_SYSTEM_CATEGORIES.forEach((cat, index) => {
         const catId = `cat_${index + 1}`
-        financialData.categories[catId] = {
+        categories[catId] = {
           name: cat.name,
           type: cat.type,
           icon: cat.icon,
@@ -97,6 +98,7 @@ export async function seedUserProfileAndDefaults(
           updatedAt: now,
         }
       })
+      const financialData = { accounts, categories }
       await fetch(`${rtdbUrl}/financial/${uid}.json?auth=${idToken}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

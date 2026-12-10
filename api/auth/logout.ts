@@ -3,23 +3,7 @@ import { getCookies, clearAuthCookies } from '../../server/auth/cookie'
 import { revokeSession, revokeAllUserSessions } from '../../server/auth/session'
 import { verifyAccessToken } from '../../server/auth/jwt'
 import { adminAuth } from '../../server/firebase/admin'
-import { validateOrigin, sendError, sendSuccess } from '../../server/auth/origin'
-
-async function parseBody(req: IncomingMessage): Promise<any> {
-  return new Promise((resolve) => {
-    let body = ''
-    req.on('data', (chunk) => {
-      body += chunk
-    })
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(body || '{}'))
-      } catch {
-        resolve({})
-      }
-    })
-  })
-}
+import { validateOrigin, sendError, sendSuccess, parseJsonBody } from '../../server/auth/origin'
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   try {
@@ -37,7 +21,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const cookies = getCookies(req)
     const accessToken = cookies.access_token
     const refreshToken = cookies.refresh_token
-    const body = await parseBody(req)
+    const body = await parseJsonBody(req)
 
     let sid: string | undefined
 

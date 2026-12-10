@@ -432,11 +432,11 @@ export function DailyWalletsPage() {
                       <p className="mt-1 text-xs text-muted-foreground">{wallet.annualRatePercent}%/năm · {dateLabel(wallet.startDate)} – {wallet.endDate ? dateLabel(wallet.endDate) : 'Chưa xác định'}{wallet.archived && wallet.closedDate ? ` · lãi tính đến ${dateLabel(accruedThrough)}` : ''} · ví theo dõi: {account?.name || 'không tìm thấy'}</p>
                     </div>
                     <div className="grid min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:justify-end">
-                      <span className={`col-span-2 justify-self-start whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium sm:col-span-1 sm:justify-self-auto ${wallet.archived ? 'bg-muted text-muted-foreground' : 'bg-emerald-500/10 text-emerald-600'}`}>{wallet.archived ? 'Đã lưu trữ' : 'Đang hoạt động'}</span>
+                      {/* <span className={`col-span-2 justify-self-start whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium sm:col-span-1 sm:justify-self-auto ${wallet.archived ? 'bg-muted text-muted-foreground' : 'bg-emerald-500/10 text-emerald-600'}`}>{wallet.archived ? 'Đã lưu trữ' : 'Đang hoạt động'}</span> */}
                       <Button type="button" size="sm" className="min-w-0 whitespace-nowrap" variant={selectedWalletId === wallet.id ? 'default' : 'outline'} onClick={() => setSelectedWalletId(wallet.id)}>
                         {selectedWalletId === wallet.id ? 'Đang chọn' : 'Nạp/rút'}
                       </Button>
-                      <Button type="button" size="sm" className="min-w-0 whitespace-nowrap" variant="ghost" onClick={() => void toggleArchived(wallet)} title={wallet.archived ? 'Kích hoạt lại' : 'Lưu trữ túi'}><Archive className="mr-1 h-4 w-4 shrink-0" />{wallet.archived ? 'Mở lại' : 'Ngừng dùng'}</Button>
+                      <Button type="button" size="sm" className="min-w-0 whitespace-nowrap hover:bg-transparent hover:text-red-500" variant="ghost" onClick={() => void toggleArchived(wallet)} title={wallet.archived ? 'Kích hoạt lại' : 'Lưu trữ túi'}><Archive className="mr-1 h-4 w-4 shrink-0" />{wallet.archived ? 'Mở lại' : 'Ngừng dùng'}</Button>
                     </div>
                   </div>
                 </CardHeader>

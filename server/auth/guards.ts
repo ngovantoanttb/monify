@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'http'
 import { getCookies } from './cookie'
 import { verifyAccessToken } from './jwt'
 import { adminDb, hasServiceAccount } from '../firebase/admin'
-import { devSessionStore } from './session'
+import { devSessionStore, type SessionData } from './session'
 import { sendError } from './origin'
 import type { UserProfile, UserRole } from '../../shared/types'
 
@@ -33,11 +33,11 @@ export async function requireUser(req: IncomingMessage, res: ServerResponse): Pr
   }
 
   // Kiểm tra phiên trong authSessions
-  let session: any = null
+  let session: (SessionData & { email?: string; displayName?: string }) | null = null
   try {
     const sessionSnap = await adminDb.ref(`authSessions/${payload.sid}`).get()
     if (sessionSnap.exists()) {
-      session = sessionSnap.val()
+      session = sessionSnap.val() as SessionData & { email?: string; displayName?: string }
     }
   } catch {
     //
@@ -69,8 +69,8 @@ export async function requireUser(req: IncomingMessage, res: ServerResponse): Pr
     if (!hasServiceAccount || dbThrew) {
       profile = {
         uid: payload.sub,
-        email: session?.email || '',
-        displayName: session?.displayName || 'Người dùng',
+        email: typeof session?.email === 'string' ? session.email : '',
+        displayName: typeof session?.displayName === 'string' ? session.displayName : 'Người dùng',
         role: payload.role,
         status: 'active',
         createdAt: Date.now(),

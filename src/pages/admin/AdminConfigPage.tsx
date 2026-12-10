@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ArrowLeft, Settings, Save, AlertTriangle, ShieldCheck, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/errors'
 import { DEFAULT_BUDGET_WARNING_THRESHOLD } from '@shared/constants'
 
 export function AdminConfigPage() {
@@ -47,8 +48,8 @@ export function AdminConfigPage() {
       await adminApi.updateSystemConfig({ budgetWarningThreshold: thresholdDecimal })
       toast.success('Đã lưu cấu hình hệ thống thành công')
       setUpdatedAt(Date.now())
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể lưu cấu hình')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể lưu cấu hình'))
     } finally {
       setIsSaving(false)
     }

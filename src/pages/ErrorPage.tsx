@@ -3,7 +3,11 @@ import { Button } from '@/components/ui/button'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 
 export function ErrorPage() {
-  const error = useRouteError() as any
+  const error = useRouteError()
+  const errorMessage =
+    typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+      ? error.message
+      : ''
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center bg-background">
@@ -15,9 +19,9 @@ export function ErrorPage() {
       <p className="text-sm text-muted-foreground max-w-sm mb-6">
         Hệ thống gặp sự cố trong quá trình xử lý yêu cầu. Vui lòng tải lại trang hoặc quay về trang chủ.
       </p>
-      {error?.message && (
+      {errorMessage && (
         <pre className="text-xs text-muted-foreground/80 bg-muted p-3 rounded-lg max-w-md overflow-x-auto mb-6 text-left">
-          {error.message}
+          {errorMessage}
         </pre>
       )}
       <div className="flex items-center gap-3">

@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { SettingsPage } from '@/pages/member/SettingsPage'
 import { useAuthStore } from '@/stores/auth'
+import { createAuthState } from '../../helpers/authState'
 import { authApi } from '@/lib/api/auth'
 import * as firebaseDatabase from 'firebase/database'
 
@@ -47,7 +48,7 @@ describe('SettingsPage Component Test', () => {
   beforeEach(() => {
     vi.clearAllMocks()
 
-    vi.mocked(useAuthStore).mockReturnValue({
+    vi.mocked(useAuthStore).mockReturnValue(createAuthState({
       user: {
         uid: 'user_123',
         email: 'user@monify.vn',
@@ -60,7 +61,7 @@ describe('SettingsPage Component Test', () => {
       },
       setUser: mockSetUser,
       clearAuth: mockClearAuth,
-    } as any)
+    }))
   })
 
   it('hiển thị thông tin hồ sơ và email ở chế độ chỉ đọc (disabled)', () => {

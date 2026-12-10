@@ -1,5 +1,5 @@
 import { database } from '@/lib/firebase/client'
-import { ref, get, set, update, remove, push, query, orderByChild, limitToLast, endAt } from 'firebase/database'
+import { ref, get, set, update, remove, push, query, orderByChild, limitToLast, endAt, startAt } from 'firebase/database'
 import type { Transaction } from '@shared/types'
 import type { TransactionFormValues } from '../schemas/transactionSchema'
 import type { TransactionFilter } from '@/types'
@@ -43,8 +43,18 @@ export const transactionsService = {
    * Lấy tất cả giao dịch trong khoảng thời gian để lập báo cáo hoặc xuất CSV
    */
   async getAllTransactions(uid: string, startDate?: number, endDate?: number): Promise<Transaction[]> {
+    if (startDate !== undefined && endDate !== undefined && startDate > endDate) return []
+
     const txRef = ref(database, `financial/${uid}/transactions`)
-    const snap = await withTimeout(get(txRef), null, 3000)
+    const dateConstraints = []
+    if (startDate !== undefined || endDate !== undefined) {
+      dateConstraints.push(orderByChild('date'))
+      if (startDate !== undefined) dateConstraints.push(startAt(startDate))
+      if (endDate !== undefined) dateConstraints.push(endAt(endDate))
+    }
+
+    const txQuery = dateConstraints.length > 0 ? query(txRef, ...dateConstraints) : txRef
+    const snap = await withTimeout(get(txQuery), null, 3000)
     if (!snap || !snap.exists()) return []
 
     const list: Transaction[] = []
@@ -134,7 +144,7 @@ export const transactionsService = {
         paymentId: val.paymentId,
         createdAt: val.createdAt,
         updatedAt: val.updatedAt,
-      kind: val.kind,
+        kind: val.kind,
       })
     })
 
@@ -184,7 +194,7 @@ export const transactionsService = {
     const newTxRef = push(txRef)
     const now = Date.now()
 
-    const newTxData: Record<string, unknown> = {
+    const newTxData: Omit<Transaction, 'id'> = {
       type: values.type,
       amount: Math.round(values.amount),
       date: values.date,
@@ -202,10 +212,7 @@ export const transactionsService = {
 
     await set(newTxRef, newTxData)
 
-    return {
-      id: newTxRef.key!,
-      ...(newTxData as any),
-    }
+    return { id: newTxRef.key!, ...newTxData }
   },
 
   /**
@@ -247,4 +254,3 @@ export const transactionsService = {
     await remove(ref(database, `financial/${uid}/transactions/${txId}`))
   },
 }
-

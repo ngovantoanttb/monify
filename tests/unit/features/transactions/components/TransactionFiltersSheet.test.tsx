@@ -61,11 +61,12 @@ describe('TransactionFiltersSheet Component Test', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }))
 
     expect(onApplyFilters).toHaveBeenCalledTimes(1)
-    const callArg = onApplyFilters.mock.calls[0]?.[0] as any
+    const callArg = onApplyFilters.mock.calls[0]?.[0] as TransactionFilter | undefined
     expect(callArg).toBeDefined()
+    if (!callArg) throw new Error('Expected filters to be applied')
     expect(callArg).toHaveProperty('startDate')
     expect(callArg).toHaveProperty('endDate')
-    expect(callArg.startDate).toBeLessThanOrEqual(callArg.endDate)
+    expect(callArg.startDate!).toBeLessThanOrEqual(callArg.endDate!)
   })
 
   it('gọi onApplyFilters khi nhập Từ ngày và Đến ngày tùy chọn', () => {

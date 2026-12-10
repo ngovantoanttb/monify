@@ -25,6 +25,14 @@ import { performLogout } from '@/lib/auth/logout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import type { LucideIcon } from 'lucide-react'
+
+interface NavItem {
+  name: string
+  path: string
+  icon: LucideIcon
+  isAdd?: boolean
+}
 
 export function MainLayout() {
   const { user, clearAuth } = useAuthStore()
@@ -44,7 +52,7 @@ export function MainLayout() {
   const isAdmin = user?.role === 'admin'
 
   // Primary mobile navigation items
-  const mainNav = [
+  const mainNav: NavItem[] = [
     { name: 'Tổng quan', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Giao dịch', path: '/transactions', icon: ReceiptText },
     { name: 'Thêm', path: '/transactions/new', icon: Plus, isAdd: true },
@@ -53,7 +61,7 @@ export function MainLayout() {
   ]
 
   // Extended navigation for drawer / sidebar
-  const secondaryNav = [
+  const secondaryNav: NavItem[] = [
     { name: 'Danh mục', path: '/categories', icon: Tags },
     { name: 'Mục tiêu', path: '/goals', icon: Target },
     { name: 'Công nợ', path: '/debts', icon: HandCoins },
@@ -64,7 +72,7 @@ export function MainLayout() {
   ]
 
   // Admin exclusive navigation items
-  const adminNav = [
+  const adminNav: NavItem[] = [
     { name: 'Tổng quan', path: '/admin', icon: LayoutDashboard },
     { name: 'Thành viên', path: '/admin/users', icon: Users },
     { name: 'Danh mục mẫu', path: '/admin/default-categories', icon: Tag },
@@ -207,7 +215,7 @@ export function MainLayout() {
       {/* Mobile Fixed Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 bg-card border-t px-2 py-1 lg:hidden pb-[max(0.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-around">
-          {(isAdmin ? adminNav : mainNav).map((item: any) => {
+          {(isAdmin ? adminNav : mainNav).map((item) => {
             const Icon = item.icon
             const isCurrent =
               item.path === '/admin'

@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/finance'
 import { Wallet, Landmark, Smartphone, PiggyBank, Edit2, Trash2, Star } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { Account, AccountType } from '@shared/types'
 
 interface AccountCardProps {
@@ -14,7 +15,7 @@ interface AccountCardProps {
   onDelete: (account: Account) => void
 }
 
-const typeMap: Record<AccountType, { label: string; icon: any; color: string }> = {
+const typeMap: Record<AccountType, { label: string; icon: LucideIcon; color: string }> = {
   cash: {
     label: 'Tiền mặt',
     icon: Wallet,

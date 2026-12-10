@@ -8,7 +8,11 @@ import type { IncomingMessage, ServerResponse } from 'http'
 import type { UserProfile } from '@shared/types'
 import { SignJWT } from 'jose'
 
-const mockDbStore: Record<string, any> = {}
+const mockDbStore: Record<string, unknown> = {}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+}
 
 vi.mock('../../server/firebase/admin', () => {
   return {
@@ -19,18 +23,19 @@ vi.mock('../../server/firebase/admin', () => {
           exists: () => (path ? mockDbStore[path] !== undefined : false),
           val: () => (path ? mockDbStore[path] : mockDbStore),
         }),
-        set: async (val: any) => {
+        set: async (val: unknown) => {
           if (path) mockDbStore[path] = val
         },
-        update: async (val: any) => {
+        update: async (val: Record<string, unknown>) => {
           if (path) {
-            mockDbStore[path] = { ...mockDbStore[path], ...val }
+            mockDbStore[path] = { ...asRecord(mockDbStore[path]), ...val }
           } else {
             for (const [k, v] of Object.entries(val)) {
               if (k.startsWith('authSessions/') && k.endsWith('/revokedAt')) {
                 const sid = k.split('/')[1]
-                if (mockDbStore[`authSessions/${sid}`]) {
-                  mockDbStore[`authSessions/${sid}`].revokedAt = v
+                const session = asRecord(mockDbStore[`authSessions/${sid}`])
+                if (Object.keys(session).length > 0) {
+                  session.revokedAt = v
                 }
               }
               mockDbStore[k] = v
@@ -38,12 +43,12 @@ vi.mock('../../server/firebase/admin', () => {
           }
         },
         orderByChild: (_child: string) => ({
-          equalTo: (val: any) => ({
+          equalTo: (val: unknown) => ({
             get: async () => ({
-              exists: () => Object.values(mockDbStore).some((v: any) => v?.uid === val),
-              forEach: (cb: (child: any) => void) => {
-                Object.entries(mockDbStore).forEach(([k, v]: [string, any]) => {
-                  if (k.startsWith('authSessions/') && v?.uid === val) {
+              exists: () => Object.values(mockDbStore).some((v) => asRecord(v).uid === val),
+              forEach: (cb: (child: { key: string; val: () => unknown }) => void) => {
+                Object.entries(mockDbStore).forEach(([k, v]) => {
+                  if (k.startsWith('authSessions/') && asRecord(v).uid === val) {
                     cb({ key: k.replace('authSessions/', ''), val: () => v })
                   }
                 })
@@ -132,7 +137,7 @@ describe('Server Auth & JWT Unit Tests', () => {
       expect(refreshToken).toBeDefined()
       expect(refreshToken.startsWith(`${sid}.`)).toBe(true)
 
-      const storedSession = mockDbStore[`authSessions/${sid}`]
+      const storedSession = asRecord(mockDbStore[`authSessions/${sid}`])
       expect(storedSession).toBeDefined()
       expect(storedSession.uid).toBe('user_123')
       expect(storedSession.userAgent).toBe('Test Browser')
@@ -158,7 +163,7 @@ describe('Server Auth & JWT Unit Tests', () => {
     it('từ chối khi phiên đã quá hạn tuyệt đối 7 ngày', async () => {
       const { sid, refreshToken } = await createSession('user_123')
       // Đặt expiresAt trong quá khứ
-      mockDbStore[`authSessions/${sid}`].expiresAt = Date.now() - 1000
+      asRecord(mockDbStore[`authSessions/${sid}`]).expiresAt = Date.now() - 1000
 
       const res = await rotateSession(refreshToken)
       expect(res.success).toBe(false)
@@ -169,7 +174,7 @@ describe('Server Auth & JWT Unit Tests', () => {
 
     it('xoay vòng phiên thành công và cấp secret mới, giữ nguyên expiresAt', async () => {
       const { sid, refreshToken } = await createSession('user_123')
-      const originalExpiresAt = mockDbStore[`authSessions/${sid}`].expiresAt
+      const originalExpiresAt = asRecord(mockDbStore[`authSessions/${sid}`]).expiresAt
 
       const result = await rotateSession(refreshToken)
       expect(result.success).toBe(true)
@@ -178,7 +183,7 @@ describe('Server Auth & JWT Unit Tests', () => {
         expect(result.uid).toBe('user_123')
         expect(result.newRefreshToken).not.toBe(refreshToken)
 
-        const updatedSession = mockDbStore[`authSessions/${sid}`]
+        const updatedSession = asRecord(mockDbStore[`authSessions/${sid}`])
         expect(updatedSession.expiresAt).toBe(originalExpiresAt)
         expect(updatedSession.refreshTokenHash).toBe(hashSecret(result.newRefreshToken.split('.')[1]))
       }
@@ -199,7 +204,7 @@ describe('Server Auth & JWT Unit Tests', () => {
       }
 
       // Xác minh phiên đã bị thu hồi (revokedAt)
-      const session = mockDbStore[`authSessions/${sid}`]
+      const session = asRecord(mockDbStore[`authSessions/${sid}`])
       expect(session.revokedAt).toBeDefined()
     })
 
@@ -221,9 +226,9 @@ describe('Server Auth & JWT Unit Tests', () => {
 
       await revokeAllUserSessions('user_123')
 
-      expect(mockDbStore[`authSessions/${s1.sid}`].revokedAt).toBeDefined()
-      expect(mockDbStore[`authSessions/${s2.sid}`].revokedAt).toBeDefined()
-      expect(mockDbStore[`authSessions/${sOther.sid}`]?.revokedAt).toBeUndefined()
+      expect(asRecord(mockDbStore[`authSessions/${s1.sid}`]).revokedAt).toBeDefined()
+      expect(asRecord(mockDbStore[`authSessions/${s2.sid}`]).revokedAt).toBeDefined()
+      expect(asRecord(mockDbStore[`authSessions/${sOther.sid}`]).revokedAt).toBeUndefined()
     })
   })
 

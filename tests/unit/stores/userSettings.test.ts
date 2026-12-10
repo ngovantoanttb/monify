@@ -72,7 +72,7 @@ describe('userSettings store & helpers', () => {
     vi.mocked(firebaseDatabase.get).mockResolvedValueOnce({
       exists: () => true,
       val: () => 'acc_3',
-    } as any)
+    } as unknown as Awaited<ReturnType<typeof firebaseDatabase.get>>)
 
     await useUserSettingsStore.getState().loadSettings('user_1')
 

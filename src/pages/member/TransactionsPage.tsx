@@ -110,6 +110,9 @@ export function TransactionsPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmittingTransaction, setIsSubmittingTransaction] = React.useState(false)
   const transactionSubmitLock = React.useRef(false)
+  const loadRequestRef = React.useRef(0)
+  const syncedUidRef = React.useRef<string | null>(null)
+  const syncRequestRef = React.useRef<{ uid: string; promise: Promise<void> } | null>(null)
   const [currentPage, setCurrentPage] = React.useState(1)
   const [isFilterSheetOpen, setIsFilterSheetOpen] = React.useState(false)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -164,7 +167,7 @@ export function TransactionsPage() {
     }
     Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
     setSearchParams(next, { replace: true })
-  }, [filters, searchParams, setSearchParams])
+  }, [accounts, categories, filters, searchParams, setSearchParams])
 
   React.useEffect(() => {
     if (searchParams.get('action') === 'new') {
@@ -178,32 +181,53 @@ export function TransactionsPage() {
   }, [searchParams, setSearchParams])
 
   const loadData = React.useCallback(async () => {
-    if (!user?.uid) return
+    const requestId = ++loadRequestRef.current
+    if (!user?.uid) {
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     try {
-      const sync = await savingsService.syncBeforePageLoad(user.uid, {
-        dailyWalletInterest: true,
-        savingsPlans: true,
-      })
-      if (sync.ok) {
-        sync.warnings.forEach((warning) => toast.warning(warning))
-      } else {
-        toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
+      if (syncedUidRef.current !== user.uid) {
+        let syncRequest = syncRequestRef.current
+        if (!syncRequest || syncRequest.uid !== user.uid) {
+          const promise = (async () => {
+            const sync = await savingsService.syncBeforePageLoad(user.uid, {
+              dailyWalletInterest: true,
+              savingsPlans: true,
+            })
+            if (sync.ok) {
+              sync.warnings.forEach((warning) => toast.warning(warning))
+            } else {
+              toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
+            }
+            syncedUidRef.current = user.uid
+          })()
+          syncRequest = { uid: user.uid, promise }
+          syncRequestRef.current = syncRequest
+        }
+        try {
+          await syncRequest.promise
+        } finally {
+          if (syncRequestRef.current === syncRequest) syncRequestRef.current = null
+        }
       }
       const [accs, cats, allTxs] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
-        transactionsService.getAllTransactions(user.uid),
+        transactionsService.getAllTransactions(user.uid, filters.startDate, filters.endDate),
       ])
+      if (requestId !== loadRequestRef.current) return
       setAccounts(accs)
       setCategories(cats)
       setTransactions(allTxs)
     } catch (error) {
+      if (requestId !== loadRequestRef.current) return
       toast.error(error instanceof Error ? `Không thể tải danh sách giao dịch: ${error.message}` : 'Không thể tải danh sách giao dịch')
     } finally {
-      setIsLoading(false)
+      if (requestId === loadRequestRef.current) setIsLoading(false)
     }
-  }, [user?.uid])
+  }, [filters.startDate, filters.endDate, user?.uid])
 
   React.useEffect(() => {
     loadData()
@@ -227,8 +251,6 @@ export function TransactionsPage() {
         toast.success('Đã lưu giao dịch mới')
       }
       loadData()
-    } catch (err: any) {
-      throw err
     } finally {
       transactionSubmitLock.current = false
       setIsSubmittingTransaction(false)
@@ -237,14 +259,10 @@ export function TransactionsPage() {
 
   const handleDelete = async () => {
     if (!user?.uid || !deletingTx) return
-    try {
-      await transactionsService.deleteTransaction(user.uid, deletingTx.id)
-      toast.success('Đã xóa giao dịch')
-      setDeletingTx(null)
-      loadData()
-    } catch (err: any) {
-      throw err
-    }
+    await transactionsService.deleteTransaction(user.uid, deletingTx.id)
+    toast.success('Đã xóa giao dịch')
+    setDeletingTx(null)
+    loadData()
   }
 
   const now = new Date()

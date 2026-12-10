@@ -26,9 +26,7 @@ export async function performLogout(allDevices: boolean = false): Promise<void> 
 
   // 2. Đăng xuất Firebase SDK triệt để
   try {
-    if (typeof (auth as any)?.signOut === 'function') {
-      await (auth as any).signOut()
-    } else if (auth) {
+    if (auth) {
       await signOut(auth)
     }
   } catch (err) {

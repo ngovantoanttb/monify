@@ -1,12 +1,14 @@
 import path from 'path'
 import { defineConfig, type Plugin } from 'vite'
+import type { RollupOptions } from 'rollup'
 import react from '@vitejs/plugin-react'
 
 function apiDevMiddleware(): Plugin {
   return {
     name: 'api-dev-middleware',
     configureServer(server) {
-      server.middlewares.use(async (req: any, res: any, next) => {
+      server.middlewares.use(async (request, res, next) => {
+        const req = request as typeof request & { query?: Record<string, string> }
         if (!req.url?.startsWith('/api/')) {
           return next()
         }
@@ -43,11 +45,16 @@ function apiDevMiddleware(): Plugin {
             const module = await server.ssrLoadModule(handlerPath)
             await module.default(req, res)
             return
-          } catch (err: any) {
+          } catch (err) {
             console.error('[API Middleware Error]', err)
             res.statusCode = 500
             res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ error: err.message, stack: err.stack }))
+            res.end(
+              JSON.stringify({
+                error: err instanceof Error ? err.message : String(err),
+                stack: err instanceof Error ? err.stack : undefined,
+              })
+            )
             return
           }
         }
@@ -56,6 +63,22 @@ function apiDevMiddleware(): Plugin {
       })
     },
   }
+}
+
+const rollupOptions: RollupOptions = {
+  onwarn(warning, defaultHandler) {
+    const warningPath = warning.id?.replaceAll('\\', '/') || ''
+    if (warning.code === 'INVALID_ANNOTATION' && warningPath.includes('/node_modules/zod/')) return
+    defaultHandler(warning)
+  },
+  output: {
+    manualChunks: {
+      'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+      'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/database'],
+      'vendor-recharts': ['recharts'],
+      'vendor-ui': ['lucide-react'],
+    },
+  },
 }
 
 // https://vitejs.dev/config/
@@ -78,16 +101,7 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/database'],
-          'vendor-recharts': ['recharts'],
-          'vendor-ui': ['lucide-react'],
-        },
-      },
-    },
+    rollupOptions,
     chunkSizeWarningLimit: 600,
   },
 })

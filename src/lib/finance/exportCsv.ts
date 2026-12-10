@@ -93,12 +93,14 @@ export function exportTransactionsToCsv(
   const detailNetCashFlow = calculateNetBalance(detailIncome, detailExpense)
 
   const regularTransactions = filterRegularTransactions(transactions)
-  const totalIncome = calculateTotalIncome(regularTransactions)
+  const totalIncome =
+    calculateTotalIncome(regularTransactions) + calculateTotalIncome(detailInterestTransactions)
   const totalExpense = calculateTotalExpense(regularTransactions)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRatePct = Math.round(calculateSavingsRate(totalIncome, netSavings) * 1000) / 10
 
-  const incomeCount = regularTransactions.filter((t) => t.type === 'income').length
+  const incomeCount =
+    regularTransactions.filter((t) => t.type === 'income').length + detailInterestTransactions.length
   const expenseCount = regularTransactions.filter((t) => t.type === 'expense').length
   const transferCount = transactions.filter((t) => t.type === 'transfer').length
   const debtCashFlows = summarizeDebtCashFlows(transactions)

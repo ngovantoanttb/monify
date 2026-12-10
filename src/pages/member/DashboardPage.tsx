@@ -2,8 +2,6 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import { MonthSelector } from '@/features/dashboard/components/MonthSelector'
-import { CategoryPieChart } from '@/features/dashboard/components/CategoryPieChart'
-import { MonthlyTrendChart } from '@/features/dashboard/components/MonthlyTrendChart'
 import { BudgetAlertsWidget, type BudgetAlertItem } from '@/features/dashboard/components/BudgetAlertsWidget'
 import { AccountsSummaryWidget } from '@/features/dashboard/components/AccountsSummaryWidget'
 import { GoalsSummaryWidget } from '@/features/dashboard/components/GoalsSummaryWidget'
@@ -20,11 +18,9 @@ import { debtsService } from '@/features/debts/services/debts'
 import { savingsService } from '@/features/savings/services/savings'
 import { toast } from 'sonner'
 import {
-  calculateTotalIncome,
-  calculateTotalExpense,
   calculateNetBalance,
   calculateSavingsRate,
-  calculateAccountBalance,
+  calculateAccountBalances,
   filterRegularTransactions,
   formatCurrency,
   getMonthInterval,
@@ -32,6 +28,17 @@ import {
 } from '@/lib/finance'
 import { TrendingUp, TrendingDown, Wallet, PiggyBank } from 'lucide-react'
 import type { Account, Budget, Category, Debt, DebtHistory, Transaction, Goal } from '@shared/types'
+
+const CategoryPieChart = React.lazy(() =>
+  import('@/features/dashboard/components/CategoryPieChart').then((module) => ({
+    default: module.CategoryPieChart,
+  }))
+)
+const MonthlyTrendChart = React.lazy(() =>
+  import('@/features/dashboard/components/MonthlyTrendChart').then((module) => ({
+    default: module.MonthlyTrendChart,
+  }))
+)
 
 export function DashboardPage() {
   const { user } = useAuthStore()
@@ -107,10 +114,13 @@ export function DashboardPage() {
       })
 
       setAccounts(accs)
+      const currentBalances = calculateAccountBalances(accs, allTxs)
+      const accountById = new Map(accs.map((account) => [account.id, account]))
       const visibleManagedIds = dailyWallets.filter((wallet) => {
         if (!wallet.archived) return true
-        const account = accs.find((item) => item.id === wallet.accountId)
-        return Boolean(account && calculateAccountBalance(account.openingBalance, account.id, allTxs) > 0)
+        const account = accountById.get(wallet.accountId)
+        const balance = account ? currentBalances[account.id] : undefined
+        return balance !== undefined && balance > 0
       }).map((wallet) => wallet.accountId)
       visibleManagedIds.push(...accs.filter((account) => account.managedBy === 'savingsPlan').map((account) => account.id))
       setActiveDailyWalletAccountIds(visibleManagedIds)
@@ -140,14 +150,42 @@ export function DashboardPage() {
 
   // Lọc giao dịch trong tháng đang chọn
   const monthInterval = getMonthInterval(year, month)
-  const currentMonthTransactions = analyticsTransactions.filter(
-    (t) => t.date >= monthInterval.start.getTime() && t.date <= monthInterval.end.getTime()
+  const monthStart = monthInterval.start.getTime()
+  const monthEnd = monthInterval.end.getTime()
+  const currentMonthTransactions = React.useMemo(
+    () => analyticsTransactions.filter((t) => t.date >= monthStart && t.date <= monthEnd),
+    [analyticsTransactions, monthStart, monthEnd]
   )
 
-  const totalIncome = calculateTotalIncome(currentMonthTransactions)
-  const totalExpense = calculateTotalExpense(currentMonthTransactions)
+  const currentMonthTotals = React.useMemo(() => {
+    let income = 0
+    let expense = 0
+    const expensesByCategory = new Map<string, number>()
+
+    for (const transaction of currentMonthTransactions) {
+      if (transaction.type === 'income') income += Math.round(transaction.amount)
+      if (transaction.type === 'expense') {
+        expense += Math.round(transaction.amount)
+        if (transaction.categoryId) {
+          expensesByCategory.set(
+            transaction.categoryId,
+            (expensesByCategory.get(transaction.categoryId) || 0) + transaction.amount
+          )
+        }
+      }
+    }
+
+    return { income, expense, expensesByCategory }
+  }, [currentMonthTransactions])
+
+  const totalIncome = currentMonthTotals.income
+  const totalExpense = currentMonthTotals.expense
   const netBalance = calculateNetBalance(totalIncome, totalExpense)
   const savingsRate = calculateSavingsRate(totalIncome, netBalance) * 100
+  const categoryById = React.useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories]
+  )
 
   // Cảnh báo ngân sách (theo chế độ giao dịch đã chọn)
   const budgetAlerts = React.useMemo<BudgetAlertItem[]>(() => {
@@ -156,13 +194,11 @@ export function DashboardPage() {
     budgets.forEach((b) => {
       const expectedId = formatBudgetId(year, month, b.categoryId)
       if (b.id === expectedId && b.amount > 0) {
-        const spent = currentMonthTransactions
-          .filter((t) => t.type === 'expense' && t.categoryId === b.categoryId)
-          .reduce((sum, t) => sum + t.amount, 0)
+        const spent = currentMonthTotals.expensesByCategory.get(b.categoryId) || 0
 
         const percentage = spent / b.amount
         if (percentage >= 0.8) {
-          const cat = categories.find((c) => c.id === b.categoryId)
+          const cat = categoryById.get(b.categoryId)
           alerts.push({
             categoryId: b.categoryId,
             categoryName: cat?.name || 'Danh mục',
@@ -175,45 +211,41 @@ export function DashboardPage() {
       }
     })
     return alerts
-  }, [budgets, categories, currentMonthTransactions, year, month])
+  }, [budgets, categoryById, currentMonthTotals, year, month])
 
   // Xu hướng 12 tháng của năm được chọn (theo chế độ giao dịch đã chọn)
-  const yearlyTrend = React.useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, i) => {
-        const m = i + 1
-        const interval = getMonthInterval(year, m)
-        const inMonth = analyticsTransactions.filter(
-          (t) => t.date >= interval.start.getTime() && t.date <= interval.end.getTime()
-        )
-        const income = calculateTotalIncome(inMonth)
-        const expense = calculateTotalExpense(inMonth)
-        return {
-          month: `T${m}`,
-          income,
-          expense,
-          savings: calculateNetBalance(income, expense),
-        }
-      }),
-    [analyticsTransactions, year]
-  )
+  const yearlyTrend = React.useMemo(() => {
+    const monthlyTotals = Array.from({ length: 12 }, () => ({ income: 0, expense: 0 }))
+    for (const transaction of analyticsTransactions) {
+      const date = new Date(transaction.date)
+      const monthIndex = date.getMonth()
+      if (date.getFullYear() !== year || monthIndex < 0 || monthIndex > 11) continue
+      const monthTotal = monthlyTotals[monthIndex]
+      if (!monthTotal) continue
+      if (transaction.type === 'income') {
+        monthTotal.income += Math.round(transaction.amount)
+      } else if (transaction.type === 'expense') {
+        monthTotal.expense += Math.round(transaction.amount)
+      }
+    }
+
+    return monthlyTotals.map(({ income, expense }, index) => ({
+      month: `T${index + 1}`,
+      income,
+      expense,
+      savings: calculateNetBalance(income, expense),
+    }))
+  }, [analyticsTransactions, year])
 
   // Số dư thực tế của từng ví (luôn tính toàn bộ dòng tiền kể cả công nợ)
-  const accountBalances: Record<string, number> = {}
-  accounts.forEach((acc) => {
-    accountBalances[acc.id] = calculateAccountBalance(acc.openingBalance, acc.id, transactions)
-  })
+  const accountBalances = React.useMemo(
+    () => calculateAccountBalances(accounts, transactions),
+    [accounts, transactions]
+  )
 
   // Dữ liệu biểu đồ tròn chi tiêu theo danh mục
-  const categoryExpenses: Record<string, number> = {}
-  currentMonthTransactions
-    .filter((t) => t.type === 'expense' && t.categoryId)
-    .forEach((t) => {
-      categoryExpenses[t.categoryId!] = (categoryExpenses[t.categoryId!] || 0) + t.amount
-    })
-
-  const pieData = Object.entries(categoryExpenses).map(([catId, amount]) => {
-    const cat = categories.find((c) => c.id === catId)
+  const pieData = Array.from(currentMonthTotals.expensesByCategory, ([catId, amount]) => {
+    const cat = categoryById.get(catId)
     return {
       name: cat?.name || 'Khác',
       value: amount,
@@ -317,10 +349,19 @@ export function DashboardPage() {
       )}
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <CategoryPieChart data={pieData} />
-        <MonthlyTrendChart data={yearlyTrend} year={year} />
-      </div>
+      <React.Suspense
+        fallback={
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" aria-busy="true">
+            <Skeleton className="h-80 rounded-xl" />
+            <Skeleton className="h-96 rounded-xl" />
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <CategoryPieChart data={pieData} />
+          <MonthlyTrendChart data={yearlyTrend} year={year} />
+        </div>
+      </React.Suspense>
 
       {/* Accounts & Net Worth Overview + Goals Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -177,7 +177,15 @@ describe('LoginPage Component Test', () => {
 
   it('tự động chuyển hướng về /admin nếu tài khoản đã đăng nhập có quyền admin', async () => {
     useAuthStore.setState({
-      user: { uid: 'u-admin', email: 'admin@monify.vn', role: 'admin' } as any,
+      user: {
+        uid: 'u-admin',
+        email: 'admin@monify.vn',
+        displayName: 'Admin',
+        role: 'admin',
+        status: 'active',
+        createdAt: 1,
+        updatedAt: 1,
+      },
       isAuthenticated: true,
       isLoading: false,
     })
@@ -195,7 +203,15 @@ describe('LoginPage Component Test', () => {
 
   it('tự động chuyển hướng về /dashboard nếu tài khoản đã đăng nhập có quyền member', async () => {
     useAuthStore.setState({
-      user: { uid: 'u-member', email: 'member@monify.vn', role: 'member' } as any,
+      user: {
+        uid: 'u-member',
+        email: 'member@monify.vn',
+        displayName: 'Member',
+        role: 'member',
+        status: 'active',
+        createdAt: 1,
+        updatedAt: 1,
+      },
       isAuthenticated: true,
       isLoading: false,
     })
@@ -219,7 +235,7 @@ describe('LoginPage Component Test', () => {
         displayName: 'Google Guy',
         getIdToken: vi.fn().mockResolvedValue('fake-token'),
       },
-    } as any)
+    } as unknown as Awaited<ReturnType<typeof firebaseAuth.signInWithPopup>>)
 
     render(
       <MemoryRouter>
@@ -238,8 +254,7 @@ describe('LoginPage Component Test', () => {
   })
 
   it('không báo lỗi đỏ khi người dùng chủ động tắt popup Google (auth/popup-closed-by-user)', async () => {
-    const closedError = new Error('Popup closed')
-    ;(closedError as any).code = 'auth/popup-closed-by-user'
+    const closedError = Object.assign(new Error('Popup closed'), { code: 'auth/popup-closed-by-user' })
     vi.mocked(firebaseAuth.signInWithPopup).mockRejectedValueOnce(closedError)
 
     render(
@@ -258,8 +273,9 @@ describe('LoginPage Component Test', () => {
   })
 
   it('thông báo tiếng Việt khi email Google đã được đăng ký bằng mật khẩu (account-exists-with-different-credential)', async () => {
-    const credError = new Error('Account exists')
-    ;(credError as any).code = 'auth/account-exists-with-different-credential'
+    const credError = Object.assign(new Error('Account exists'), {
+      code: 'auth/account-exists-with-different-credential',
+    })
     vi.mocked(firebaseAuth.signInWithPopup).mockRejectedValueOnce(credError)
 
     render(

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { UserProfile, UserRole } from '@shared/types'
 
-interface AuthState {
+export interface AuthState {
   user: UserProfile | null
   isAuthenticated: boolean
   isLoading: boolean

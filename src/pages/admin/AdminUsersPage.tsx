@@ -12,6 +12,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import { Users, Lock, Unlock, Shield, ShieldAlert, ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/errors'
 import type { UserProfile, UserRole, UserStatus } from '@shared/types'
 
 export function AdminUsersPage() {
@@ -66,8 +67,8 @@ export function AdminUsersPage() {
       )
       setStatusDialogUser(null)
       await loadUsers()
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể cập nhật trạng thái')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể cập nhật trạng thái'))
     }
   }
 
@@ -83,8 +84,8 @@ export function AdminUsersPage() {
       )
       setRoleDialogUser(null)
       await loadUsers()
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể đổi vai trò')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể đổi vai trò'))
     }
   }
 

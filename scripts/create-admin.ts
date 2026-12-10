@@ -42,8 +42,8 @@ async function createFirstAdmin() {
 
     console.log(`✓ Đã nâng quyền Admin thành công cho tài khoản: ${userRecord.email} (${uid})`)
     process.exit(0)
-  } catch (err: any) {
-    console.error('Lỗi khi nâng quyền Admin:', err?.message || err)
+  } catch (err) {
+    console.error('Lỗi khi nâng quyền Admin:', err instanceof Error ? err.message : err)
     process.exit(1)
   }
 }

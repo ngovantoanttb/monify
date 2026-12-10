@@ -19,6 +19,7 @@ import { ensureUserDataInitialized } from '@/lib/firebase/initUserData'
 import { useAuthStore } from '@/stores/auth'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getErrorCode, getErrorMessage } from '@/lib/errors'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -54,8 +55,8 @@ const forgotPasswordSchema = z.object({
 })
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
 
-function getFirebaseErrorMessage(err: any): string {
-  const code = err?.code || ''
+function getFirebaseErrorMessage(err: unknown): string {
+  const code = getErrorCode(err) || ''
   switch (code) {
     case 'auth/email-already-in-use':
       return 'Email này đã tồn tại trên hệ thống. Mỗi tài khoản chỉ dùng một phương thức duy nhất. Vui lòng đăng nhập bằng Google hoặc Mật khẩu đã tạo.'
@@ -82,7 +83,7 @@ function getFirebaseErrorMessage(err: any): string {
     case 'auth/network-request-failed':
       return 'Lỗi kết nối mạng, vui lòng kiểm tra lại đường truyền.'
     default:
-      return err?.message || 'Đã có lỗi xảy ra, vui lòng thử lại.'
+      return getErrorMessage(err, 'Đã có lỗi xảy ra, vui lòng thử lại.')
   }
 }
 
@@ -129,14 +130,14 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
 
           toast.success(`Chào mừng ${userProfile.displayName} đến với Monify!`)
           navigate(userProfile.role === 'admin' ? '/admin' : '/dashboard')
-        } catch (err: any) {
+        } catch (err) {
           toast.error(getFirebaseErrorMessage(err))
         } finally {
           if (isMounted) setIsLoading(false)
         }
       })
-      .catch((err) => {
-        if (err && err.code !== 'auth/popup-closed-by-user') {
+      .catch((err: unknown) => {
+        if (getErrorCode(err) !== 'auth/popup-closed-by-user') {
           toast.error(getFirebaseErrorMessage(err))
         }
       })
@@ -216,7 +217,7 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
 
       toast.success(`Chào mừng ${userProfile.displayName} quay trở lại!`)
       navigate(userProfile.role === 'admin' ? '/admin' : '/dashboard')
-    } catch (err: any) {
+    } catch (err) {
       // Kiểm tra nếu tài khoản này thực chất được đăng ký bằng Google
       try {
         const methods = await fetchSignInMethodsForEmail(auth, data.email)
@@ -285,7 +286,7 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
 
       toast.success(`Đăng ký thành công! Chào mừng ${data.displayName} đến với Monify.`)
       navigate(userProfile.role === 'admin' ? '/admin' : '/dashboard')
-    } catch (err: any) {
+    } catch (err) {
       toast.error(getFirebaseErrorMessage(err))
     } finally {
       setIsLoading(false)
@@ -301,25 +302,26 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
       provider.setCustomParameters({ prompt: 'select_account' })
 
       // 1. Thực hiện mở popup đăng nhập tài khoản Google
-      let result: any = null
+      let result: Awaited<ReturnType<typeof signInWithPopup>>
       try {
         result = await signInWithPopup(auth, provider)
-      } catch (popupErr: any) {
-        if (popupErr?.code === 'auth/popup-closed-by-user') {
+      } catch (popupErr) {
+        const code = getErrorCode(popupErr)
+        if (code === 'auth/popup-closed-by-user') {
           // Người dùng chủ động tắt popup Google - không hiển thị lỗi
           return
         }
-        if (popupErr?.code === 'auth/cancelled-popup-request') {
+        if (code === 'auth/cancelled-popup-request') {
           // Yêu cầu trùng lặp - bỏ qua an toàn
           return
         }
-        if (popupErr?.code === 'auth/account-exists-with-different-credential') {
+        if (code === 'auth/account-exists-with-different-credential') {
           toast.error(
             'Email này đã được đăng ký bằng Mật khẩu trước đó. Vui lòng chuyển sang tab Đăng nhập bằng Email và Mật khẩu.'
           )
           return
         }
-        if (popupErr?.code === 'auth/popup-blocked') {
+        if (code === 'auth/popup-blocked') {
           // Nếu trình duyệt bật chế độ chặn popup nghiêm ngặt, tự động chuyển sang chế độ Redirect
           console.warn('[Google Auth] Popup bị chặn bởi trình duyệt, chuyển sang Redirect...')
           await signInWithRedirect(auth, provider)
@@ -346,7 +348,7 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
         const target = userProfile.role === 'admin' ? '/admin' : '/dashboard'
         navigate(target, { replace: true })
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(getFirebaseErrorMessage(err))
     } finally {
       setIsGoogleLoading(false)
@@ -372,7 +374,7 @@ export function LoginPage({ initialMode = 'login' }: LoginPageProps) {
       await sendPasswordResetEmail(auth, data.email)
       setResetSentEmail(data.email)
       toast.success('Đã gửi email khôi phục mật khẩu! Vui lòng kiểm tra hộp thư.')
-    } catch (err: any) {
+    } catch (err) {
       toast.error(getFirebaseErrorMessage(err))
     } finally {
       setIsLoading(false)

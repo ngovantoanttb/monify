@@ -1,6 +1,7 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/finance'
 import { Wallet, Landmark, Smartphone, PiggyBank, ArrowRight } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Account } from '@shared/types'
 
@@ -10,7 +11,7 @@ interface AccountsSummaryWidgetProps {
   activeDailyWalletAccountIds?: string[]
 }
 
-const iconMap: Record<string, any> = {
+const iconMap: Record<string, LucideIcon> = {
   cash: Wallet,
   bank: Landmark,
   ewallet: Smartphone,

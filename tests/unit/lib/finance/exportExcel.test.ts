@@ -177,6 +177,9 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(sheet1).toContain('Túi Thần Tài')
     expect(sheet1).toContain('Gửi tiết kiệm')
     expect(sheet1).not.toContain('Chưa phân loại')
+    const incomeSummaryRow = sheet1.split('<row').find((row) => row.includes('Tổng thu nhập'))
+    expect(incomeSummaryRow).toContain('<v>51000</v>')
+    expect(incomeSummaryRow).toContain('2 giao dịch thu')
   })
 
   it('xuất lãi gửi tiết kiệm bằng 0 khi kỳ báo cáo chưa nhận lãi', () => {

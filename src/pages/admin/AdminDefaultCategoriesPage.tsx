@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/errors'
 import type { Category } from '@shared/types'
 import type { CategoryFormValues } from '@/features/categories/schemas/categorySchema'
 
@@ -96,8 +97,8 @@ export function AdminDefaultCategoriesPage() {
       setIsDialogOpen(false)
       setEditingCategory(null)
       await loadCategories()
-    } catch (err: any) {
-      toast.error(err.message || 'Thao tác không thành công')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Thao tác không thành công'))
     } finally {
       setIsSubmitting(false)
     }
@@ -111,8 +112,8 @@ export function AdminDefaultCategoriesPage() {
       toast.success(`Đã xóa danh mục mặc định "${deletingCategory.name}"`)
       setDeletingCategory(null)
       await loadCategories()
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể xóa danh mục')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể xóa danh mục'))
     } finally {
       setIsSubmitting(false)
     }

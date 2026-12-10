@@ -51,8 +51,8 @@ export function validateOrigin(req: IncomingMessage, res: ServerResponse): boole
 
     sendError(res, 403, 'INVALID_ORIGIN', 'Origin không khớp với địa chỉ ứng dụng')
     return false
-  } catch (err: any) {
-    sendError(res, 500, 'ORIGIN_ERROR', err?.message || 'Lỗi kiểm tra Origin')
+  } catch (err) {
+    sendError(res, 500, 'ORIGIN_ERROR', err instanceof Error ? err.message : 'Lỗi kiểm tra Origin')
     return false
   }
 }
@@ -86,7 +86,7 @@ export function sendJson<T>(res: ServerResponse, statusCode: number, data: T) {
   res.end(JSON.stringify(data))
 }
 
-export async function parseJsonBody(req: IncomingMessage): Promise<any> {
+export async function parseJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve) => {
     let body = ''
     req.on('data', (chunk) => {
@@ -94,7 +94,10 @@ export async function parseJsonBody(req: IncomingMessage): Promise<any> {
     })
     req.on('end', () => {
       try {
-        resolve(JSON.parse(body || '{}'))
+        const parsed: unknown = JSON.parse(body || '{}')
+        resolve(typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : {})
       } catch {
         resolve({})
       }

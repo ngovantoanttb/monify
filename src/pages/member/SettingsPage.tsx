@@ -39,6 +39,7 @@ import {
 import { ChangePasswordDialog } from '@/components/shared/ChangePasswordDialog'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/errors'
 
 const AVATAR_PACKS = [
   { id: 'pack1', name: 'Hệ Tư Tưởng Carry', count: 39 },
@@ -48,6 +49,21 @@ const AVATAR_PACKS = [
   { id: 'pack5', name: 'Tây Lông Hệ Real', count: 15 },
   { id: 'pack6', name: 'Meme Chúa Phù Hộ', count: 8 },
 ]
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function createReferenceMap(value: unknown) {
+  return Object.fromEntries(
+    Object.entries(asRecord(value)).map(([id, item]) => {
+      const record = asRecord(item)
+      return [id, { name: typeof record.name === 'string' ? record.name : id, type: record.type }]
+    })
+  )
+}
 
 export function SettingsPage() {
   const { user, setUser, clearAuth } = useAuthStore()
@@ -112,8 +128,8 @@ export function SettingsPage() {
       } else {
         toast.success('Đã chuyển sang tự động chọn ví đầu tiên')
       }
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể lưu cài đặt ví mặc định')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể lưu cài đặt ví mặc định'))
     } finally {
       setIsSavingDefaultAccount(false)
     }
@@ -172,8 +188,8 @@ export function SettingsPage() {
       setPhotoURL(newPhotoURL)
       setIsGalleryOpen(false)
       toast.success('Đã cập nhật ảnh đại diện thành công')
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể cập nhật ảnh đại diện')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể cập nhật ảnh đại diện'))
     } finally {
       setIsSavingAvatar(false)
     }
@@ -231,8 +247,8 @@ export function SettingsPage() {
       })
 
       toast.success('Đã cập nhật thông tin hồ sơ thành công')
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể cập nhật hồ sơ')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể cập nhật hồ sơ'))
     } finally {
       setIsSavingProfile(false)
     }
@@ -254,15 +270,15 @@ export function SettingsPage() {
     if (!user?.uid) return
     try {
       const snapshot = await get(ref(database, `financial/${user.uid}`))
-      const financial = snapshot.val() || {}
+      const financial: Record<string, unknown> = snapshot.val() || {}
       const payload = {
         version: 1,
         exportedAt: new Date().toISOString(),
         uid: user.uid,
         // Bảng tra cứu giúp đọc các accountId/categoryId trong file backup và URL.
         references: {
-          accounts: Object.fromEntries(Object.entries(financial.accounts || {}).map(([id, value]: [string, any]) => [id, { name: value?.name || id, type: value?.type }])),
-          categories: Object.fromEntries(Object.entries(financial.categories || {}).map(([id, value]: [string, any]) => [id, { name: value?.name || id, type: value?.type }])),
+          accounts: createReferenceMap(financial.accounts),
+          categories: createReferenceMap(financial.categories),
         },
         financial,
       }
@@ -274,8 +290,8 @@ export function SettingsPage() {
       anchor.click()
       URL.revokeObjectURL(url)
       toast.success('Đã xuất bản sao dữ liệu tài khoản')
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể xuất bản sao dữ liệu')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể xuất bản sao dữ liệu'))
     }
   }
 
@@ -291,8 +307,8 @@ export function SettingsPage() {
       }
       await update(ref(database, `financial/${user.uid}`), parsed.financial)
       toast.success('Đã khôi phục dữ liệu. Hãy tải lại trang để cập nhật giao diện.')
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể khôi phục dữ liệu')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể khôi phục dữ liệu'))
     } finally {
       setIsRestoringBackup(false)
     }
@@ -334,8 +350,8 @@ export function SettingsPage() {
       setShowDeleteStep1(false)
       setShowDeleteStep2(false)
       setConfirmInput('')
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể xóa dữ liệu')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể xóa dữ liệu'))
     } finally {
       setIsDeletingData(false)
     }

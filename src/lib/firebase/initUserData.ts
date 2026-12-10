@@ -148,7 +148,7 @@ export async function ensureUserDataInitialized(
       createdAt: dbVal?.createdAt || baseProfile.createdAt,
       updatedAt: dbVal?.updatedAt || baseProfile.updatedAt,
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('[initUserData] Lỗi cập nhật Realtime Database:', err)
     return baseProfile
   }

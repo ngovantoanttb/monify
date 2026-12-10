@@ -84,7 +84,7 @@ export function BudgetCard({
               variant="ghost"
               size="sm"
               onClick={() => onSetBudget(category, budget)}
-              className="h-8 px-2 sm:px-2.5 rounded-lg text-muted-foreground hover:text-foreground touch-target"
+              className="h-8 px-2 sm:px-2.5 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground touch-target"
               aria-label={`Sửa ngân sách ${category.name}`}
             >
               <Edit2 className="w-3.5 h-3.5 sm:mr-1" />

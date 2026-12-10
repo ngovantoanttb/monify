@@ -25,7 +25,7 @@ export interface DailyWalletYieldResult {
   error?: string
 }
 
-/** Simulates daily-compounded wallet yield; dated cash flows apply at the start of that day. */
+/** Simulates daily-compounded wallet yield; deposits apply at the start of the day and withdrawals at the end. */
 export function calculateDailyWalletYield(input: DailyWalletYieldInput): DailyWalletYieldResult {
   const daysBetween = daysBetweenVnDates(input.startDate, input.endDate)
   if (!Number.isFinite(daysBetween) || daysBetween < 0) {
@@ -60,24 +60,34 @@ export function calculateDailyWalletYield(input: DailyWalletYieldInput): DailyWa
     date.setUTCDate(date.getUTCDate() + dayOffset)
     const dateKey = date.toISOString().slice(0, 10)
 
+    let dayDeposits = 0
+    let dayWithdrawals = 0
     for (const transaction of entriesByDate.get(dateKey) ?? []) {
       const amount = Math.round(transaction.amount)
       if (transaction.type === 'withdrawal') {
-        if (amount > balance) {
-          return { days, deposits, withdrawals, interest, endingBalance: balance, error: `Số dư không đủ để rút ngày ${dateKey}.` }
-        }
-        balance -= amount
-        withdrawals += amount
+        dayWithdrawals += amount
       } else {
-        balance += amount
-        deposits += amount
+        dayDeposits += amount
       }
+    }
+
+    if (dayDeposits > 0) {
+      balance += dayDeposits
+      deposits += dayDeposits
     }
 
     const dailyInterest = Math.round(balance * dailyRate)
     balance += dailyInterest
     interest += dailyInterest
     if (dailyInterest > 0) dailyInterestEntries.push({ date: dateKey, amount: dailyInterest })
+
+    if (dayWithdrawals > balance) {
+      return { days, deposits, withdrawals, interest, endingBalance: balance, error: `Số dư không đủ để rút ngày ${dateKey}.` }
+    }
+    if (dayWithdrawals > 0) {
+      balance -= dayWithdrawals
+      withdrawals += dayWithdrawals
+    }
   }
 
   return { days, deposits, withdrawals, interest, endingBalance: balance, dailyInterestEntries }

@@ -64,7 +64,7 @@ export function LandingPage() {
         {/* Mục 1: Giới thiệu về Monify */}
         <div id="gioi-thieu" className="space-y-3">
           <h2 className="text-lg sm:text-xl font-bold text-emerald-400">
-            Giới thiệu về Monify – Quản lý chi tiêu cả rổ - Nền tảng quản lý tài chính cá nhân miễn phí mới 2026
+            Giới thiệu về Monify – Quản lý chi tiêu cá nhân - Nền tảng quản lý tài chính cá nhân miễn phí mới 2026
           </h2>
           <p className="text-slate-300 text-justify sm:text-left">
             Monify, một nền tảng quản lý tài chính trực tuyến hoàn toàn miễn phí, đã không ngừng phát triển để đáp ứng nhu cầu quản lý chi tiêu của đông đảo người dùng. Với giao diện dễ sử dụng và tính năng phong phú, Monify không chỉ thu hút người dùng nhờ vào việc ghi chép chi tiêu miễn phí, mà còn nhờ vào chất lượng giao diện đỉnh cao. Từ phân loại thu chi, quản lý đa ví đến thiết lập ngân sách thông minh, tất cả đều có tại đây, giúp bạn tận hưởng từng khoảnh khắc làm chủ nguồn tiền của mình.

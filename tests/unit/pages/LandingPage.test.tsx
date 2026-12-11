@@ -55,7 +55,7 @@ describe('LandingPage Component Test', () => {
 
     // Mục giới thiệu
     expect(
-      screen.getByText(/Giới thiệu về Monify – Quản lý chi tiêu cả rổ/i)
+      screen.getByText(/Giới thiệu về Monify – Quản lý chi tiêu cá nhân/i)
     ).toBeInTheDocument()
 
     // Mục an toàn bảo mật Zero Financial Access

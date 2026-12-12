@@ -79,7 +79,7 @@ describe('savings finance', () => {
     expect(commonYearBasis.finalAmount).toBeGreaterThan(leapYearBasis.finalAmount)
   })
 
-  it('giữ lãi theo số dư đầu ngày khi nạp/rút trong cùng ngày', () => {
+  it('chỉ tính lãi cho khoản nạp từ ngày hôm sau, còn khoản rút vẫn tính lãi đến hết ngày rút', () => {
     const result = calculateDailyWalletYield({
       openingBalance: 1_000_000,
       annualRatePercent: 36.5,
@@ -91,8 +91,10 @@ describe('savings finance', () => {
       ],
     })
 
-    expect(result.dailyInterestEntries?.[0]).toEqual({ date: '2026-01-01', amount: 1_100 })
-    expect(result.dailyInterestEntries?.[1]).toEqual({ date: '2026-01-02', amount: 701 })
-    expect(result.endingBalance).toBe(701_801)
+    expect(result.dailyInterestEntries).toEqual([
+      { date: '2026-01-01', amount: 1_000 },
+      { date: '2026-01-02', amount: 701 },
+    ])
+    expect(result.endingBalance).toBe(701_701)
   })
 })

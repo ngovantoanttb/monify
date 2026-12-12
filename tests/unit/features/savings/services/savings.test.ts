@@ -244,10 +244,9 @@ describe('savings plan account synchronization', () => {
     const interestTransactions = transactions.filter((transaction) => transaction.kind === 'daily_wallet_interest')
 
     expect(interestTransactions.map((transaction) => transaction.id).sort()).toEqual([
-      'dailyWalletInterest_wallet_1_2026-01-01',
       'dailyWalletInterest_wallet_1_2026-01-02',
       'dailyWalletInterest_wallet_1_2026-01-03',
     ])
-    expect(calculateAccountBalance(0, 'wallet_account', transactions)).toBe(1_003_003)
+    expect(calculateAccountBalance(0, 'wallet_account', transactions)).toBe(1_002_001)
   })
 })

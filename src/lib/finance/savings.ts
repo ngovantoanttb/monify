@@ -25,7 +25,7 @@ export interface DailyWalletYieldResult {
   error?: string
 }
 
-/** Simulates daily-compounded wallet yield; deposits apply at the start of the day and withdrawals at the end. */
+/** Calculates daily yield on the opening balance; deposits apply after that day's interest and withdrawals at the end of the day. */
 export function calculateDailyWalletYield(input: DailyWalletYieldInput): DailyWalletYieldResult {
   const daysBetween = daysBetweenVnDates(input.startDate, input.endDate)
   if (!Number.isFinite(daysBetween) || daysBetween < 0) {
@@ -71,15 +71,15 @@ export function calculateDailyWalletYield(input: DailyWalletYieldInput): DailyWa
       }
     }
 
-    if (dayDeposits > 0) {
-      balance += dayDeposits
-      deposits += dayDeposits
-    }
-
     const dailyInterest = Math.round(balance * dailyRate)
     balance += dailyInterest
     interest += dailyInterest
     if (dailyInterest > 0) dailyInterestEntries.push({ date: dateKey, amount: dailyInterest })
+
+    if (dayDeposits > 0) {
+      balance += dayDeposits
+      deposits += dayDeposits
+    }
 
     if (dayWithdrawals > balance) {
       return { days, deposits, withdrawals, interest, endingBalance: balance, error: `Số dư không đủ để rút ngày ${dateKey}.` }

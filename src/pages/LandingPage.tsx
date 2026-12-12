@@ -39,8 +39,8 @@ export function LandingPage() {
           </div>
 
           {/* Tiêu đề chính to nổi bật màu xanh */}
-          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-semibold mt-6 mb-7 leading-snug tracking-tight uppercase">
-            Quản Lý Tài Chính Cá Nhân Miễn Phí
+          <h1 className="text-xl sm:text-2xl md:text-2xl lg:text-3xl font-semibold mt-6 mb-7 leading-snug tracking-tight uppercase">
+            Quản Lý Tài Chính Cá Nhân
           </h1>
 
           {/* Nút Đăng nhập ngay */}
@@ -55,7 +55,7 @@ export function LandingPage() {
       </section>
 
       {/* Main Introduction Articles & Features (Cột chữ gọn gàng max-w-2xl hẹp hơn hero card) */}
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 pb-20 space-y-10 text-sm sm:text-base leading-relaxed text-slate-300">
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 space-y-10 text-sm sm:text-base leading-relaxed text-slate-300">
         {/* Lời mở đầu */}
         <p className="text-slate-300 text-justify sm:text-left leading-relaxed">
           Trong kỷ nguyên số ngày nay, việc quản lý tài chính cá nhân một cách thông minh, kỷ luật và bảo mật đã trở thành nhu cầu thiết yếu không thể thiếu. Với sự bùng nổ của các ứng dụng công nghệ, <strong>Monify</strong> nổi bật lên như một nền tảng quản lý chi tiêu miễn phí uy tín, mang đến cho người dùng công cụ ghi chép và kiểm soát ngân sách cá nhân chất lượng cao từ mọi thiết bị. Hãy cùng khám phá những điểm độc đáo khiến Monify trở thành lựa chọn hàng đầu cho những ai yêu thích tự do tài chính!

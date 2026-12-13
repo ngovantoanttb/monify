@@ -318,7 +318,7 @@ export function TransactionsPage() {
     if (filters.type === 'debt') {
       result = result.filter((t) => isDebtTransaction(t))
     } else if (filters.type) {
-      result = result.filter((t) => t.type === filters.type)
+      result = result.filter((t) => t.type === filters.type && !isDebtTransaction(t))
     }
     if (filters.accountId) {
       result = result.filter((t) => t.accountId === filters.accountId || t.toAccountId === filters.accountId)

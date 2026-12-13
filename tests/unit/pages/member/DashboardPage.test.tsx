@@ -32,7 +32,6 @@ vi.mock('@/features/accounts/services/accounts', () => ({
   accountsService: {
     getAccounts: vi.fn().mockResolvedValue([
       { id: 'acc_1', name: 'Tiền mặt', type: 'cash', openingBalance: 1000000, createdAt: 1, updatedAt: 1 },
-      { id: 'acc_savings', name: 'Quỹ học phí · Tiết kiệm', type: 'savings', openingBalance: 0, managedBy: 'savingsPlan', createdAt: 1, updatedAt: 1 },
     ]),
   },
 }))
@@ -65,15 +64,6 @@ vi.mock('@/features/budgets/services/budgets', () => ({
   budgetsService: { getBudgets: vi.fn().mockResolvedValue([]) },
 }))
 
-vi.mock('@/features/savings/services/savings', () => ({
-  savingsService: {
-    syncBeforePageLoad: vi.fn().mockResolvedValue({ ok: true, warnings: [] }),
-    getDailyWallets: vi.fn().mockResolvedValue([]),
-    getPlans: vi.fn().mockResolvedValue([]),
-    ensureDailyWalletInterestRecorded: vi.fn().mockResolvedValue(undefined),
-    ensureSavingsPlansUpdated: vi.fn().mockResolvedValue([]),
-  },
-}))
 
 vi.mock('@/features/debts/services/debts', () => ({
   debtsService: {

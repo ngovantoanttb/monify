@@ -65,9 +65,6 @@
             "note": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
             },
-            "managedBy": {
-              ".validate": "!newData.exists() || newData.val() === 'dailyWallet' || newData.val() === 'savingsPlan'"
-            },
             "createdAt": {
               ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"
             },
@@ -77,115 +74,6 @@
             "$other": {
               ".validate": false
             }
-          }
-        },
-
-        "savingsPlans": {
-          "$id": {
-            ".validate": "newData.hasChildren(['name', 'initialDeposit', 'monthlyDeposit', 'annualRatePercent', 'termMonths', 'depositTiming', 'startDate', 'dayCountBasis', 'interestPayout', 'taxPercent', 'feeAmount', 'createdAt', 'updatedAt'])",
-            "name": {
-              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
-            },
-            "initialDeposit": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
-            },
-            "monthlyDeposit": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
-            },
-            "annualRatePercent": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
-            },
-            "termMonths": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 600 && newData.val() % 1 === 0"
-            },
-            "depositTiming": {
-              ".validate": "newData.val() === 'beginning' || newData.val() === 'end'"
-            },
-            "startDate": {
-              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
-            },
-            "dayCountBasis": {
-              ".validate": "newData.val() === 360 || newData.val() === 365 || newData.val() === 366"
-            },
-            "sourceAccountId": {
-              ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0)"
-            },
-            "accountId": {
-              ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0)"
-            },
-            "interestPayout": {
-              ".validate": "newData.val() === 'reinvest' || newData.val() === 'monthly_cash' || newData.val() === 'maturity_cash'"
-            },
-            "taxPercent": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
-            },
-            "feeAmount": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
-            },
-            "createdAt": {
-              ".validate": "(!data.exists() && (newData.val() === now || (newData.isNumber() && newData.val() > 0))) || newData.val() === data.val()"
-            },
-            "updatedAt": {
-              ".validate": "newData.val() === now || (newData.isNumber() && newData.val() > 0)"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-
-        "dailyWallets": {
-          "$id": {
-            ".validate": "newData.hasChildren(['name', 'accountId', 'annualRatePercent', 'startDate', 'createdAt', 'updatedAt'])",
-            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
-            "accountId": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100" },
-            "annualRatePercent": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
-            "startDate": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)" },
-            "endDate": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/))" },
-            "archived": { ".validate": "!newData.exists() || newData.isBoolean()" },
-            "closedDate": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/))" },
-            "createdAt": { ".validate": "(!data.exists() && newData.isNumber() && newData.val() > 0) || newData.val() === data.val()" },
-            "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
-            "$other": { ".validate": false }
-          }
-        },
-
-        "dailyWalletSimulation": {
-          ".validate": "newData.hasChildren(['openingBalance', 'annualRatePercent', 'startDate', 'endDate', 'updatedAt'])",
-          "openingBalance": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
-          },
-          "annualRatePercent": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
-          },
-          "startDate": {
-            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
-          },
-          "endDate": {
-            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
-          },
-          "transactions": {
-            "$id": {
-              ".validate": "newData.hasChildren(['date', 'type', 'amount'])",
-              "date": {
-                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
-              },
-              "type": {
-                ".validate": "newData.val() === 'deposit' || newData.val() === 'withdrawal'"
-              },
-              "amount": {
-                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
-              },
-              "$other": {
-                ".validate": false
-              }
-            }
-          },
-          "updatedAt": {
-            ".validate": "newData.val() === now || (newData.isNumber() && newData.val() > 0)"
-          },
-          "$other": {
-            ".validate": false
           }
         },
 

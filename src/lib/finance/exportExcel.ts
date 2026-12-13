@@ -386,30 +386,18 @@ export function exportFinancialReportToXlsx(
     0
   )
 
-  const transactionIds = new Set(transactions.map((transaction) => transaction.id))
-  const detailInterestTransactions = (options.interestTransactions || []).filter(
-    (transaction) =>
-      transaction.type === 'income' &&
-      (transaction.kind === 'daily_wallet_interest' || transaction.kind === 'savings_interest') &&
-      !transactionIds.has(transaction.id)
-  )
-  const detailTransactions = sortTransactionsByDisplayTimestampNewestFirst([
-    ...transactions,
-    ...detailInterestTransactions,
-  ])
+  const detailTransactions = sortTransactionsByDisplayTimestampNewestFirst(transactions)
   const detailIncome = calculateTotalIncome(detailTransactions)
   const detailExpense = calculateTotalExpense(detailTransactions)
   const detailNetCashFlow = calculateNetBalance(detailIncome, detailExpense)
 
   const regularTransactions = filterRegularTransactions(transactions)
-  const totalIncome =
-    calculateTotalIncome(regularTransactions) + calculateTotalIncome(detailInterestTransactions)
+  const totalIncome = calculateTotalIncome(regularTransactions)
   const totalExpense = calculateTotalExpense(regularTransactions)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRate = calculateSavingsRate(totalIncome, netSavings)
 
-  const incomeCount =
-    regularTransactions.filter((t) => t.type === 'income').length + detailInterestTransactions.length
+  const incomeCount = regularTransactions.filter((t) => t.type === 'income').length
   const expenseCount = regularTransactions.filter((t) => t.type === 'expense').length
   const transferCount = transactions.filter((t) => t.type === 'transfer').length
   const debtCashFlows = summarizeDebtCashFlows(transactions)
@@ -515,25 +503,6 @@ export function exportFinancialReportToXlsx(
       textCell(`${expenseCount} giao dịch chi`, STYLE.TEXT_ZEBRA),
     ],
   })
-  if (options.receivedInterest) {
-    addSectionTitle('LÃI NHẬN TRONG KỲ')
-    s1Rows.push({
-      height: 22,
-      cells: [
-        textCell('Túi Thần Tài', STYLE.TEXT),
-        numCell(options.receivedInterest.dailyWallet, STYLE.CURRENCY_INCOME),
-        textCell('Lãi đã nhận', STYLE.TEXT),
-      ],
-    })
-    s1Rows.push({
-      height: 22,
-      cells: [
-        textCell('Gửi tiết kiệm', STYLE.TEXT_ZEBRA),
-        numCell(options.receivedInterest.savingsPlan, STYLE.CURRENCY_INCOME),
-        textCell('Lãi đã nhận', STYLE.TEXT_ZEBRA),
-      ],
-    })
-  }
   addSectionTitle('DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)')
   for (const kind of ['borrowed', 'repaid', 'lent', 'collected'] as const) {
     const total = debtCashFlows[kind]
@@ -592,7 +561,7 @@ export function exportFinancialReportToXlsx(
     cells: [
       textCell('Tổng số giao dịch', STYLE.TEXT),
       numCell(detailTransactions.length, STYLE.INT),
-      textCell(`Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount} | Lãi nhận: ${detailInterestTransactions.length}`, STYLE.TEXT),
+      textCell(`Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount}`, STYLE.TEXT),
     ],
   })
 

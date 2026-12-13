@@ -157,8 +157,6 @@ describe('SettingsPage Component Test', () => {
           goals: null,
           debts: null,
           debtHistories: null,
-          savingsPlans: null,
-          dailyWallets: null,
         })
       )
       expect(firebaseDatabase.remove).not.toHaveBeenCalled()

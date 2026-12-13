@@ -10,8 +10,6 @@ import {
   Tags,
   Target,
   HandCoins,
-  PiggyBank,
-  CircleDollarSign,
   FileBarChart,
   Settings,
   X,
@@ -65,8 +63,6 @@ export function MainLayout() {
     { name: 'Danh mục', path: '/categories', icon: Tags },
     { name: 'Mục tiêu', path: '/goals', icon: Target },
     { name: 'Công nợ', path: '/debts', icon: HandCoins },
-    { name: 'Gửi tiết kiệm', path: '/savings', icon: PiggyBank },
-    { name: 'Túi Thần Tài', path: '/daily-wallets', icon: CircleDollarSign },
     { name: 'Báo cáo', path: '/reports', icon: FileBarChart },
     { name: 'Cài đặt', path: '/settings', icon: Settings },
   ]

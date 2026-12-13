@@ -6,7 +6,6 @@ import { accountsService } from '@/features/accounts/services/accounts'
 import { budgetsService } from '@/features/budgets/services/budgets'
 import { goalsService } from '@/features/goals/services/goals'
 import { debtsService } from '@/features/debts/services/debts'
-import { savingsService } from '@/features/savings/services/savings'
 import { exportTransactionsToCsv, downloadCsv } from '@/lib/finance/exportCsv'
 import { exportFinancialReportToXlsx, downloadXlsx } from '@/lib/finance/exportExcel'
 import {
@@ -64,7 +63,6 @@ export function ReportsPage() {
   const [allTransactions, setAllTransactions] = React.useState<Transaction[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [accounts, setAccounts] = React.useState<Account[]>([])
-  const [managedWalletAccountIds, setManagedWalletAccountIds] = React.useState<Set<string>>(() => new Set())
   const [budgets, setBudgets] = React.useState<Budget[]>([])
   const [goals, setGoals] = React.useState<Goal[]>([])
   const [debts, setDebts] = React.useState<Debt[]>([])
@@ -151,15 +149,6 @@ export function ReportsPage() {
     if (!user) return
     setIsLoading(true)
     try {
-      const sync = await savingsService.syncBeforePageLoad(user.uid, {
-        dailyWalletInterest: true,
-        savingsPlans: true,
-      })
-      if (sync.ok) {
-        sync.warnings.forEach((warning) => toast.warning(warning))
-      } else {
-        toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
-      }
       const [allTxs, cats, accs, userBudgets, userGoals, userDebts] = await Promise.all([
         transactionsService.getAllTransactions(user.uid),
         categoriesService.getCategories(user.uid),
@@ -171,9 +160,6 @@ export function ReportsPage() {
       setAllTransactions(allTxs)
       setCategories(cats)
       setAccounts(accs)
-      setManagedWalletAccountIds(new Set(
-        accs.filter((account) => account.managedBy).map((account) => account.id)
-      ))
       setBudgets(userBudgets)
       setGoals(userGoals)
       setDebts(userDebts)
@@ -192,45 +178,9 @@ export function ReportsPage() {
   const transactions = React.useMemo(() => {
     const filtered = allTransactions.filter((tx) => {
       if (tx.date < dateRange.start || tx.date > dateRange.end) return false
-      const isManagedWalletTransfer = tx.type === 'transfer' && (
-        managedWalletAccountIds.has(tx.accountId) ||
-        (tx.toAccountId ? managedWalletAccountIds.has(tx.toAccountId) : false)
-      )
-      if (isManagedWalletTransfer) return true
-      return (
-        !tx.id.startsWith('savingsPlan') &&
-        !tx.kind?.startsWith('savings_') &&
-        !managedWalletAccountIds.has(tx.accountId) &&
-        (!tx.toAccountId || !managedWalletAccountIds.has(tx.toAccountId))
-      )
+      return true
     })
     return sortTransactionsNewestFirst(filtered)
-  }, [allTransactions, dateRange.start, dateRange.end, managedWalletAccountIds])
-
-  const receivedInterest = React.useMemo(() => {
-    let dailyWallet = 0
-    let savingsPlan = 0
-    const transactions: Transaction[] = []
-
-    for (const transaction of allTransactions) {
-      if (
-        transaction.type !== 'income' ||
-        transaction.date < dateRange.start ||
-        transaction.date > dateRange.end
-      ) {
-        continue
-      }
-
-      if (transaction.kind === 'daily_wallet_interest') {
-        dailyWallet += transaction.amount
-        transactions.push(transaction)
-      } else if (transaction.kind === 'savings_interest') {
-        savingsPlan += transaction.amount
-        transactions.push(transaction)
-      }
-    }
-
-    return { dailyWallet, savingsPlan, transactions }
   }, [allTransactions, dateRange.start, dateRange.end])
 
   // Tổng hợp số liệu
@@ -254,10 +204,6 @@ export function ReportsPage() {
       }
     }
 
-    totalIncome += receivedInterest.transactions.reduce(
-      (total, transaction) => total + Math.round(transaction.amount),
-      0
-    )
     const netSavings = totalIncome - totalExpense
     const savingsRate = calculateSavingsRate(totalIncome, netSavings)
 
@@ -271,7 +217,7 @@ export function ReportsPage() {
       debtInterest: summarizeDebtInterest(transactions),
       debtCashFlows: summarizeDebtCashFlows(transactions),
     }
-  }, [transactions, receivedInterest.transactions])
+  }, [transactions])
 
   const totalCurrentBalance = React.useMemo(
     () =>
@@ -313,8 +259,6 @@ export function ReportsPage() {
     userName: user?.displayName || undefined,
     userEmail: user?.email || undefined,
     allTransactions,
-    receivedInterest,
-    interestTransactions: receivedInterest.transactions,
     budgets,
     goals,
     debts,
@@ -515,28 +459,6 @@ export function ReportsPage() {
             <span className="text-xs text-muted-foreground">{accounts.length} ví</span>
           </Card>
 
-          <Card className="p-4 space-y-2">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">Lãi nhận trong kỳ</span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">Túi Thần Tài</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(receivedInterest.dailyWallet)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">Gửi tiết kiệm</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(receivedInterest.savingsPlan)}
-                </span>
-              </div>
-            </div>
-          </Card>
         </div>
       )}
 

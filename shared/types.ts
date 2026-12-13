@@ -24,7 +24,6 @@ export interface Account {
   type: AccountType
   openingBalance: number
   note?: string
-  managedBy?: 'dailyWallet' | 'savingsPlan'
   createdAt: number
   updatedAt: number
 }
@@ -169,28 +168,6 @@ export interface Debt {
   updatedAt: number
 }
 
-export type SavingsDepositTiming = 'beginning' | 'end'
-export type SavingsDayCountBasis = 360 | 365 | 366
-export type SavingsInterestPayout = 'reinvest' | 'monthly_cash' | 'maturity_cash'
-
-export interface SavingsPlan {
-  id: string
-  name: string
-  initialDeposit: number
-  monthlyDeposit: number
-  annualRatePercent: number
-  termMonths: number
-  depositTiming: SavingsDepositTiming
-  startDate: string
-  sourceAccountId?: string
-  accountId?: string
-  dayCountBasis: SavingsDayCountBasis
-  interestPayout: SavingsInterestPayout
-  taxPercent: number
-  feeAmount: number
-  createdAt: number
-  updatedAt: number
-}
 
 export interface DebtHistory {
   id: string

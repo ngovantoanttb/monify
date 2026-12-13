@@ -152,45 +152,6 @@ describe('Excel (.xlsx) Styled Report Export Test', () => {
     expect(sheet2).toContain('TỔNG CỘNG')
   })
 
-  it('hiển thị tên giao dịch tiết kiệm nhưng không gộp vào cơ cấu danh mục', () => {
-    const date = new Date('2026-12-01T10:00:00Z').getTime()
-    const savingsTransactions: Transaction[] = [
-      { id: 'savings-tax', type: 'expense', amount: 5000, date, accountId: 'acc_wallet', kind: 'savings_tax', createdAt: 1, updatedAt: 1 },
-      { id: 'savings-fee', type: 'expense', amount: 2000, date, accountId: 'acc_wallet', kind: 'savings_fee', createdAt: 1, updatedAt: 1 },
-    ]
-    const interestTransactions: Transaction[] = [
-      { id: 'daily-interest', type: 'income', amount: 1000, date, accountId: 'acc_wallet', kind: 'daily_wallet_interest', createdAt: 1, updatedAt: 1 },
-      { id: 'savings-interest', type: 'income', amount: 50000, date, accountId: 'acc_wallet', kind: 'savings_interest', createdAt: 1, updatedAt: 1 },
-    ]
-    const files = readZipEntries(exportFinancialReportToXlsx(savingsTransactions, [], accounts, {
-      receivedInterest: { dailyWallet: 1000, savingsPlan: 50000 },
-      interestTransactions,
-    }))
-    const sheet1 = files['xl/worksheets/sheet1.xml']!
-
-    expect(sheet1).toContain('Danh mục / Tên giao dịch')
-    expect(sheet1).toContain('Lãi Túi Thần Tài')
-    expect(sheet1).toContain('Lãi tiết kiệm')
-    expect(sheet1).toContain('Thuế lãi tiết kiệm')
-    expect(sheet1).toContain('Phí tất toán tiết kiệm')
-    expect(sheet1).toContain('LÃI NHẬN TRONG KỲ')
-    expect(sheet1).toContain('Túi Thần Tài')
-    expect(sheet1).toContain('Gửi tiết kiệm')
-    expect(sheet1).not.toContain('Chưa phân loại')
-    const incomeSummaryRow = sheet1.split('<row').find((row) => row.includes('Tổng thu nhập'))
-    expect(incomeSummaryRow).toContain('<v>51000</v>')
-    expect(incomeSummaryRow).toContain('2 giao dịch thu')
-  })
-
-  it('xuất lãi gửi tiết kiệm bằng 0 khi kỳ báo cáo chưa nhận lãi', () => {
-    const files = readZipEntries(exportFinancialReportToXlsx([], [], accounts, {
-      receivedInterest: { dailyWallet: 0, savingsPlan: 0 },
-    }))
-    const summaryRows = files['xl/worksheets/sheet1.xml']!.split('<row')
-    const savingsInterestRow = summaryRows.find((row) => row.includes('Gửi tiết kiệm'))
-
-    expect(savingsInterestRow).toContain('<v>0</v>')
-  })
 
   it('hiển thị và sắp xếp giờ công nợ theo thời điểm thực hiện trong Excel', () => {
     const debtLater = new Date(2026, 11, 9, 16, 59).getTime()

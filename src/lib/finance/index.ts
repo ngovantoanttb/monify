@@ -38,14 +38,6 @@ export function sortTransactionsByDisplayTimestampNewestFirst(transactions: Tran
 
 export function getSavingsTransactionLabel(kind: Transaction['kind']): string | undefined {
   switch (kind) {
-    case 'daily_wallet_interest':
-      return 'Lãi Túi Thần Tài'
-    case 'savings_interest':
-      return 'Lãi tiết kiệm'
-    case 'savings_tax':
-      return 'Thuế lãi tiết kiệm'
-    case 'savings_fee':
-      return 'Phí tất toán tiết kiệm'
     default:
       return undefined
   }
@@ -401,61 +393,15 @@ export function filterRegularTransactions(
   return transactions.filter((t) => !isDebtTransaction(t, debtTransactionIds))
 }
 
-const DAILY_WALLET_NOTE_MARKERS = ['· Túi Thần Tài']
-
-export function isDailyWalletInterestTransaction(
-  transaction: Pick<Transaction, 'id' | 'kind' | 'note'>
-): boolean {
-  return (
-    transaction.kind === 'daily_wallet_interest' ||
-    transaction.id.startsWith('dailyWalletInterest_') ||
-    (transaction.note || '').includes('Lãi Túi Thần Tài')
-  )
-}
-
-/**
- * Kiểm tra giao dịch có phát sinh từ Túi Thần Tài / Tiết kiệm (cộng lãi hằng ngày, nạp/rút túi...) hay không
- */
-export function isSavingsOrDailyWalletTransaction(
-  transaction: Pick<Transaction, 'id' | 'kind' | 'note' | 'accountId' | 'toAccountId'>,
-  dailyWalletAccountIds?: Set<string>
-): boolean {
-  if (isDailyWalletInterestTransaction(transaction)) return true
-  if (
-    transaction.id.startsWith('dailyWallet') ||
-    transaction.id.startsWith('savingsPlan') ||
-    transaction.kind === 'savings_interest' ||
-    transaction.kind === 'savings_tax' ||
-    transaction.kind === 'savings_fee'
-  ) {
-    return true
-  }
-  if (
-    dailyWalletAccountIds &&
-    (dailyWalletAccountIds.has(transaction.accountId) ||
-      (transaction.toAccountId ? dailyWalletAccountIds.has(transaction.toAccountId) : false))
-  ) {
-    return true
-  }
-  const note = (transaction.note || '').trim()
-  return DAILY_WALLET_NOTE_MARKERS.some((marker) => note.includes(marker))
-}
-
 /**
  * Lọc danh sách giao dịch hiển thị trên Sổ giao dịch:
- * loại trừ các giao dịch phát sinh từ Công nợ và Túi Thần Tài / Tiết kiệm
+ * loại trừ các giao dịch phát sinh từ Công nợ
  */
 export function filterLedgerTransactions(
   transactions: Transaction[],
-  debtTransactionIds?: Set<string>,
-  dailyWalletAccountIds?: Set<string>
+  debtTransactionIds?: Set<string>
 ): Transaction[] {
-  return transactions.filter(
-    (t) =>
-      !isDebtTransaction(t, debtTransactionIds) &&
-      !isSavingsOrDailyWalletTransaction(t, dailyWalletAccountIds)
-  )
+  return transactions.filter((t) => !isDebtTransaction(t, debtTransactionIds))
 }
 
 export * from './debtInterest'
-export * from './savings'

@@ -14,8 +14,6 @@ const GoalsPage = lazy(() => import('@/pages/member/GoalsPage').then((m) => ({ d
 const DebtsPage = lazy(() => import('@/pages/member/DebtsPage').then((m) => ({ default: m.DebtsPage })))
 const DebtDetailPage = lazy(() => import('@/pages/member/DebtDetailPage').then((m) => ({ default: m.DebtDetailPage })))
 const ReportsPage = lazy(() => import('@/pages/member/ReportsPage').then((m) => ({ default: m.ReportsPage })))
-const SavingsPage = lazy(() => import('@/pages/member/SavingsPage').then((m) => ({ default: m.SavingsPage })))
-const DailyWalletsPage = lazy(() => import('@/pages/member/DailyWalletsPage').then((m) => ({ default: m.DailyWalletsPage })))
 const SettingsPage = lazy(() => import('@/pages/member/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })))
@@ -97,14 +95,6 @@ export const router = createBrowserRouter([
           {
             path: 'debts',
             element: renderPage(<DebtsPage />),
-          },
-          {
-            path: 'savings',
-            element: renderPage(<SavingsPage />),
-          },
-          {
-            path: 'daily-wallets',
-            element: renderPage(<DailyWalletsPage />),
           },
           {
             path: 'debts/:debtId',

@@ -82,7 +82,7 @@ export function SettingsPage() {
   const [activePackId, setActivePackId] = React.useState('pack1')
   const [accounts, setAccounts] = React.useState<Account[]>([])
   const [isSavingDefaultAccount, setIsSavingDefaultAccount] = React.useState(false)
-  const selectableAccounts = accounts.filter((account) => !account.managedBy)
+  const selectableAccounts = accounts
 
   // Xóa dữ liệu 2 bước
   const [showDeleteStep1, setShowDeleteStep1] = React.useState(false)

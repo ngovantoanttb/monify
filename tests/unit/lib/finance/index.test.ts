@@ -19,8 +19,6 @@ import {
   getDebtInterestTransactionLabel,
   summarizeDebtCashFlows,
   summarizeDebtInterest,
-  isSavingsOrDailyWalletTransaction,
-  filterLedgerTransactions,
   sortTransactionsNewestFirst,
   sortTransactionsByDisplayTimestampNewestFirst,
 } from '@/lib/finance/index'
@@ -28,13 +26,13 @@ import type { Transaction } from '@shared/types'
 
 describe('Finance Library Tests - 100% Coverage Target', () => {
   describe('sortTransactionsNewestFirst', () => {
-    it('sorts by transaction date first instead of favoring recently-created scheduled savings entries', () => {
+    it('sorts by transaction date first instead of favoring recently-created entries', () => {
       const sorted = sortTransactionsNewestFirst([
-        { id: 'savingsPlanInitial_1', type: 'transfer', amount: 100, date: 100, accountId: 'a', createdAt: 200, updatedAt: 200 },
+        { id: 'tx_old', type: 'transfer', amount: 100, date: 100, accountId: 'a', createdAt: 200, updatedAt: 200 },
         { id: 'tx_1', type: 'expense', amount: 50, date: 200, accountId: 'a', createdAt: 100, updatedAt: 100 },
       ])
 
-      expect(sorted.map((transaction) => transaction.id)).toEqual(['tx_1', 'savingsPlanInitial_1'])
+      expect(sorted.map((transaction) => transaction.id)).toEqual(['tx_1', 'tx_old'])
     })
   })
 
@@ -438,20 +436,5 @@ describe('Finance Library Tests - 100% Coverage Target', () => {
       expect(summarizeDebtInterest(interestTransactions)).toEqual({ received: 300, paid: 200 })
     })
 
-    it('nhận diện và loại trừ cả giao dịch Túi Thần Tài / Tiết kiệm trên Sổ giao dịch', () => {
-      const ledgerTxs: Transaction[] = [
-        ...txs,
-        { id: 'dailyWalletInterest_w1_2026-12-01', type: 'income', amount: 1500, date: 6, accountId: 'acc_dw', kind: 'daily_wallet_interest', note: 'Lãi Túi Thần Tài · 2026-12-01', createdAt: 1, updatedAt: 1 },
-        { id: 't_dw_deposit', type: 'transfer', amount: 1000000, date: 7, accountId: 'acc1', toAccountId: 'acc_dw', note: 'Nạp vào Quỹ dự phòng · Túi Thần Tài', createdAt: 1, updatedAt: 1 },
-      ]
-      const debtIds = new Set(['t4'])
-      const dwAccIds = new Set(['acc_dw'])
-      expect(isSavingsOrDailyWalletTransaction(ledgerTxs[5]!, dwAccIds)).toBe(true)
-      expect(isSavingsOrDailyWalletTransaction(ledgerTxs[6]!, dwAccIds)).toBe(true)
-      expect(isSavingsOrDailyWalletTransaction(ledgerTxs[0]!, dwAccIds)).toBe(false)
-
-      const visible = filterLedgerTransactions(ledgerTxs, debtIds, dwAccIds)
-      expect(visible.map((t) => t.id)).toEqual(['t1', 't2', 't5'])
-    })
   })
 })

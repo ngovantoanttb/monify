@@ -3,10 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { transactionsService } from '@/features/transactions/services/transactions'
 import { accountsService } from '@/features/accounts/services/accounts'
 import { categoriesService } from '@/features/categories/services/categories'
-import { savingsService } from '@/features/savings/services/savings'
 import {
   isDebtTransaction,
-  isSavingsOrDailyWalletTransaction,
   sortTransactionsByDisplayTimestampNewestFirst,
 } from '@/lib/finance'
 import { TransactionCard } from '@/features/transactions/components/TransactionCard'
@@ -192,15 +190,6 @@ export function TransactionsPage() {
         let syncRequest = syncRequestRef.current
         if (!syncRequest || syncRequest.uid !== user.uid) {
           const promise = (async () => {
-            const sync = await savingsService.syncBeforePageLoad(user.uid, {
-              dailyWalletInterest: true,
-              savingsPlans: true,
-            })
-            if (sync.ok) {
-              sync.warnings.forEach((warning) => toast.warning(warning))
-            } else {
-              toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
-            }
             syncedUidRef.current = user.uid
           })()
           syncRequest = { uid: user.uid, promise }
@@ -547,16 +536,15 @@ export function TransactionsPage() {
             {paginatedTransactions.map((tx) => (
               (() => {
                 const debt = isDebtTransaction(tx)
-                const savings = !debt && isSavingsOrDailyWalletTransaction(tx)
                 return (
               <TransactionCard
                 key={tx.id}
                 transaction={tx}
                 accounts={accounts}
                 categories={categories}
-                canModify={!debt && !savings}
-                systemLabel={debt ? 'Công nợ' : tx.id.startsWith('dailyWallet') || (tx.note || '').includes('Túi Thần Tài') ? 'Túi Thần Tài' : savings ? 'Tiết kiệm' : undefined}
-                onSystemClick={debt ? () => navigate('/debts') : tx.id.startsWith('dailyWallet') || (tx.note || '').includes('Túi Thần Tài') ? () => navigate('/daily-wallets') : savings ? () => navigate('/savings') : undefined}
+                canModify={!debt}
+                systemLabel={debt ? 'Công nợ' : undefined}
+                onSystemClick={debt ? () => navigate('/debts') : undefined}
                 onEdit={(t) => {
                   setEditingTx(t)
                   setIsDialogOpen(true)

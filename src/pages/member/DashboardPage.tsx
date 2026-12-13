@@ -15,7 +15,6 @@ import { transactionsService } from '@/features/transactions/services/transactio
 import { goalsService } from '@/features/goals/services/goals'
 import { budgetsService } from '@/features/budgets/services/budgets'
 import { debtsService } from '@/features/debts/services/debts'
-import { savingsService } from '@/features/savings/services/savings'
 import { toast } from 'sonner'
 import {
   calculateNetBalance,
@@ -51,7 +50,6 @@ export function DashboardPage() {
 
   const [isLoading, setIsLoading] = React.useState(true)
   const [accounts, setAccounts] = React.useState<Account[]>([])
-  const [activeDailyWalletAccountIds, setActiveDailyWalletAccountIds] = React.useState<string[]>([])
   const [categories, setCategories] = React.useState<Category[]>([])
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [budgets, setBudgets] = React.useState<Budget[]>([])
@@ -65,17 +63,7 @@ export function DashboardPage() {
     if (!user?.uid) return
     setIsLoading(true)
     try {
-      // Reconcile scheduled savings events before reading balances and transactions.
-      const sync = await savingsService.syncBeforePageLoad(user.uid, {
-        dailyWalletInterest: true,
-        savingsPlans: true,
-      })
-      if (sync.ok) {
-        sync.warnings.forEach((warning) => toast.warning(warning))
-      } else {
-        toast.warning(`Không thể đồng bộ lãi/tiết kiệm; số dư có thể chưa mới nhất. ${sync.message}`)
-      }
-      const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList, dailyWallets, savingsPlans] = await Promise.all([
+      const [accs, cats, allTxs, goalList, userBudgets, debtList, debtHistoryList] = await Promise.all([
         accountsService.getAccounts(user.uid),
         categoriesService.getCategories(user.uid),
         transactionsService.getAllTransactions(user.uid),
@@ -83,8 +71,6 @@ export function DashboardPage() {
         budgetsService.getBudgets(user.uid),
         debtsService.getDebts(user.uid).catch(() => []),
         debtsService.getDebtHistories(user.uid).catch(() => []),
-        savingsService.getDailyWallets(user.uid).catch(() => []),
-        savingsService.getPlans(user.uid).catch(() => []),
       ])
 
       const now = Date.now()
@@ -99,13 +85,6 @@ export function DashboardPage() {
       if (overdueDebts.length) nextDeadlineAlerts.push({ message: `${overdueDebts.length} khoản vay đã quá hạn.`, to: '/debts?tab=overdue' })
       if (dueTodayDebts.length) nextDeadlineAlerts.push({ message: `${dueTodayDebts.length} khoản vay đến hạn.`, to: '/debts?tab=due' })
       if (soonDebts.length) nextDeadlineAlerts.push({ message: `${soonDebts.length} khoản vay sắp đến hạn.`, to: '/debts?tab=upcoming' })
-      const maturityPlans = savingsPlans.filter((plan) => {
-        const maturity = new Date(`${plan.startDate}T00:00:00`).setMonth(new Date(`${plan.startDate}T00:00:00`).getMonth() + plan.termMonths)
-        return maturity >= now && maturity <= now + 30 * 24 * 60 * 60 * 1000
-      })
-      if (maturityPlans.length) {
-        nextDeadlineAlerts.push({ message: `${maturityPlans.length} kế hoạch tiết kiệm sắp đáo hạn trong 30 ngày.`, to: '/savings?status=upcoming' })
-      }
       setDeadlineAlerts(nextDeadlineAlerts)
 
       const linkedTxIds = new Set<string>()
@@ -119,16 +98,6 @@ export function DashboardPage() {
       })
 
       setAccounts(accs)
-      const currentBalances = calculateAccountBalances(accs, allTxs)
-      const accountById = new Map(accs.map((account) => [account.id, account]))
-      const visibleManagedIds = dailyWallets.filter((wallet) => {
-        if (!wallet.archived) return true
-        const account = accountById.get(wallet.accountId)
-        const balance = account ? currentBalances[account.id] : undefined
-        return balance !== undefined && balance > 0
-      }).map((wallet) => wallet.accountId)
-      visibleManagedIds.push(...accs.filter((account) => account.managedBy === 'savingsPlan').map((account) => account.id))
-      setActiveDailyWalletAccountIds(visibleManagedIds)
       setCategories(cats)
       setTransactions(allTxs)
       setGoals(goalList)
@@ -370,7 +339,7 @@ export function DashboardPage() {
 
       {/* Accounts & Net Worth Overview + Goals Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <AccountsSummaryWidget accounts={accounts} balances={accountBalances} activeDailyWalletAccountIds={activeDailyWalletAccountIds} />
+        <AccountsSummaryWidget accounts={accounts} balances={accountBalances} />
         {goals.length > 0 && <GoalsSummaryWidget goals={goals} />}
       </div>
 

@@ -7,7 +7,6 @@ import { withTimeout } from '@/lib/firebase/timeout'
 import {
   calculateAccountBalance,
   isDebtTransaction,
-  isSavingsOrDailyWalletTransaction,
   sortTransactionsNewestFirst,
 } from '@/lib/finance'
 
@@ -16,8 +15,8 @@ async function assertEditableTransaction(uid: string, txId: string): Promise<voi
   if (!snap.exists()) throw new Error('Không tìm thấy giao dịch')
   const value = snap.val() || {}
   const tx = { id: txId, ...value } as Transaction
-  if (isDebtTransaction(tx) || isSavingsOrDailyWalletTransaction(tx)) {
-    throw new Error('Giao dịch hệ thống chỉ có thể quản lý từ trang Công nợ, Túi Thần Tài hoặc Tiết kiệm')
+  if (isDebtTransaction(tx)) {
+    throw new Error('Giao dịch hệ thống chỉ có thể quản lý từ trang Công nợ')
   }
 }
 

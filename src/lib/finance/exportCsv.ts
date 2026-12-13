@@ -35,8 +35,6 @@ export interface ExportReportOptions {
   userName?: string
   userEmail?: string
   allTransactions?: Transaction[]
-  receivedInterest?: { dailyWallet: number; savingsPlan: number }
-  interestTransactions?: Transaction[]
   budgets?: Budget[]
   goals?: Goal[]
   debts?: Debt[]
@@ -77,30 +75,18 @@ export function exportTransactionsToCsv(
     0
   )
 
-  const transactionIds = new Set(transactions.map((transaction) => transaction.id))
-  const detailInterestTransactions = (options.interestTransactions || []).filter(
-    (transaction) =>
-      transaction.type === 'income' &&
-      (transaction.kind === 'daily_wallet_interest' || transaction.kind === 'savings_interest') &&
-      !transactionIds.has(transaction.id)
-  )
-  const detailTransactions = sortTransactionsByDisplayTimestampNewestFirst([
-    ...transactions,
-    ...detailInterestTransactions,
-  ])
+  const detailTransactions = sortTransactionsByDisplayTimestampNewestFirst(transactions)
   const detailIncome = calculateTotalIncome(detailTransactions)
   const detailExpense = calculateTotalExpense(detailTransactions)
   const detailNetCashFlow = calculateNetBalance(detailIncome, detailExpense)
 
   const regularTransactions = filterRegularTransactions(transactions)
-  const totalIncome =
-    calculateTotalIncome(regularTransactions) + calculateTotalIncome(detailInterestTransactions)
+  const totalIncome = calculateTotalIncome(regularTransactions)
   const totalExpense = calculateTotalExpense(regularTransactions)
   const netSavings = calculateNetBalance(totalIncome, totalExpense)
   const savingsRatePct = Math.round(calculateSavingsRate(totalIncome, netSavings) * 1000) / 10
 
-  const incomeCount =
-    regularTransactions.filter((t) => t.type === 'income').length + detailInterestTransactions.length
+  const incomeCount = regularTransactions.filter((t) => t.type === 'income').length
   const expenseCount = regularTransactions.filter((t) => t.type === 'expense').length
   const transferCount = transactions.filter((t) => t.type === 'transfer').length
   const debtCashFlows = summarizeDebtCashFlows(transactions)
@@ -125,21 +111,6 @@ export function exportTransactionsToCsv(
   lines.push(csvRow(['Chỉ tiêu', 'Giá trị', 'Đơn vị / Ghi chú', 'Hiển thị']))
   lines.push(csvRow(['Tổng thu nhập', totalIncome, 'VND', formatCurrency(totalIncome)]))
   lines.push(csvRow(['Tổng chi tiêu', totalExpense, 'VND', formatCurrency(totalExpense)]))
-  if (options.receivedInterest) {
-    lines.push(csvRow(['LÃI NHẬN TRONG KỲ']))
-    lines.push(csvRow([
-      'Túi Thần Tài',
-      options.receivedInterest.dailyWallet,
-      'VND',
-      formatCurrency(options.receivedInterest.dailyWallet),
-    ]))
-    lines.push(csvRow([
-      'Gửi tiết kiệm',
-      options.receivedInterest.savingsPlan,
-      'VND',
-      formatCurrency(options.receivedInterest.savingsPlan),
-    ]))
-  }
   lines.push(csvRow(['DÒNG TIỀN CÔNG NỢ (không tính vào thu nhập/chi tiêu)']))
   for (const kind of ['borrowed', 'repaid', 'lent', 'collected'] as const) {
     const total = debtCashFlows[kind]
@@ -155,7 +126,7 @@ export function exportTransactionsToCsv(
     csvRow([
       'Tổng số giao dịch',
       detailTransactions.length,
-      `Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount} | Lãi nhận: ${detailInterestTransactions.length}`,
+      `Thu thường: ${incomeCount} | Chi thường: ${expenseCount} | Chuyển ví: ${transferCount}`,
       `${detailTransactions.length} giao dịch`,
     ])
   )

@@ -28,18 +28,16 @@ function setCachedDefaultAccountId(uid: string, accountId: string | null): void 
   }
 }
 
-export function resolveDefaultAccountId(accounts: Account[], defaultAccountId?: string | null, allowManagedIds: string[] = []): string {
-  const managedIds = new Set(allowManagedIds)
-  const selectableAccounts = accounts.filter((account) => !account.managedBy || managedIds.has(account.id))
+export function resolveDefaultAccountId(accounts: Account[], defaultAccountId?: string | null): string {
+  const selectableAccounts = accounts
   if (defaultAccountId && selectableAccounts.some((acc) => acc.id === defaultAccountId)) {
     return defaultAccountId
   }
   return selectableAccounts[0]?.id || ''
 }
 
-export function sortAccountsWithDefault(accounts: Account[], defaultAccountId?: string | null, allowManagedIds: string[] = []): Account[] {
-  const managedIds = new Set(allowManagedIds)
-  const selectableAccounts = accounts.filter((account) => !account.managedBy || managedIds.has(account.id))
+export function sortAccountsWithDefault(accounts: Account[], defaultAccountId?: string | null): Account[] {
+  const selectableAccounts = accounts
   if (!defaultAccountId) return selectableAccounts
   const defaultAcc = selectableAccounts.find((acc) => acc.id === defaultAccountId)
   if (!defaultAcc) return selectableAccounts

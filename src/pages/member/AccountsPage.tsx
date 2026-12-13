@@ -113,8 +113,7 @@ export function AccountsPage() {
   const totalBalance = React.useMemo(() => {
     return Object.values(accountBalances).reduce((sum, b) => sum + b, 0)
   }, [accountBalances])
-  const userManagedAccounts = accounts.filter((account) => !account.managedBy)
-  const visibleAccounts = userManagedAccounts.filter((account) => `${account.name} ${account.type}`.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi')))
+  const visibleAccounts = accounts.filter((account) => `${account.name} ${account.type}`.toLocaleLowerCase('vi').includes(searchQuery.trim().toLocaleLowerCase('vi')))
   const updateSearch = (value: string) => {
     const next = new URLSearchParams(searchParams)
     if (value.trim()) next.set('q', value)
@@ -154,7 +153,7 @@ export function AccountsPage() {
           <Skeleton className="h-36 rounded-xl" />
           <Skeleton className="h-36 rounded-xl" />
         </div>
-      ) : userManagedAccounts.length === 0 ? (
+      ) : accounts.length === 0 ? (
         <EmptyState
           icon={Wallet}
           title="Chưa có tài khoản hoặc ví nào"

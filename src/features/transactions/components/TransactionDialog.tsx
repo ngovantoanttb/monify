@@ -50,11 +50,11 @@ export function TransactionDialog({
   }, [isOpen, user?.uid, loadedUid, loadSettings])
 
   const resolvedDefaultAccountId = React.useMemo(
-    () => resolveDefaultAccountId(accounts, defaultAccountId, [initialData?.accountId || '', initialData?.toAccountId || '']),
+    () => resolveDefaultAccountId(accounts, defaultAccountId),
     [accounts, defaultAccountId, initialData?.accountId, initialData?.toAccountId]
   )
   const orderedAccounts = React.useMemo(
-    () => sortAccountsWithDefault(accounts, defaultAccountId, [initialData?.accountId || '', initialData?.toAccountId || '']),
+    () => sortAccountsWithDefault(accounts, defaultAccountId),
     [accounts, defaultAccountId, initialData?.accountId, initialData?.toAccountId]
   )
 
